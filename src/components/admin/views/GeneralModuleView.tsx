@@ -78,6 +78,10 @@ import { SocialPlatformIcon } from '../../SocialPlatformIcon';
 import { stripHtmlToPlainText } from '../../../utils/safeRichText';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission, mapViewKeyToModule } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Textarea } from '../../ui/textarea';
+import { Input } from '../../ui/input';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface GeneralModuleViewProps {
   viewKey: AdminViewKey;
@@ -1109,34 +1113,34 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
               {meta.category}
             </span>
           </div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Icon className="w-5 h-5 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+            <Icon className="w-5 h-5 text-primary" />
             {meta.title}
           </h2>
-          <p className="text-xs text-slate-500 mt-1 max-w-2xl">{meta.description}</p>
+          <p className="text-xs text-muted-foreground mt-1 max-w-2xl">{meta.description}</p>
         </div>
 
         {/* Hide top Save button for Slider Settings since sliders save instantly per item */}
         {viewKey !== 'slider-settings' && (
           canEdit ? (
-            <button
+            <Button
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+              className="self-start sm:self-auto"
             >
-              <Save className="w-3.5 h-3.5" />
+              <Save data-icon="inline-start" />
               <span>{saving ? 'Saving Changes...' : 'Save Settings'}</span>
-            </button>
+            </Button>
           ) : (
-            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold border border-slate-200 self-start sm:self-auto">
+            <span className="px-3 py-1.5 rounded-xl bg-muted text-muted-foreground text-xs font-semibold border border-border self-start sm:self-auto">
               View Only
             </span>
           )
@@ -1147,46 +1151,46 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       {viewKey === 'slider-settings' ? (
         <div className="space-y-8">
               {/* SECTION A: MAIN LARGE BANNER SLIDERS MANAGER */}
-              <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                        <ImageIcon className="w-5 h-5 text-[#0f766e]" />
+                      <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                        <ImageIcon className="w-5 h-5 text-primary" />
                         <span>Main Large Banner Sliders (Hero Carousel)</span>
                       </h3>
-                      <span className="px-2 py-0.5 rounded-md bg-teal-50 text-[#0f766e] text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-primary/8 text-primary text-[10px] font-bold">
                         {mainSliders.length} Sliders
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Main homepage carousel sliders displayed on the left side (8 Columns on PC).
                     </p>
                   </div>
 
                   {/* Separate "Add Main Slider" Button (Requirement #1) */}
                   {canEdit && (
-                    <button
+                    <Button
                       type="button"
                       onClick={handleOpenAddMain}
-                      className="px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#064e3b] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
+                      size="lg" className="self-start sm:self-auto"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus data-icon="inline-start" />
                       <span>Add Main Slider</span>
-                    </button>
+                    </Button>
                   )}
                 </div>
 
                 {/* Recommended Image Dimensions Notice Box (Requirement #2) */}
-                <div className="p-3.5 bg-teal-50/80 border border-teal-200/90 rounded-2xl flex items-start gap-3 text-xs text-teal-900">
-                  <Info className="w-4 h-4 text-[#0f766e] shrink-0 mt-0.5" />
+                <div className="p-3.5 bg-primary/6 border border-primary/30 rounded-2xl flex items-start gap-3 text-xs text-primary">
+                  <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <span className="font-extrabold text-[#0f766e] block">
+                    <span className="font-extrabold text-primary block">
                       📌 Recommended Image Dimensions & Aspect Ratio:
                     </span>
                     <p className="leading-relaxed font-medium">
                       <strong>Recommended Size: 1200 x 380 px</strong> (Aspect Ratio ~ 3:1 Slim Ratio).
-                      Images will fill the hero banner seamlessly across PC and Mobile devices with <code className="bg-white/80 px-1 py-0.5 rounded text-[11px] font-mono text-teal-800">object-cover</code> without cropping key creative elements.
+                      Images will fill the hero banner seamlessly across PC and Mobile devices with <code className="bg-card/80 px-1 py-0.5 rounded text-[11px] font-mono text-primary">object-cover</code> without cropping key creative elements.
                     </p>
                   </div>
                 </div>
@@ -1196,10 +1200,10 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   {mainSliders.map((item) => (
                     <div
                       key={item.id}
-                      className="bg-slate-50/60 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between space-y-3 hover:border-teal-300 transition-all"
+                      className="bg-muted rounded-2xl border border-border p-4 flex flex-col justify-between space-y-3 hover:border-primary/30 transition-all"
                     >
                       {/* Image Thumbnail Preview */}
-                      <div className="relative h-28 w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200/80">
+                      <div className="relative h-28 w-full rounded-xl overflow-hidden bg-black border border-border">
                         {item.imageUrl?.trim() ? (
                           <img
                             src={item.imageUrl.trim()}
@@ -1207,18 +1211,18 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                             className="w-full h-full object-cover object-center"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                          <div className="w-full h-full flex items-center justify-center text-background/65">
                             <ImageIcon className="w-6 h-6" />
                           </div>
                         )}
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#0f766e] text-white shadow-xs">
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-primary text-primary-foreground shadow-xs">
                           {item.badge}
                         </span>
                         <span
                           className={`absolute top-2 right-2 px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
                             item.isActive
-                              ? 'bg-emerald-500 text-white'
-                              : 'bg-slate-600 text-white'
+                              ? 'bg-success text-success-foreground'
+                              : 'bg-muted-foreground text-background'
                           }`}
                         >
                           {item.isActive ? 'Active' : 'Disabled'}
@@ -1227,12 +1231,12 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
                       {/* Content Info */}
                       <div>
-                        <h4 className="font-black text-sm text-slate-900 line-clamp-1">
+                        <h4 className="font-black text-sm text-foreground line-clamp-1">
                           {item.title && item.title !== 'Main Slider Banner' ? item.title : `Main Banner Slider`}
                         </h4>
-                        <p className="text-xs font-bold text-[#0f766e] truncate mt-1 flex items-center gap-1">
+                        <p className="text-xs font-bold text-primary truncate mt-1 flex items-center gap-1">
                           <span>Redirect Link:</span>
-                          <code className="bg-teal-50 px-1.5 py-0.5 rounded text-[11px] font-mono text-teal-800 border border-teal-200">
+                          <code className="bg-primary/8 px-1.5 py-0.5 rounded text-[11px] font-mono text-primary border border-primary/30">
                             {item.ctaLink || '/shop'}
                           </code>
                         </p>
@@ -1240,36 +1244,32 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
                       {/* Actions Footer */}
                       {canEdit && (
-                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
-                          <button
+                        <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-xs">
+                          <Button
                             type="button"
                             onClick={() => handleToggleMainStatus(item)}
-                            className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
-                              item.isActive
-                                ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
-                                : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
-                            }`}
+                            variant="secondary" size="xs"
                           >
                             {item.isActive ? 'Disable' : 'Enable'}
-                          </button>
+                          </Button>
 
                           <div className="flex items-center gap-1">
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleOpenEditMain(item)}
-                              className="p-1.5 rounded-lg text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
+                              variant="ghost" size="icon-sm" aria-label="Edit Main Slider"
                               title="Edit Main Slider"
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
+                              <Edit2 />
+                            </Button>
+                            <Button
                               type="button"
                               onClick={() => handleDeleteMainSlider(item)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              variant="ghost" size="icon-sm" aria-label="Delete Main Slider"
                               title="Delete Main Slider"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <Trash2 />
+                            </Button>
                           </div>
                         </div>
                       )}
@@ -1279,41 +1279,41 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
               </div>
 
               {/* SECTION B: RIGHT SIDE BANNER CARDS MANAGER */}
-              <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                        <Layers className="w-5 h-5 text-amber-600" />
+                      <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                        <Layers className="w-5 h-5 text-warning" />
                         <span>Right Side Banner Cards (Secondary Promo Cards)</span>
                       </h3>
-                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-warning/8 text-warning text-[10px] font-bold">
                         {sideBanners.length} Cards
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Promotional cards displayed on the right side next to main slider (4 Columns on PC).
                     </p>
                   </div>
 
                   {/* Separate "Add Side Banner Slider" Button (Requirement #1) */}
                   {canEdit && (
-                    <button
+                    <Button
                       type="button"
                       onClick={handleOpenAddSide}
-                      className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
+                      size="lg" className="self-start sm:self-auto"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus data-icon="inline-start" />
                       <span>Add Side Banner Slider</span>
-                    </button>
+                    </Button>
                   )}
                 </div>
 
                 {/* Recommended Image Dimensions Notice Box (Requirement #2) */}
-                <div className="p-3.5 bg-amber-50/80 border border-amber-200/90 rounded-2xl flex items-start gap-3 text-xs text-amber-950">
-                  <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="p-3.5 bg-warning/6 border border-warning/30 rounded-2xl flex items-start gap-3 text-xs text-warning">
+                  <Info className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <span className="font-extrabold text-amber-900 block">
+                    <span className="font-extrabold text-warning block">
                       📌 Recommended Image Dimensions & Aspect Ratio:
                     </span>
                     <p className="leading-relaxed font-medium">
@@ -1328,10 +1328,10 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   {sideBanners.map((item) => (
                     <div
                       key={item.id}
-                      className="bg-slate-50/60 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between space-y-3 hover:border-amber-400 transition-all"
+                      className="bg-muted rounded-2xl border border-border p-4 flex flex-col justify-between space-y-3 hover:border-warning/30 transition-all"
                     >
                       {/* Image Thumbnail Preview with Permanent Static Overlay */}
-                      <div className="relative h-32 w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200/80">
+                      <div className="relative h-32 w-full rounded-xl overflow-hidden bg-black border border-border">
                         {item.imageUrl?.trim() ? (
                           <img
                             src={item.imageUrl.trim()}
@@ -1339,11 +1339,11 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                             className="w-full h-full object-cover object-center"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                          <div className="w-full h-full flex items-center justify-center text-background/65">
                             <ImageIcon className="w-6 h-6" />
                           </div>
                         )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-slate-950/20 p-2.5 flex flex-col justify-between text-white pointer-events-none">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/20 p-2.5 flex flex-col justify-between text-white pointer-events-none">
                           <div className="flex items-center justify-between">
                             <span
                               className="px-2 py-0.5 rounded-full text-[8px] font-black uppercase text-white shadow-2xs"
@@ -1354,15 +1354,15 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                             <span
                               className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase ${
                                 item.isActive
-                                  ? 'bg-emerald-500 text-white'
-                                  : 'bg-slate-600 text-white'
+                                  ? 'bg-success text-success-foreground'
+                                  : 'bg-muted-foreground text-background'
                               }`}
                             >
                               {item.isActive ? 'Active' : 'Disabled'}
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] font-bold text-teal-200 block">Meet Sobai AI</span>
+                            <span className="text-[10px] font-bold text-white/80 block">Meet Sobai AI</span>
                             <h5 className="text-xs font-black text-white leading-tight">Your Smart Shopping Assistant</h5>
                           </div>
                         </div>
@@ -1370,46 +1370,42 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
                       {/* Content Info */}
                       <div>
-                        <h4 className="font-black text-sm text-slate-900 line-clamp-1">
+                        <h4 className="font-black text-sm text-foreground line-clamp-1">
                           {item.title && item.title !== 'Side Promo Card' ? item.title : `Right Side Banner Card`}
                         </h4>
-                        <p className="text-xs font-medium text-slate-500 mt-0.5">
+                        <p className="text-xs font-medium text-muted-foreground mt-0.5">
                           Side Promo Banner Card (500 x 380 px)
                         </p>
                       </div>
 
                       {/* Actions Footer */}
                       {canEdit && (
-                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
-                          <button
+                        <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-xs">
+                          <Button
                             type="button"
                             onClick={() => handleToggleSideStatus(item)}
-                            className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
-                              item.isActive
-                                ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
-                                : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
-                            }`}
+                            variant="secondary" size="xs"
                           >
                             {item.isActive ? 'Disable' : 'Enable'}
-                          </button>
+                          </Button>
 
                           <div className="flex items-center gap-1">
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleOpenEditSide(item)}
-                              className="p-1.5 rounded-lg text-slate-600 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                              variant="ghost" size="icon-sm" aria-label="Edit Side Banner"
                               title="Edit Side Banner"
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
+                              <Edit2 />
+                            </Button>
+                            <Button
                               type="button"
                               onClick={() => handleDeleteSideBanner(item)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              variant="ghost" size="icon-sm" aria-label="Delete Side Banner"
                               title="Delete Side Banner"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <Trash2 />
+                            </Button>
                           </div>
                         </div>
                       )}
@@ -1419,46 +1415,46 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
               </div>
 
               {/* SECTION C: SHOP BY CATEGORY BANNER CARD MANAGER */}
-              <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                        <ImageIcon className="w-5 h-5 text-[#0f766e]" />
+                      <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                        <ImageIcon className="w-5 h-5 text-primary" />
                         <span>Shop by Category Banner Card Image</span>
                       </h3>
-                      <span className="px-2 py-0.5 rounded-md bg-teal-50 text-[#0f766e] text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-primary/8 text-primary text-[10px] font-bold">
                         {categoryBanners.length} Banners Active
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Upload and manage multiple background images for the "Shop by Category" card with auto-play & swipe support.
                     </p>
                   </div>
 
                   {/* "+ Add New Category Banner" Button (Requirement #2) */}
                   {canEdit && (
-                    <button
+                    <Button
                       type="button"
                       onClick={handleOpenAddCategory}
-                      className="px-4 py-2.5 rounded-xl bg-[#0f766e] hover:bg-[#064e3b] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto shrink-0"
+                      size="lg" className="self-start sm:self-auto"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus data-icon="inline-start" />
                       <span>+ Add New Category Banner</span>
-                    </button>
+                    </Button>
                   )}
                 </div>
 
                 {/* Recommended Dimensions & Display Notice (Requirement #3) */}
-                <div className="p-3.5 bg-teal-50/80 border border-teal-200/90 rounded-2xl flex items-start gap-3 text-xs text-teal-900">
-                  <Info className="w-4 h-4 text-[#0f766e] shrink-0 mt-0.5" />
+                <div className="p-3.5 bg-primary/6 border border-primary/30 rounded-2xl flex items-start gap-3 text-xs text-primary">
+                  <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <span className="font-extrabold text-[#0f766e] block">
+                    <span className="font-extrabold text-primary block">
                       📌 Recommended Image Dimensions & Display Rules:
                     </span>
                     <p className="leading-relaxed font-medium">
                       <strong>Recommended Size: 500 x 300 px or 500 x 250 px (Aspect Ratio - 2:1 Compact Slim)</strong>.
-                      Multiple banners will auto-play on the right side of the card with <code className="bg-white/80 px-1 py-0.5 rounded text-[11px] font-mono text-teal-800">object-contain</code> so no part is cropped. Users can also drag/swipe. 'Shop by Category' text and 'Browse All' button remain fixed.
+                      Multiple banners will auto-play on the right side of the card with <code className="bg-card/80 px-1 py-0.5 rounded text-[11px] font-mono text-primary">object-contain</code> so no part is cropped. Users can also drag/swipe. 'Shop by Category' text and 'Browse All' button remain fixed.
                     </p>
                   </div>
                 </div>
@@ -1468,10 +1464,10 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   {categoryBanners.map((item) => (
                     <div
                       key={item.id}
-                      className="bg-slate-50/60 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between space-y-3 hover:border-teal-400 transition-all"
+                      className="bg-muted rounded-2xl border border-border p-4 flex flex-col justify-between space-y-3 hover:border-primary/30 transition-all"
                     >
                       {/* Live Card Preview Thumbnail */}
-                      <div className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] text-white p-3.5 relative overflow-hidden shadow-xs h-28 rounded-xl border border-teal-600/30">
+                      <div className="bg-gradient-to-r from-brand via-brand to-brand-accent text-brand-foreground p-3.5 relative overflow-hidden shadow-xs h-28 rounded-xl border border-primary/30">
                         <div className="absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none overflow-hidden flex items-center justify-end p-2">
                           {item.imageUrl?.trim() && (
                             <img
@@ -1482,20 +1478,20 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                           )}
                         </div>
                         <div className="space-y-0.5 relative z-10 max-w-[50%]">
-                          <h5 className="text-xs font-black text-white leading-tight font-display">
+                          <h5 className="text-xs font-black text-brand-foreground leading-tight font-display">
                             Shop by<br />Category
                           </h5>
-                          <p className="text-[8px] font-medium text-emerald-100">
+                          <p className="text-[8px] font-medium text-brand-foreground/90">
                             Find what you need.
                           </p>
                         </div>
                         <div className="relative z-10 pt-1 flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[8px] font-bold text-slate-900 bg-white rounded-full shadow-2xs">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[8px] font-bold text-foreground bg-card rounded-full shadow-2xs">
                             Browse All →
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase ${
-                              item.isActive ? 'bg-emerald-500 text-white' : 'bg-slate-600 text-white'
+                              item.isActive ? 'bg-success text-success-foreground' : 'bg-muted-foreground text-background'
                             }`}
                           >
                             {item.isActive ? 'Active' : 'Disabled'}
@@ -1505,36 +1501,32 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
                       {/* Actions Footer */}
                       {canEdit && (
-                        <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between gap-2 text-xs">
-                          <button
+                        <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-xs">
+                          <Button
                             type="button"
                             onClick={() => handleToggleCategoryStatus(item)}
-                            className={`px-3 py-1 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
-                              item.isActive
-                                ? 'bg-amber-100 text-amber-900 hover:bg-amber-200'
-                                : 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
-                            }`}
+                            variant="secondary" size="xs"
                           >
                             {item.isActive ? 'Disable' : 'Enable'}
-                          </button>
+                          </Button>
 
                           <div className="flex items-center gap-1">
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleOpenEditCategory(item)}
-                              className="p-1.5 rounded-lg text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
+                              variant="ghost" size="icon-sm" aria-label="Edit Category Banner"
                               title="Edit Category Banner"
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
+                              <Edit2 />
+                            </Button>
+                            <Button
                               type="button"
                               onClick={() => handleDeleteCategoryBanner(item)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              variant="ghost" size="icon-sm" aria-label="Delete Category Banner"
                               title="Delete Category Banner"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <Trash2 />
+                            </Button>
                           </div>
                         </div>
                       )}
@@ -1546,26 +1538,26 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
       ) : viewKey === 'marketplace-settings' ? (
         <div className="space-y-6">
           {marketplaceLoadError && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl px-4 py-3 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <div className="bg-destructive/8 border border-destructive/30 text-destructive rounded-2xl px-4 py-3 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-destructive" />
               <span>{marketplaceLoadError}</span>
             </div>
           )}
 
           {/* Brand Identity & Platform Logos Section */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
               <div>
-                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
-                  <ImageIcon className="w-4.5 h-4.5 text-[#008080]" />
+                <h3 className="text-base font-bold text-foreground tracking-tight flex items-center gap-2 font-display">
+                  <ImageIcon className="w-4.5 h-4.5 text-primary" />
                   <span>Platform Logos &amp; Site Icons</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Upload independent logos for dashboards, storefront navigation &amp; footer, order invoices, and browser/search icons. Accepted formats: PNG, SVG, WebP, ICO (max 5 MB).
                 </p>
               </div>
               {loadingMarketplaceState && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#008080]">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>Syncing...</span>
                 </div>
@@ -1622,22 +1614,22 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                 return (
                   <div
                     key={card.slot}
-                    className="rounded-2xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between gap-4 hover:border-teal-300/80 transition-colors"
+                    className="rounded-2xl border border-border bg-card p-5 flex flex-col justify-between gap-4 hover:border-primary/30 transition-colors"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                            <CardIcon className="w-4 h-4 text-[#008080] shrink-0" />
+                          <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                            <CardIcon className="w-4 h-4 text-primary shrink-0" />
                             <span className="truncate">{card.title}</span>
                           </h4>
-                          <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                          <p className="text-[11px] font-medium text-muted-foreground mt-0.5">
                             {card.subtitle}
                           </p>
                         </div>
                         <span
                           className={`text-[11px] font-semibold shrink-0 ${
-                            card.url ? 'text-[#008080]' : 'text-slate-400'
+                            card.url ? 'text-primary' : 'text-muted-foreground'
                           }`}
                         >
                           {card.url ? 'Custom Active' : 'Default'}
@@ -1647,8 +1639,8 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       {/* Preview Well */}
                       {card.previewKind === 'dual' ? (
                         <div className="grid grid-cols-2 gap-2.5">
-                          <div className="h-24 rounded-xl border border-slate-200 bg-slate-50 flex flex-col items-center justify-center p-3 overflow-hidden">
-                            <span className="text-[10px] font-medium text-slate-400 mb-1">
+                          <div className="h-24 rounded-xl border border-border bg-muted flex flex-col items-center justify-center p-3 overflow-hidden">
+                            <span className="text-[10px] font-medium text-muted-foreground mb-1">
                               Header (Light)
                             </span>
                             {card.url ? (
@@ -1660,17 +1652,17 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                               />
                             ) : (
                               <div className="flex items-center gap-1.5">
-                                <div className="w-7 h-7 rounded-lg bg-[#008080] text-white flex items-center justify-center">
+                                <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
                                   <Store className="w-4 h-4" />
                                 </div>
-                                <span className="text-xs font-bold text-slate-900">
-                                  AR Market <span className="text-[#008080]">BD</span>
+                                <span className="text-xs font-bold text-foreground">
+                                  AR Market <span className="text-primary">BD</span>
                                 </span>
                               </div>
                             )}
                           </div>
-                          <div className="h-24 rounded-xl border border-slate-800 bg-[#111827] flex flex-col items-center justify-center p-3 overflow-hidden">
-                            <span className="text-[10px] font-medium text-slate-400 mb-1">
+                          <div className="h-24 rounded-xl border border-border bg-black flex flex-col items-center justify-center p-3 overflow-hidden">
+                            <span className="text-[10px] font-medium text-background/65 mb-1">
                               Footer (Dark)
                             </span>
                             {card.url ? (
@@ -1682,19 +1674,19 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                               />
                             ) : (
                               <div className="flex items-center gap-1.5">
-                                <div className="w-7 h-7 rounded-lg bg-[#008080] text-white flex items-center justify-center">
+                                <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
                                   <Store className="w-4 h-4" />
                                 </div>
-                                <span className="text-xs font-bold text-white">
-                                  AR Market <span className="text-teal-400">BD</span>
+                                <span className="text-xs font-bold text-background">
+                                  AR Market <span className="text-background/85">BD</span>
                                 </span>
                               </div>
                             )}
                           </div>
                         </div>
                       ) : card.previewKind === 'favicon' ? (
-                        <div className="h-24 rounded-xl border border-slate-200 bg-slate-50/90 px-4 py-3 flex items-center gap-4 overflow-hidden">
-                          <div className="w-12 h-12 rounded-xl border border-slate-200 bg-white flex items-center justify-center shrink-0 overflow-hidden p-1.5">
+                        <div className="h-24 rounded-xl border border-border bg-muted px-4 py-3 flex items-center gap-4 overflow-hidden">
+                          <div className="w-12 h-12 rounded-xl border border-border bg-card flex items-center justify-center shrink-0 overflow-hidden p-1.5">
                             {card.url ? (
                               <img
                                 src={card.url}
@@ -1703,13 +1695,13 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                                 className="w-full h-full object-contain"
                               />
                             ) : (
-                              <div className="w-8 h-8 rounded-lg bg-[#008080] text-white font-black text-xs flex items-center justify-center">
+                              <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground font-black text-xs flex items-center justify-center">
                                 AR
                               </div>
                             )}
                           </div>
                           <div className="min-w-0 flex-1 space-y-1">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-t-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 max-w-full">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-t-lg bg-card border border-border text-[11px] font-semibold text-foreground max-w-full">
                               {card.url ? (
                                 <img
                                   src={card.url}
@@ -1718,20 +1710,20 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                                   className="w-3.5 h-3.5 object-contain shrink-0"
                                 />
                               ) : (
-                                <span className="w-3.5 h-3.5 rounded-sm bg-[#008080] text-white text-[8px] font-black flex items-center justify-center shrink-0">
+                                <span className="w-3.5 h-3.5 rounded-sm bg-primary text-primary-foreground text-[8px] font-black flex items-center justify-center shrink-0">
                                   A
                                 </span>
                               )}
                               <span className="truncate">AR Market BD - Multi-Vendor Marketplace</span>
                             </div>
-                            <p className="text-[11px] text-slate-500 truncate">
+                            <p className="text-[11px] text-muted-foreground truncate">
                               armarketbd.com · Search &amp; social preview icon
                             </p>
                           </div>
                         </div>
                       ) : (
                         <div
-                          className="h-24 rounded-xl border border-slate-200 flex items-center justify-center p-4 overflow-hidden"
+                          className="h-24 rounded-xl border border-border flex items-center justify-center p-4 overflow-hidden"
                           style={{
                             backgroundImage:
                               'linear-gradient(45deg, #f8fafc 25%, transparent 25%), linear-gradient(-45deg, #f8fafc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #f8fafc 75%), linear-gradient(-45deg, transparent 75%, #f8fafc 75%)',
@@ -1749,40 +1741,40 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                             />
                           ) : card.slot === 'invoice_logo' ? (
                             <div className="flex items-center gap-2.5">
-                              <div className="w-9 h-9 rounded-lg bg-[#008080] text-white font-black text-sm flex items-center justify-center">
+                              <div className="w-9 h-9 rounded-lg bg-primary text-primary-foreground font-black text-sm flex items-center justify-center">
                                 AR
                               </div>
                               <div className="text-left">
-                                <div className="text-xs font-extrabold text-slate-900 tracking-tight">
-                                  AR MARKET <span className="text-[#008080]">BD</span>
+                                <div className="text-xs font-extrabold text-foreground tracking-tight">
+                                  AR MARKET <span className="text-primary">BD</span>
                                 </div>
-                                <div className="text-[10px] text-slate-500">Default Invoice Header</div>
+                                <div className="text-[10px] text-muted-foreground">Default Invoice Header</div>
                               </div>
                             </div>
                           ) : (
                             <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-lg bg-[#008080] text-white font-black text-xs flex items-center justify-center">
+                              <div className="w-8 h-8 rounded-lg bg-primary text-primary-foreground font-black text-xs flex items-center justify-center">
                                 AR
                               </div>
-                              <span className="text-sm font-bold text-slate-900">
-                                AR Market <span className="text-[#008080]">BD</span>
+                              <span className="text-sm font-bold text-foreground">
+                                AR Market <span className="text-primary">BD</span>
                               </span>
                             </div>
                           )}
                         </div>
                       )}
 
-                      <p className="text-[11px] text-slate-500">{card.hint}</p>
+                      <p className="text-[11px] text-muted-foreground">{card.hint}</p>
 
                       {errorMsg && (
-                        <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1.5">
+                        <p className="text-[11px] font-medium text-destructive flex items-center gap-1.5">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>{errorMsg}</span>
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
                       {canEdit ? (
                         <div className="flex items-center gap-2">
                           <input
@@ -1797,8 +1789,8 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                             htmlFor={inputId}
                             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                               isUploading || isResetting
-                                ? 'bg-slate-200 text-slate-500 pointer-events-none'
-                                : 'bg-[#008080] hover:bg-[#006666] text-white'
+                                ? 'bg-accent text-muted-foreground pointer-events-none'
+                                : 'bg-primary hover:bg-primary/90 text-primary-foreground'
                             }`}
                           >
                             {isUploading ? (
@@ -1815,26 +1807,26 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                           </label>
 
                           {card.url && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleBrandingReset(card.slot, card.title)}
                               disabled={isUploading || isResetting || !canEdit}
-                              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                              variant="outline"
                             >
                               {isResetting ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                <Loader2 data-icon="inline-start" className="animate-spin" />
                               ) : (
-                                <RotateCcw className="w-3.5 h-3.5" />
+                                <RotateCcw data-icon="inline-start" />
                               )}
                               <span>Remove / Reset</span>
-                            </button>
+                            </Button>
                           )}
                         </div>
                       ) : (
-                        <span className="text-[11px] font-medium text-slate-400">Read-only view</span>
+                        <span className="text-[11px] font-medium text-muted-foreground">Read-only view</span>
                       )}
 
-                      <span className="text-[11px] text-slate-400">PNG · SVG · WebP · ICO</span>
+                      <span className="text-[11px] text-muted-foreground">PNG · SVG · WebP · ICO</span>
                     </div>
                   </div>
                 );
@@ -1845,34 +1837,34 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
           {footerValidationError && (
             <div
               role="alert"
-              className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl px-4 py-3 text-xs flex items-center gap-2"
+              className="bg-destructive/8 border border-destructive/30 text-destructive rounded-2xl px-4 py-3 text-xs flex items-center gap-2"
             >
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-destructive" />
               <span>{footerValidationError}</span>
             </div>
           )}
 
           {/* Footer Brand Description, Address & Contact Info Management */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
               <div>
-                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
-                  <MapPin className="w-4 h-4 text-[#008080]" />
+                <h3 className="text-base font-bold text-foreground tracking-tight flex items-center gap-2 font-display">
+                  <MapPin className="w-4 h-4 text-primary" />
                   <span>Footer Brand Description &amp; Company Contact Info</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Customize the tagline under the storefront footer logo along with your company address, support phone, and email details. Click Save Settings above to publish.
                 </p>
               </div>
               {canEdit && (
-                <button
+                <Button
                   type="button"
                   onClick={handleRestoreDefaultBrandContact}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                  variant="outline" className="self-start sm:self-auto"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw data-icon="inline-start" />
                   <span>Restore Default Info</span>
-                </button>
+                </Button>
               )}
             </div>
 
@@ -1881,15 +1873,15 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="footer-brand-description-input"
-                    className="block text-xs font-semibold text-slate-700"
+                    className="block text-xs font-semibold text-foreground"
                   >
                     Footer Brand Description / Tagline
                   </label>
-                  <span className="text-[11px] text-slate-400 tabular-nums">
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
                     {footerBrandDescription.length} / 500
                   </span>
                 </div>
-                <textarea
+                <Textarea
                   id="footer-brand-description-input"
                   rows={3}
                   maxLength={500}
@@ -1899,7 +1891,6 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     setFooterBrandDescription(e.target.value);
                   }}
                   placeholder={DEFAULT_FOOTER_BRAND_DESCRIPTION}
-                  className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 />
               </div>
 
@@ -1907,16 +1898,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="footer-company-address-input"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground"
                   >
-                    <MapPin className="w-3.5 h-3.5 text-[#008080]" />
+                    <MapPin className="w-3.5 h-3.5 text-primary" />
                     <span>Company Address</span>
                   </label>
-                  <span className="text-[11px] text-slate-400 tabular-nums">
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
                     {footerCompanyAddress.length} / 300
                   </span>
                 </div>
-                <input
+                <Input
                   id="footer-company-address-input"
                   type="text"
                   maxLength={300}
@@ -1926,7 +1917,6 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     setFooterCompanyAddress(e.target.value);
                   }}
                   placeholder={DEFAULT_FOOTER_COMPANY_ADDRESS}
-                  className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 />
               </div>
 
@@ -1935,16 +1925,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="footer-contact-phone-input"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground"
                     >
-                      <Phone className="w-3.5 h-3.5 text-[#008080]" />
+                      <Phone className="w-3.5 h-3.5 text-primary" />
                       <span>Support Phone / Hotline</span>
                     </label>
-                    <span className="text-[11px] text-slate-400 tabular-nums">
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
                       {footerContactPhone.length} / 160
                     </span>
                   </div>
-                  <input
+                  <Input
                     id="footer-contact-phone-input"
                     type="text"
                     maxLength={160}
@@ -1954,7 +1944,6 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       setFooterContactPhone(e.target.value);
                     }}
                     placeholder={DEFAULT_FOOTER_CONTACT_PHONE}
-                    className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                   />
                 </div>
 
@@ -1962,16 +1951,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="footer-contact-email-input"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground"
                     >
-                      <Mail className="w-3.5 h-3.5 text-[#008080]" />
+                      <Mail className="w-3.5 h-3.5 text-primary" />
                       <span>Support &amp; Trade Email</span>
                     </label>
-                    <span className="text-[11px] text-slate-400 tabular-nums">
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
                       {footerContactEmail.length} / 160
                     </span>
                   </div>
-                  <input
+                  <Input
                     id="footer-contact-email-input"
                     type="text"
                     maxLength={160}
@@ -1981,7 +1970,6 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       setFooterContactEmail(e.target.value);
                     }}
                     placeholder={DEFAULT_FOOTER_CONTACT_EMAIL}
-                    className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                   />
                 </div>
 
@@ -1989,16 +1977,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="footer-contact-hours-input"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground"
                     >
-                      <Clock className="w-3.5 h-3.5 text-[#008080]" />
+                      <Clock className="w-3.5 h-3.5 text-primary" />
                       <span>Working / Support Hours (Optional)</span>
                     </label>
-                    <span className="text-[11px] text-slate-400 tabular-nums">
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
                       {footerContactHours.length} / 160
                     </span>
                   </div>
-                  <input
+                  <Input
                     id="footer-contact-hours-input"
                     type="text"
                     maxLength={160}
@@ -2008,7 +1996,6 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                       setFooterContactHours(e.target.value);
                     }}
                     placeholder={DEFAULT_FOOTER_CONTACT_HOURS}
-                    className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                   />
                 </div>
               </div>
@@ -2016,53 +2003,53 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
           </div>
 
           {/* Social Media Links Management */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
               <div>
-                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
-                  <Share2 className="w-4 h-4 text-[#008080]" />
+                <h3 className="text-base font-bold text-foreground tracking-tight flex items-center gap-2 font-display">
+                  <Share2 className="w-4 h-4 text-primary" />
                   <span>Social Media Links</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Add, edit, reorder, or toggle social media channels shown beneath the footer brand &amp; contact column. Only valid https:// or http:// URLs are allowed.
                 </p>
               </div>
               {canEdit && (
-                <button
+                <Button
                   type="button"
                   onClick={() => handleOpenAddSocialLinkModal('facebook')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                  className="self-start sm:self-auto"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus data-icon="inline-start" />
                   <span>+ Add Social Link</span>
-                </button>
+                </Button>
               )}
             </div>
 
             {/* Quick-Add Platform Buttons */}
             {canEdit && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold text-slate-500 mr-1">Quick Add:</span>
+                <span className="text-[11px] font-semibold text-muted-foreground mr-1">Quick Add:</span>
                 {SOCIAL_PLATFORM_PRESETS.slice(0, 7).map((preset) => (
-                  <button
+                  <Button
                     key={preset.platform}
                     type="button"
                     onClick={() => handleOpenAddSocialLinkModal(preset.platform)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-teal-50 hover:border-teal-200 hover:text-[#008080] text-slate-700 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                    variant="outline" size="sm"
                   >
-                    <SocialPlatformIcon platform={preset.platform} className="w-3.5 h-3.5" />
+                    <SocialPlatformIcon platform={preset.platform} data-icon="inline-start" />
                     <span>+ {preset.label}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
 
             {footerSocialLinks.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-5 text-center space-y-1.5">
-                <p className="text-xs font-semibold text-slate-700">
+              <div className="rounded-xl border border-dashed border-border bg-muted p-5 text-center space-y-1.5">
+                <p className="text-xs font-semibold text-foreground">
                   No social media links configured yet
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted-foreground">
                   Click <strong>+ Add Social Link</strong> or choose a platform preset above to connect Facebook, Instagram, YouTube, LinkedIn, X/Twitter, WhatsApp, or TikTok.
                 </p>
               </div>
@@ -2073,29 +2060,29 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     key={socialItem.id}
                     className={`rounded-xl border p-4 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
                       socialItem.visible
-                        ? 'border-slate-200 bg-slate-50/50'
-                        : 'border-slate-200/70 bg-slate-100/70 opacity-80'
+                        ? 'border-border bg-muted/50'
+                        : 'border-border bg-muted opacity-80'
                     }`}
                   >
                     <div className="min-w-0 flex-1 flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 text-[#008080] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-card border border-border text-primary flex items-center justify-center shrink-0">
                         <SocialPlatformIcon platform={socialItem.platform} className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900 truncate">
+                          <span className="text-sm font-bold text-foreground truncate">
                             {socialItem.label}
                           </span>
-                          <span className="text-slate-300" aria-hidden="true">·</span>
-                          <span className="text-[11px] font-medium text-slate-500 capitalize">
+                          <span className="text-muted-foreground" aria-hidden="true">·</span>
+                          <span className="text-[11px] font-medium text-muted-foreground capitalize">
                             {socialItem.platform}
                           </span>
-                          <span className="text-slate-300" aria-hidden="true">·</span>
-                          <span className="text-[11px] font-medium text-slate-500">
+                          <span className="text-muted-foreground" aria-hidden="true">·</span>
+                          <span className="text-[11px] font-medium text-muted-foreground">
                             {socialItem.visible ? 'Visible' : 'Hidden'}
                           </span>
                         </div>
-                        <code className="block text-xs font-mono text-[#008080] truncate">
+                        <code className="block text-xs font-mono text-primary truncate">
                           {socialItem.url}
                         </code>
                       </div>
@@ -2103,26 +2090,22 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
                     {canEdit && (
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleOpenEditSocialLinkModal(socialItem)}
                           aria-label={`Edit ${socialItem.label || 'social'} social link`}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-[#008080] hover:border-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                          variant="outline"
                         >
-                          <Edit2 className="w-3.5 h-3.5" />
+                          <Edit2 data-icon="inline-start" />
                           <span>Edit</span>
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleToggleSocialLinkVisibility(socialItem)}
                           aria-pressed={socialItem.visible}
                           aria-label={`${socialItem.visible ? 'Hide' : 'Show'} ${socialItem.label || 'social'} social link`}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                            socialItem.visible
-                              ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
-                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                          }`}
+                          variant="outline"
                         >
                           {socialItem.visible ? (
                             <>
@@ -2135,36 +2118,36 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                               <span>Hidden</span>
                             </>
                           )}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleMoveSocialLink(idx, -1)}
                           disabled={idx === 0}
                           aria-label={`Move ${socialItem.label || 'social'} social link up`}
-                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                          variant="outline" size="icon"
                         >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
+                          <ArrowUp />
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleMoveSocialLink(idx, 1)}
                           disabled={idx === footerSocialLinks.length - 1}
                           aria-label={`Move ${socialItem.label || 'social'} social link down`}
-                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                          variant="outline" size="icon"
                         >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
+                          <ArrowDown />
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleRemoveSocialLink(socialItem.id)}
                           aria-label={`Remove ${socialItem.label || 'social'} social link`}
-                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 cursor-pointer"
+                          variant="outline" size="icon"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          <Trash2 />
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -2174,35 +2157,34 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
           </div>
 
           {/* Footer Legal & Information Links Management */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
               <div>
-                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
-                  <Link2 className="w-4 h-4 text-[#008080]" />
+                <h3 className="text-base font-bold text-foreground tracking-tight flex items-center gap-2 font-display">
+                  <Link2 className="w-4 h-4 text-primary" />
                   <span>Footer Legal &amp; Information Links</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Customize labels, destination routes or URLs, order, and visibility for bottom footer links (About Us, Contact Us, Privacy Policy, Terms &amp; Conditions, or custom links). Click Save Settings above to publish.
                 </p>
               </div>
               {canEdit && (
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
+                  <Button
                     type="button"
                     onClick={handleRestoreDefaultFooterLinks}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                    variant="outline"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw data-icon="inline-start" />
                     <span>Restore Default Links</span>
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={handleOpenAddFooterLinkModal}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus data-icon="inline-start" />
                     <span>+ Add Link</span>
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -2215,25 +2197,25 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                     key={linkItem.id}
                     className={`rounded-xl border p-4 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
                       linkItem.visible
-                        ? 'border-slate-200 bg-slate-50/50'
-                        : 'border-slate-200/70 bg-slate-100/70 opacity-80'
+                        ? 'border-border bg-muted/50'
+                        : 'border-border bg-muted opacity-80'
                     }`}
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900 truncate">
+                        <span className="text-sm font-bold text-foreground truncate">
                           {linkItem.label}
                         </span>
-                        <span className="text-slate-300" aria-hidden="true">·</span>
-                        <code className="text-xs font-mono text-[#008080] break-all">
+                        <span className="text-muted-foreground" aria-hidden="true">·</span>
+                        <code className="text-xs font-mono text-primary break-all">
                           {linkItem.url}
                         </code>
-                        <span className="text-slate-300" aria-hidden="true">·</span>
-                        <span className="text-[11px] font-medium text-slate-500">
+                        <span className="text-muted-foreground" aria-hidden="true">·</span>
+                        <span className="text-[11px] font-medium text-muted-foreground">
                           {linkItem.visible ? 'Visible' : 'Hidden'}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 truncate">
+                      <p className="text-xs text-muted-foreground truncate">
                         {excerpt
                           ? excerpt
                           : linkItem.url.startsWith('http')
@@ -2244,26 +2226,22 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
                     {canEdit && (
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleOpenEditFooterLinkModal(linkItem)}
                           aria-label={`Edit ${linkItem.label || 'link'}`}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-[#008080] hover:border-teal-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                          variant="outline"
                         >
-                          <Edit2 className="w-3.5 h-3.5" />
+                          <Edit2 data-icon="inline-start" />
                           <span>Edit</span>
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleToggleFooterLinkVisibility(linkItem)}
                           aria-pressed={linkItem.visible}
                           aria-label={`${linkItem.visible ? 'Hide' : 'Show'} ${linkItem.label || 'link'}`}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                            linkItem.visible
-                              ? 'bg-teal-50 text-[#008080] border-teal-200 hover:bg-teal-100'
-                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                          }`}
+                          variant="outline"
                         >
                           {linkItem.visible ? (
                             <>
@@ -2276,37 +2254,37 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                               <span>Hidden</span>
                             </>
                           )}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleMoveFooterLink(idx, -1)}
                           disabled={idx === 0}
                           aria-label={`Move ${linkItem.label || 'link'} up`}
-                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                          variant="outline" size="icon"
                         >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
+                          <ArrowUp />
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleMoveFooterLink(idx, 1)}
                           disabled={idx === footerLinks.length - 1}
                           aria-label={`Move ${linkItem.label || 'link'} down`}
-                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#008080] hover:border-teal-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                          variant="outline" size="icon"
                         >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
+                          <ArrowDown />
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleRemoveFooterLink(linkItem.id)}
                           disabled={footerLinks.length <= 1}
                           aria-label={`Remove ${linkItem.label || 'link'}`}
-                          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                          variant="outline" size="icon"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          <Trash2 />
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -2314,32 +2292,32 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
               })}
             </div>
 
-            <p className="text-[11px] text-slate-500">
-              Click <strong>+ Add Link</strong> or <strong>Edit</strong> to manage Page Name, Page URL, and formatted Details / Paragraph content. External <code className="font-mono text-slate-700">https://</code> links open in a new tab; internal routes render your saved page details automatically.
+            <p className="text-[11px] text-muted-foreground">
+              Click <strong>+ Add Link</strong> or <strong>Edit</strong> to manage Page Name, Page URL, and formatted Details / Paragraph content. External <code className="font-mono text-foreground">https://</code> links open in a new tab; internal routes render your saved page details automatically.
             </p>
           </div>
 
           {/* Footer Copyright & Bottom Bar Text Management */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
               <div>
-                <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2 font-display">
-                  <FileText className="w-4 h-4 text-[#008080]" />
+                <h3 className="text-base font-bold text-foreground tracking-tight flex items-center gap-2 font-display">
+                  <FileText className="w-4 h-4 text-primary" />
                   <span>Footer Copyright &amp; Bottom Bar Text</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Edit the copyright notice and architectural statement displayed in the storefront footer bottom bar.
                 </p>
               </div>
               {canEdit && (
-                <button
+                <Button
                   type="button"
                   onClick={handleRestoreDefaultCopyright}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                  variant="outline" className="self-start sm:self-auto"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw data-icon="inline-start" />
                   <span>Restore Default Text</span>
-                </button>
+                </Button>
               )}
             </div>
 
@@ -2347,15 +2325,15 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="footer-copyright-input"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-foreground"
                 >
                   Bottom Bar Copyright Text
                 </label>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-muted-foreground">
                   {footerCopyrightText.length} / 300
                 </span>
               </div>
-              <input
+              <Input
                 id="footer-copyright-input"
                 type="text"
                 maxLength={300}
@@ -2366,15 +2344,14 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                   setFooterCopyrightText(e.target.value);
                 }}
                 placeholder="© 2026 AR Market BD. All rights reserved..."
-                className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] disabled:bg-slate-50 disabled:text-slate-500"
               />
             </div>
 
             <div className="space-y-2">
-              <span className="block text-[11px] font-semibold text-slate-500">
+              <span className="block text-[11px] font-semibold text-muted-foreground">
                 Storefront Bottom Bar Preview
               </span>
-              <div className="rounded-xl bg-[#111827] border border-slate-800 px-4 py-3.5 flex items-center justify-between gap-3 text-xs text-slate-400">
+              <div className="rounded-xl bg-foreground border border-background/20 px-4 py-3.5 flex items-center justify-between gap-3 text-xs text-background/65">
                 <div className="truncate">
                   {footerCopyrightText.trim() || DEFAULT_FOOTER_COPYRIGHT_TEXT}
                 </div>
@@ -2384,11 +2361,11 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
         </div>
       ) : (
         /* Standard Fallback for other general modules and Social & Footer Links */
-        <fieldset disabled={!canEdit} className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-6">
-          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between">
+        <fieldset disabled={!canEdit} className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-6">
+          <div className="p-4 rounded-xl border border-border bg-muted flex items-center justify-between">
             <div>
-              <h4 className="text-xs font-bold text-slate-900">Module Status</h4>
-              <p className="text-[11px] text-slate-500">
+              <h4 className="text-xs font-bold text-foreground">Module Status</h4>
+              <p className="text-[11px] text-muted-foreground">
                 Enable or temporarily disable this module functionality across the AR Market platform.
               </p>
             </div>
@@ -2400,77 +2377,80 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                 onChange={(e) => setToggleActive(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#008080]"></div>
+              <div className="w-10 h-5 bg-muted-foreground/30 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-card after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-card after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
             </label>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-foreground mb-1">
               Primary Parameter Value
             </label>
-            <input
+            <Input
               type="text"
               value={fieldVal}
               onChange={(e) => setFieldVal(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label className="block text-xs font-semibold text-foreground mb-1">
               Audit Documentation & Internal Notes
             </label>
-            <textarea
+            <Textarea
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
             />
           </div>
 
-          <div className="p-3 bg-teal-50 border border-teal-200/80 rounded-xl text-xs text-teal-900 flex items-center justify-between">
+          <div className="p-3 bg-primary/8 border border-primary/30 rounded-xl text-xs text-primary flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#008080]" />
+              <CheckCircle2 className="w-4 h-4 text-primary" />
               <span>
-                Active under authenticated Admin session (<strong className="font-mono text-slate-900">{user?.email || 'Administrator'}</strong>)
+                Active under authenticated Admin session (<strong className="font-mono text-foreground">{user?.email || 'Administrator'}</strong>)
               </span>
             </div>
-            <span className="text-[10px] text-teal-700 font-semibold uppercase tracking-wider">Synchronized</span>
+            <span className="text-[10px] text-primary font-semibold uppercase tracking-wider">Synchronized</span>
           </div>
         </fieldset>
       )}
 
       {/* MODAL 1: ADD / EDIT MAIN SLIDER FORM */}
       {isMainModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <ImageIcon className="w-5 h-5 text-[#0f766e]" />
+        <Dialog open onOpenChange={(open) => !open && setIsMainModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <DialogTitle className="text-base font-black text-foreground flex items-center gap-2">
+                <ImageIcon className="w-5 h-5 text-primary" />
                 <span>{editingMainId ? 'Edit Main Slider' : 'Add New Main Slider'}</span>
-              </h3>
-              <button
+              </DialogTitle>
+              <Button
                 type="button"
                 onClick={() => setIsMainModalOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                variant="ghost" size="icon-xs" className="rounded-full"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <form onSubmit={handleSaveMainSlider} className="space-y-4">
-              <div className="p-3 bg-teal-50 border border-teal-200 rounded-2xl text-xs text-teal-900 font-medium">
+              <div className="p-3 bg-primary/8 border border-primary/30 rounded-2xl text-xs text-primary font-medium">
                 📌 Recommended Dimensions: <strong>1200 x 380 px</strong> (3:1 Aspect Ratio).
               </div>
 
               {/* FIELD 1: PICTURE UPLOAD */}
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   1. Picture Upload (Banner Image)
                 </label>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <label className="px-3.5 py-2 bg-teal-50 hover:bg-teal-100 text-[#0f766e] border border-teal-300 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0">
+                    <label className="px-3.5 py-2 bg-primary/8 hover:bg-primary/14 text-primary border border-primary/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Browse File</span>
                       <input
@@ -2480,17 +2460,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                         className="hidden"
                       />
                     </label>
-                    <input
+                    <Input
                       type="text"
                       value={mainImageUrl}
                       onChange={(e) => setMainImageUrl(e.target.value)}
                       placeholder="or paste image URL..."
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#0f766e]"
                     />
                   </div>
 
                   {mainImageUrl?.trim() && (
-                    <div className="relative h-28 w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+                    <div className="relative h-28 w-full rounded-xl overflow-hidden border border-border bg-black">
                       <img src={mainImageUrl.trim()} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                   )}
@@ -2499,96 +2478,95 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
 
               {/* FIELD 2: NAVIGATION LINK INPUT */}
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   2. Navigation Link Input (Redirect URL)
                 </label>
-                <p className="text-[11px] text-slate-500 mb-1.5">
+                <p className="text-[11px] text-muted-foreground mb-1.5">
                   When users click this slider on the homepage, they will be redirected to this link.
                 </p>
-                <input
+                <Input
                   type="text"
                   value={mainCtaLink}
                   onChange={(e) => setMainCtaLink(e.target.value)}
                   placeholder="e.g. /shop, /wholesale, /import, or https://..."
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#0f766e] font-semibold text-slate-800"
                 />
 
                 {/* Quick route badges */}
                 <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                  <span className="text-[10px] text-slate-400 font-bold">Quick Routes:</span>
+                  <span className="text-[10px] text-muted-foreground font-bold">Quick Routes:</span>
                   {[
                     { label: 'Shop All', path: '/shop' },
                     { label: 'Wholesale B2B', path: '/wholesale' },
                     { label: 'Direct Import', path: '/import' },
                     { label: 'Special Offers', path: '/special-offers' },
                   ].map((route) => (
-                    <button
+                    <Button
                       key={route.path}
                       type="button"
                       onClick={() => setMainCtaLink(route.path)}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
-                        mainCtaLink === route.path
-                          ? 'bg-[#0f766e] text-white border-[#0f766e]'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                      }`}
+                      variant={mainCtaLink === route.path ? 'default' : 'outline'} size="xs"
                     >
                       {route.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
+              <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
+                <Button
                   type="button"
                   onClick={() => setIsMainModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  variant="ghost"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#0f766e] hover:bg-[#064e3b] transition-all shadow-xs cursor-pointer"
                 >
                   {editingMainId ? 'Save Changes' : 'Publish Main Slider'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* MODAL 2: ADD / EDIT SIDE BANNER FORM */}
       {isSideModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <Layers className="w-5 h-5 text-amber-600" />
+        <Dialog open onOpenChange={(open) => !open && setIsSideModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <DialogTitle className="text-base font-black text-foreground flex items-center gap-2">
+                <Layers className="w-5 h-5 text-warning" />
                 <span>{editingSideId ? 'Edit Side Banner Card' : 'Add New Side Banner Card'}</span>
-              </h3>
-              <button
+              </DialogTitle>
+              <Button
                 type="button"
                 onClick={() => setIsSideModalOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                variant="ghost" size="icon-xs" className="rounded-full"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <form onSubmit={handleSaveSideBanner} className="space-y-4">
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-950 font-medium">
+              <div className="p-3 bg-warning/8 border border-warning/30 rounded-2xl text-xs text-warning font-medium">
                 📌 Recommended Dimensions: <strong>500 x 380 px</strong> (4:3 Aspect Ratio).
               </div>
 
               {/* SINGLE FIELD: PICTURE UPLOAD ONLY */}
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   Picture Upload (Banner Image)
                 </label>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <label className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0">
+                    <label className="px-3.5 py-2 bg-warning/8 hover:bg-warning/14 text-warning border border-warning/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Browse File</span>
                       <input
@@ -2598,74 +2576,77 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                         className="hidden"
                       />
                     </label>
-                    <input
+                    <Input
                       type="text"
                       value={sideImageUrl}
                       onChange={(e) => setSideImageUrl(e.target.value)}
                       placeholder="or paste image URL..."
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500"
                     />
                   </div>
 
                   {sideImageUrl?.trim() && (
-                    <div className="relative h-32 w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+                    <div className="relative h-32 w-full rounded-xl overflow-hidden border border-border bg-black">
                       <img src={sideImageUrl.trim()} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
+              <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
+                <Button
                   type="button"
                   onClick={() => setIsSideModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  variant="ghost"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 transition-all shadow-xs cursor-pointer"
                 >
                   {editingSideId ? 'Save Changes' : 'Publish Side Banner'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* MODAL 3: ADD / EDIT CATEGORY BANNER FORM */}
       {isCategoryModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                <ImageIcon className="w-5 h-5 text-[#0f766e]" />
+        <Dialog open onOpenChange={(open) => !open && setIsCategoryModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <DialogTitle className="text-base font-black text-foreground flex items-center gap-2">
+                <ImageIcon className="w-5 h-5 text-primary" />
                 <span>{editingCategoryId ? 'Edit Category Banner' : 'Add New Category Banner'}</span>
-              </h3>
-              <button
+              </DialogTitle>
+              <Button
                 type="button"
                 onClick={() => setIsCategoryModalOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                variant="ghost" size="icon-xs" className="rounded-full"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <form onSubmit={handleSaveCategoryBannerModal} className="space-y-4">
-              <div className="p-3 bg-teal-50 border border-teal-200 rounded-2xl text-xs text-teal-900 font-medium">
+              <div className="p-3 bg-primary/8 border border-primary/30 rounded-2xl text-xs text-primary font-medium">
                 📌 Recommended Dimensions: <strong>500 x 300 px or 500 x 250 px (Aspect Ratio - 2:1 Compact Slim)</strong>.
               </div>
 
               {/* SINGLE FIELD: PICTURE UPLOAD ONLY */}
               <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   Picture Upload (Category Banner Image)
                 </label>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <label className="px-3.5 py-2 bg-teal-50 hover:bg-teal-100 text-[#0f766e] border border-teal-300 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0">
+                    <label className="px-3.5 py-2 bg-primary/8 hover:bg-primary/14 text-primary border border-primary/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Browse File</span>
                       <input
@@ -2675,17 +2656,16 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                         className="hidden"
                       />
                     </label>
-                    <input
+                    <Input
                       type="text"
                       value={categoryImageUrl}
                       onChange={(e) => setCategoryImageUrl(e.target.value)}
                       placeholder="or paste image URL..."
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#0f766e]"
                     />
                   </div>
 
                   {categoryImageUrl?.trim() && (
-                    <div className="bg-gradient-to-r from-[#042f24] via-[#064e3b] to-[#0f766e] text-white p-3.5 relative overflow-hidden shadow-xs h-32 rounded-2xl border border-teal-600/30">
+                    <div className="bg-gradient-to-r from-brand via-brand to-brand-accent text-brand-foreground p-3.5 relative overflow-hidden shadow-xs h-32 rounded-2xl border border-primary/30">
                       <div className="absolute right-0 top-0 bottom-0 w-1/2 pointer-events-none overflow-hidden flex items-center justify-end p-2">
                         <img
                           src={categoryImageUrl.trim()}
@@ -2694,15 +2674,15 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                         />
                       </div>
                       <div className="space-y-0.5 relative z-10 max-w-[50%]">
-                        <h5 className="text-xs font-black text-white leading-tight font-display">
+                        <h5 className="text-xs font-black text-brand-foreground leading-tight font-display">
                           Shop by<br />Category
                         </h5>
-                        <p className="text-[8px] font-medium text-emerald-100">
+                        <p className="text-[8px] font-medium text-brand-foreground/90">
                           Find what you need.
                         </p>
                       </div>
                       <div className="relative z-10 pt-2">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[9px] font-bold text-slate-900 bg-white rounded-full shadow-2xs">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[9px] font-bold text-foreground bg-card rounded-full shadow-2xs">
                           Browse All →
                         </span>
                       </div>
@@ -2711,24 +2691,23 @@ export const GeneralModuleView: React.FC<GeneralModuleViewProps> = ({
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
+              <div className="pt-3 border-t border-border flex items-center justify-end gap-2">
+                <Button
                   type="button"
                   onClick={() => setIsCategoryModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  variant="ghost"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#0f766e] hover:bg-[#064e3b] transition-all shadow-xs cursor-pointer"
                 >
                   {editingCategoryId ? 'Save Changes' : 'Publish Category Banner'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       <FooterLinkEditorModal

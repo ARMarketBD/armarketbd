@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi, CallHistoryItem } from '../../services/adminApi';
 import { PaginationControl } from '../PaginationControl';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
 
 const STATUS_LABELS: Record<string, string> = {
   starting: 'Starting',
@@ -47,44 +48,44 @@ export const CallHistory: React.FC<{ search: string }> = ({ search }) => {
   }, [search, page, pageSize]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-      {error && <p className="p-4 text-xs font-semibold text-rose-700">{error}</p>}
+    <div className="bg-card rounded-2xl border border-border overflow-hidden">
+      {error && <p className="p-4 text-xs font-semibold text-destructive">{error}</p>}
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
+        <Table>
+          <TableHeader>
+            <TableRow>
               {['Time', 'Type', 'Order', 'Phone', 'Result', 'Key pressed', 'Length', 'Started by'].map((title) => (
-                <th key={title} className="px-4 py-3 font-bold whitespace-nowrap">
+                <TableHead key={title} className="whitespace-nowrap">
                   {title}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {calls?.length === 0 && (
-              <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+              <TableRow>
+                <TableCell colSpan={8} className="text-center text-muted-foreground whitespace-normal">
                   No calls yet.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
             {calls?.map((call) => (
-              <tr key={call.id} className="align-top">
-                <td className="px-4 py-3 whitespace-nowrap">{new Date(call.created_at).toLocaleString()}</td>
-                <td className="px-4 py-3">{PURPOSE_LABELS[call.purpose] || call.purpose}</td>
-                <td className="px-4 py-3 font-mono font-bold">{call.order_id || '—'}</td>
-                <td className="px-4 py-3 font-mono whitespace-nowrap">{call.phone_masked}</td>
-                <td className="px-4 py-3 max-w-64">
-                  <span className="font-bold text-slate-800">{STATUS_LABELS[call.status] || call.status}</span>
-                  {call.error && <div className="text-rose-700">{call.error}</div>}
-                </td>
-                <td className="px-4 py-3">{call.digits ? KEY_LABELS[call.digits] || call.digits : '—'}</td>
-                <td className="px-4 py-3 tabular-nums">{call.duration_seconds === null ? '—' : `${call.duration_seconds}s`}</td>
-                <td className="px-4 py-3">{call.initiated_by || '—'}</td>
-              </tr>
+              <TableRow key={call.id} className="align-top">
+                <TableCell className="whitespace-nowrap">{new Date(call.created_at).toLocaleString()}</TableCell>
+                <TableCell className="whitespace-normal">{PURPOSE_LABELS[call.purpose] || call.purpose}</TableCell>
+                <TableCell className="font-mono font-bold whitespace-normal">{call.order_id || '—'}</TableCell>
+                <TableCell className="font-mono whitespace-nowrap">{call.phone_masked}</TableCell>
+                <TableCell className="max-w-64 whitespace-normal">
+                  <span className="font-bold text-foreground">{STATUS_LABELS[call.status] || call.status}</span>
+                  {call.error && <div className="text-destructive">{call.error}</div>}
+                </TableCell>
+                <TableCell className="whitespace-normal">{call.digits ? KEY_LABELS[call.digits] || call.digits : '—'}</TableCell>
+                <TableCell className="tabular-nums whitespace-normal">{call.duration_seconds === null ? '—' : `${call.duration_seconds}s`}</TableCell>
+                <TableCell className="whitespace-normal">{call.initiated_by || '—'}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <PaginationControl
         page={page}

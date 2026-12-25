@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, FileText } from 'lucide-react';
 import { FooterLegalLinkItem } from '../services/brandingService';
 import { RichContentRenderer } from '../components/RichContentRenderer';
+import { Button } from '../components/ui/button';
 
 interface FooterInfoPageProps {
   linkItem: FooterLegalLinkItem | null;
@@ -40,29 +41,29 @@ export const FooterInfoPage: React.FC<FooterInfoPageProps> = ({
   const htmlContent = linkItem?.content?.trim() || '';
 
   return (
-    <div className="py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
+    <div className="py-8 bg-muted/40 min-h-[calc(100vh-200px)]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-4">
-          <button
+          <Button
             type="button"
             onClick={() => onNavigatePage('home', '/')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008080] hover:text-[#006666] transition-colors cursor-pointer"
+            variant="ghost" size="sm"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft data-icon="inline-start" />
             <span>Back to AR Market BD</span>
-          </button>
+          </Button>
         </div>
 
-        <article className="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-12 shadow-xs space-y-6">
-          <div className="flex items-center gap-3.5 pb-6 border-b border-slate-100">
-            <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
-              <FileText className="w-6 h-6 text-[#008080]" />
+        <article className="bg-card rounded-3xl border border-border p-8 sm:p-12 shadow-xs space-y-6">
+          <div className="flex items-center gap-3.5 pb-6 border-b border-border">
+            <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center shrink-0">
+              <FileText className="w-6 h-6 text-primary" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 font-display break-words">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground font-display break-words">
                 {title}
               </h1>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 AR Market BD · Official Marketplace Information &amp; Policy
               </p>
             </div>
@@ -87,11 +88,11 @@ export const FooterInfoPage: React.FC<FooterInfoPageProps> = ({
               }}
             />
           ) : (
-            <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
+            <div className="space-y-3 text-sm text-muted-foreground leading-relaxed">
               <p>
                 This official information page for <strong>{title}</strong> is published on AR Market BD.
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Administrators can add or customize formatted details for this page from Admin Dashboard → Marketplace Settings → Footer Legal &amp; Information Links.
               </p>
             </div>

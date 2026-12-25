@@ -19,6 +19,12 @@ import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Textarea } from '../../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface SellerWithdrawalsViewProps {
   onShowToast: (msg: string) => void;
@@ -241,32 +247,32 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Row */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-card border border-border rounded-2xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#008080]/10 text-[#008080] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <Wallet className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900 tracking-tight font-display">
+            <h2 className="text-lg font-extrabold text-foreground tracking-tight font-display">
               Payment Requests
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Review seller payout requests by Request ID, Shop ID, and Email, then update status between Pending, Ready, Paid, or Rejected.
             </p>
           </div>
         </div>
 
-        <button
+        <Button
           type="button"
           onClick={() => {
             setRefreshing(true);
             loadWithdrawals(true);
           }}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+          variant="outline"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-[#008080] ${refreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw data-icon="inline-start" className={cn(refreshing ? 'animate-spin' : '')} />
           <span>Refresh Requests</span>
-        </button>
+        </Button>
       </div>
 
       {/* 4 Summary Stat Cards (Single-Elevation, Click-to-Filter) */}
@@ -276,23 +282,23 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
           onClick={() => setFilter((prev) => (prev === 'pending' ? 'all' : 'pending'))}
           className={`text-left p-5 rounded-2xl border transition-all cursor-pointer ${
             filter === 'pending'
-              ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
-              : 'bg-white border-slate-200 hover:border-amber-300'
+              ? 'bg-warning/8 border-warning ring-2 ring-warning/20'
+              : 'bg-card border-border hover:border-warning/30'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-amber-600" />
+            <span className="text-xs font-bold text-warning flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-warning" />
               <span>Pending</span>
             </span>
-            <span className="text-[11px] font-bold text-amber-700 font-mono tabular-nums">
+            <span className="text-[11px] font-bold text-warning font-mono tabular-nums">
               {aggregates.pendingCount} req
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-slate-900 mt-2 font-mono tabular-nums">
+          <p className="text-2xl font-extrabold text-foreground mt-2 font-mono tabular-nums">
             {formatCurrency(aggregates.pendingAmount)}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-muted-foreground mt-1">
             {filter === 'pending' ? 'Filtered to pending' : 'Awaiting initial review'}
           </p>
         </button>
@@ -302,23 +308,23 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
           onClick={() => setFilter((prev) => (prev === 'ready' ? 'all' : 'ready'))}
           className={`text-left p-5 rounded-2xl border transition-all cursor-pointer ${
             filter === 'ready'
-              ? 'bg-teal-50 border-[#008080] ring-2 ring-[#008080]/20'
-              : 'bg-white border-slate-200 hover:border-[#008080]/50'
+              ? 'bg-primary/8 border-primary ring-2 ring-ring/20'
+              : 'bg-card border-border hover:border-primary/50'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#008080] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#008080]" />
+            <span className="text-xs font-bold text-primary flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-primary" />
               <span>Ready</span>
             </span>
-            <span className="text-[11px] font-bold text-[#008080] font-mono tabular-nums">
+            <span className="text-[11px] font-bold text-primary font-mono tabular-nums">
               {aggregates.readyCount} req
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-slate-900 mt-2 font-mono tabular-nums">
+          <p className="text-2xl font-extrabold text-foreground mt-2 font-mono tabular-nums">
             {formatCurrency(aggregates.readyAmount)}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-muted-foreground mt-1">
             {filter === 'ready' ? 'Filtered to ready payouts' : 'Ready for payout transfer'}
           </p>
         </button>
@@ -328,23 +334,23 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
           onClick={() => setFilter((prev) => (prev === 'paid' ? 'all' : 'paid'))}
           className={`text-left p-5 rounded-2xl border transition-all cursor-pointer ${
             filter === 'paid'
-              ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20'
-              : 'bg-white border-slate-200 hover:border-emerald-300'
+              ? 'bg-success/8 border-success ring-2 ring-success/20'
+              : 'bg-card border-border hover:border-success/30'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="text-xs font-bold text-success flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-success" />
               <span>Paid</span>
             </span>
-            <span className="text-[11px] font-bold text-emerald-700 font-mono tabular-nums">
+            <span className="text-[11px] font-bold text-success font-mono tabular-nums">
               {aggregates.paidCount} settled
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-slate-900 mt-2 font-mono tabular-nums">
+          <p className="text-2xl font-extrabold text-foreground mt-2 font-mono tabular-nums">
             {formatCurrency(aggregates.paidAmount)}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-muted-foreground mt-1">
             {filter === 'paid' ? 'Filtered to paid payouts' : 'Completed seller settlements'}
           </p>
         </button>
@@ -354,33 +360,33 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
           onClick={() => setFilter((prev) => (prev === 'rejected' ? 'all' : 'rejected'))}
           className={`text-left p-5 rounded-2xl border transition-all cursor-pointer ${
             filter === 'rejected'
-              ? 'bg-rose-50 border-rose-500 ring-2 ring-rose-500/20'
-              : 'bg-white border-slate-200 hover:border-rose-300'
+              ? 'bg-destructive/8 border-destructive ring-2 ring-destructive/20'
+              : 'bg-card border-border hover:border-destructive/30'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-rose-800 flex items-center gap-1.5">
-              <XCircle className="w-3.5 h-3.5 text-rose-600" />
+            <span className="text-xs font-bold text-destructive flex items-center gap-1.5">
+              <XCircle className="w-3.5 h-3.5 text-destructive" />
               <span>Rejected</span>
             </span>
-            <span className="text-[11px] font-bold text-rose-700 font-mono tabular-nums">
+            <span className="text-[11px] font-bold text-destructive font-mono tabular-nums">
               {aggregates.rejectedCount} req
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-slate-900 mt-2 font-mono tabular-nums">
+          <p className="text-2xl font-extrabold text-foreground mt-2 font-mono tabular-nums">
             {formatCurrency(aggregates.rejectedAmount)}
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="text-[11px] text-muted-foreground mt-1">
             {filter === 'rejected' ? 'Filtered to rejected requests' : 'Refunded to seller balance'}
           </p>
         </button>
       </div>
 
       {/* Payment Requests Table Card */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
         {/* Toolbar */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl">
+        <div className="p-4 sm:p-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-muted rounded-xl">
             {(
               [
                 { id: 'all', label: `All (${withdrawals.length})` },
@@ -397,15 +403,15 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   filter === tab.id
                     ? tab.id === 'paid'
-                      ? 'bg-emerald-600 text-white'
+                      ? 'bg-success text-success-foreground'
                       : tab.id === 'ready'
-                      ? 'bg-[#008080] text-white'
+                      ? 'bg-primary text-primary-foreground'
                       : tab.id === 'pending'
-                      ? 'bg-amber-500 text-white'
+                      ? 'bg-warning text-warning-foreground'
                       : tab.id === 'rejected'
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-destructive text-destructive-foreground'
+                      : 'bg-card text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {tab.label}
@@ -414,59 +420,59 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
           </div>
 
           <div className="relative w-full sm:w-80">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-            <input
+            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search Request ID, Shop Name, Shop ID, Email..."
-              className="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
+              className="pl-8 pr-8"
             />
             {searchQuery && (
-              <button
+              <Button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                variant="ghost" size="icon" className="absolute right-2.5 top-2"
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
+                <X />
+              </Button>
             )}
           </div>
         </div>
 
         {/* Table Body */}
         {loading ? (
-          <div className="p-12 text-center text-xs text-slate-500">
+          <div className="p-12 text-center text-xs text-muted-foreground">
             Loading seller payment requests...
           </div>
         ) : filteredWithdrawals.length === 0 ? (
           <div className="p-12 text-center space-y-2">
-            <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="w-11 h-11 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
               <Wallet className="w-5 h-5" />
             </div>
-            <p className="text-xs font-bold text-slate-700">
+            <p className="text-xs font-bold text-foreground">
               No payment requests match your current filter
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-muted-foreground">
               Seller withdrawal requests will appear here immediately with their Request ID, Shop details, and Payout account.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3 px-4 whitespace-nowrap">Payment Request ID</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Shop Name &amp; ID</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Seller Email</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Payout Account</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Requested &amp; Paid Date</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Amount (BDT ৳)</th>
-                  <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="whitespace-nowrap">Payment Request ID</TableHead>
+                  <TableHead className="whitespace-nowrap">Shop Name &amp; ID</TableHead>
+                  <TableHead className="whitespace-nowrap">Seller Email</TableHead>
+                  <TableHead className="whitespace-nowrap">Payout Account</TableHead>
+                  <TableHead className="whitespace-nowrap">Requested &amp; Paid Date</TableHead>
+                  <TableHead className="text-right whitespace-nowrap">Amount (BDT ৳)</TableHead>
+                  <TableHead className="text-center whitespace-nowrap">Status</TableHead>
+                  <TableHead className="text-right whitespace-nowrap">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedWithdrawals.map((wd, idx) => {
                   const actionValue = normalizeActionStatus(wd.status);
                   const isPaid = actionValue === 'completed';
@@ -478,41 +484,41 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                   const isBusy = processingId === wd.id;
 
                   return (
-                    <tr key={wd.id} className="hover:bg-slate-50/70 transition-colors">
+                    <TableRow key={wd.id}>
                       {/* Payment Request ID */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#008080]/8 text-[#006666] border border-[#008080]/20 font-mono text-[11px] font-bold tracking-tight">
+                      <TableCell className="whitespace-nowrap">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-primary/8 text-primary border border-primary/20 font-mono text-[11px] font-bold tracking-tight">
                           {requestIdDisplay}
                         </span>
-                      </td>
+                      </TableCell>
 
                       {/* Shop Name & Shop ID */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                          <Store className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                      <TableCell className="whitespace-normal">
+                        <div className="flex items-center gap-1.5 font-bold text-foreground">
+                          <Store className="w-3.5 h-3.5 text-primary shrink-0" />
                           <span>{wd.store_name || wd.seller_name || 'Seller Store'}</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                        <div className="text-[11px] text-muted-foreground font-mono mt-0.5">
                           {wd.shop_id || wd.seller_id}
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Seller Email */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <TableCell className="whitespace-nowrap">
                         {wd.seller_email ? (
-                          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-700">
-                            <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-foreground">
+                            <Mail className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{wd.seller_email}</span>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400">—</span>
+                          <span className="text-[11px] text-muted-foreground">—</span>
                         )}
-                      </td>
+                      </TableCell>
 
                       {/* Payout Account Info */}
-                      <td className="py-3.5 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="flex items-start gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <div className="w-7 h-7 rounded-lg bg-muted text-muted-foreground flex items-center justify-center shrink-0 mt-0.5">
                             {String(wd.payment_provider).toLowerCase() === 'bank' ? (
                               <Building2 className="w-3.5 h-3.5" />
                             ) : (
@@ -520,86 +526,86 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                             )}
                           </div>
                           <div>
-                            <div className="font-semibold text-slate-800">
+                            <div className="font-semibold text-foreground">
                               {formatProviderLabel(wd.payment_provider)}
                               {wd.account_type ? ` (${wd.account_type})` : ''}
                             </div>
-                            <div className="text-[11px] text-slate-600 font-mono tabular-nums">
+                            <div className="text-[11px] text-muted-foreground font-mono tabular-nums">
                               {wd.account_number}
                             </div>
                             {wd.bank_name && (
-                              <div className="text-[10px] text-slate-500">
+                              <div className="text-[10px] text-muted-foreground">
                                 {wd.bank_name}
                                 {wd.branch_name ? ` — ${wd.branch_name}` : ''}
                               </div>
                             )}
                             {wd.account_holder_name && (
-                              <div className="text-[10px] text-slate-500">
+                              <div className="text-[10px] text-muted-foreground">
                                 Holder: {wd.account_holder_name}
                               </div>
                             )}
                           </div>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Requested Date & Paid Date */}
-                      <td className="py-3.5 px-4 whitespace-nowrap text-[11px]">
-                        <div className="font-mono tabular-nums text-slate-800 font-medium">
+                      <TableCell className="whitespace-nowrap">
+                        <div className="font-mono tabular-nums text-foreground font-medium">
                           {formatDateTime(wd.created_at)}
                         </div>
                         <div className="mt-0.5">
                           {paidTimestamp ? (
-                            <span className="font-mono tabular-nums font-semibold text-emerald-700">
+                            <span className="font-mono tabular-nums font-semibold text-success">
                               Paid: {formatDateTime(paidTimestamp)}
                             </span>
                           ) : isReady ? (
-                            <span className="text-[#008080] font-semibold">
+                            <span className="text-primary font-semibold">
                               Ready for transfer
                             </span>
                           ) : isRejected ? (
-                            <span className="text-rose-600 font-medium">
+                            <span className="text-destructive font-medium">
                               Rejected ({formatDateTime(wd.processed_at || wd.updated_at)})
                             </span>
                           ) : (
-                            <span className="text-amber-700 font-medium">Awaiting payout</span>
+                            <span className="text-warning font-medium">Awaiting payout</span>
                           )}
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Amount (BDT ৳) */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <span className="font-extrabold text-slate-900 font-mono tabular-nums">
+                      <TableCell className="text-right whitespace-nowrap">
+                        <span className="font-extrabold text-foreground font-mono tabular-nums">
                           {formatCurrency(wd.amount)}
                         </span>
-                      </td>
+                      </TableCell>
 
                       {/* Status Badge */}
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      <TableCell className="text-center whitespace-nowrap">
                         {isPaid ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-success/8 text-success border-success/30">
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Paid</span>
                           </span>
                         ) : isReady ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-teal-50 text-[#008080] border-teal-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-primary/8 text-primary border-primary/30">
                             <Sparkles className="w-3 h-3" />
                             <span>Ready</span>
                           </span>
                         ) : isRejected ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-rose-50 text-rose-700 border-rose-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-destructive/8 text-destructive border-destructive/30">
                             <XCircle className="w-3 h-3" />
                             <span>Rejected</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-amber-50 text-amber-700 border-amber-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-warning/8 text-warning border-warning/30">
                             <Clock className="w-3 h-3" />
                             <span>Pending</span>
                           </span>
                         )}
-                      </td>
+                      </TableCell>
 
                       {/* Action Status Dropdown (Pending, Ready, Paid, Rejected) */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <TableCell className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-2">
                           {canEdit ? (
                             <select
@@ -609,14 +615,14 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                               onChange={(e) =>
                                 handleStatusChange(wd, e.target.value as ActionStatusValue)
                               }
-                              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#008080]/30 disabled:opacity-50 ${
+                              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring/30 disabled:opacity-50 ${
                                 isPaid
-                                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                  ? 'bg-success/8 border-success/30 text-success'
                                   : isReady
-                                  ? 'bg-teal-50 border-[#008080]/40 text-[#006666]'
+                                  ? 'bg-primary/8 border-primary/40 text-primary'
                                   : isRejected
-                                  ? 'bg-rose-50 border-rose-300 text-rose-800'
-                                  : 'bg-amber-50 border-amber-300 text-amber-800'
+                                  ? 'bg-destructive/8 border-destructive/30 text-destructive'
+                                  : 'bg-warning/8 border-warning/30 text-warning'
                               }`}
                             >
                               <option value="pending">Pending</option>
@@ -625,15 +631,15 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
                               <option value="rejected">Rejected</option>
                             </select>
                           ) : (
-                            <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                            <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <PaginationControl
@@ -651,67 +657,71 @@ export const SellerWithdrawalsView: React.FC<SellerWithdrawalsViewProps> = ({
 
       {/* Reject Reason Modal */}
       {rejectModalItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <Dialog open onOpenChange={(open) => !open && setRejectModalItem(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600" />
-                <h3 className="text-sm font-bold text-slate-900">
+                <AlertCircle className="w-4 h-4 text-destructive" />
+                <DialogTitle className="text-sm font-bold text-foreground">
                   Reject Payment Request {rejectModalItem.request_code || rejectModalItem.id}
-                </h3>
+                </DialogTitle>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setRejectModalItem(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                variant="ghost" size="icon-xs"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
             <div className="p-5 space-y-3">
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-muted-foreground">
                 Rejecting this request will immediately refund{' '}
-                <span className="font-mono font-bold text-slate-900">
+                <span className="font-mono font-bold text-foreground">
                   {formatCurrency(rejectModalItem.amount)}
                 </span>{' '}
                 back to{' '}
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-foreground">
                   {rejectModalItem.store_name || rejectModalItem.seller_name || rejectModalItem.shop_id}
                 </span>
                 &apos;s available balance and notify the seller.
               </p>
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-foreground mb-1">
                   Reason / Admin Note (Optional)
                 </label>
-                <textarea
+                <Textarea
                   rows={3}
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
                   placeholder="e.g., Invalid bKash number or mismatch in account holder name..."
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                 />
               </div>
             </div>
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button
+            <div className="px-5 py-3.5 bg-muted border-t border-border flex items-center justify-end gap-2">
+              <Button
                 type="button"
                 onClick={() => setRejectModalItem(null)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
+                variant="outline"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={processingId === rejectModalItem.id}
                 onClick={handleConfirmReject}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                variant="destructive"
               >
                 {processingId === rejectModalItem.id ? 'Rejecting...' : 'Confirm Reject & Refund'}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

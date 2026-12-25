@@ -37,6 +37,8 @@ import {
 } from '../AnalyticsShared';
 import { usePagination } from '../../../../hooks/usePagination';
 import PaginationControl from '../../../PaginationControl';
+import { Button } from '../../../ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
 
 // ============================================================================
 // MODULE 5: SELLER ANALYTICS
@@ -78,44 +80,44 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
 
       {/* Seller Type Split + Activation */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Retailers</span>
-          <p className="text-xl font-bold text-[#008080] tabular-nums mt-1">{formatNumber(types.Retailer)}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Retailers</span>
+          <p className="text-xl font-bold text-primary tabular-nums mt-1">{formatNumber(types.Retailer)}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Wholesalers</span>
-          <p className="text-xl font-bold text-indigo-600 tabular-nums mt-1">{formatNumber(types.Wholesaler)}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Wholesalers</span>
+          <p className="text-xl font-bold text-info tabular-nums mt-1">{formatNumber(types.Wholesaler)}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Importers</span>
-          <p className="text-xl font-bold text-amber-600 tabular-nums mt-1">{formatNumber(types.Importer)}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Importers</span>
+          <p className="text-xl font-bold text-warning tabular-nums mt-1">{formatNumber(types.Importer)}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Seller Activation Rate</span>
-          <p className="text-xl font-bold text-emerald-600 tabular-nums mt-1">{Number(k.activationRate || 0).toFixed(1)}%</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Seller Activation Rate</span>
+          <p className="text-xl font-bold text-success tabular-nums mt-1">{Number(k.activationRate || 0).toFixed(1)}%</p>
         </div>
       </div>
 
       {/* Top vs Lowest Performing Sellers */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#0F172A]">Top Performing Sellers</h3>
-          <div className="divide-y divide-slate-100">
+        <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+          <h3 className="text-sm font-bold text-foreground">Top Performing Sellers</h3>
+          <div className="divide-y divide-border">
             {topSellers.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">No sellers available.</p>
+              <p className="text-xs text-muted-foreground py-4 text-center">No sellers available.</p>
             ) : (
               topSellers.map((s, idx) => (
                 <div key={`top-seller-${s.sellerId || 'unknown'}-${idx}`} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onInspect({ type: 'seller', title: s.sellerName, data: s })}
-                    className="font-semibold text-[#008080] hover:underline text-left truncate cursor-pointer"
+                    variant="link" size="sm" className="truncate justify-start"
                   >
-                    {s.sellerName} <span className="text-slate-400 font-normal">({s.sellerType})</span>
-                  </button>
+                    {s.sellerName} <span className="text-muted-foreground font-normal">({s.sellerType})</span>
+                  </Button>
                   <div className="text-right tabular-nums shrink-0">
-                    <span className="font-bold text-slate-900">{formatBdt(s.totalSales)}</span>
-                    <span className="text-slate-400 ml-2">{s.totalOrders} orders</span>
+                    <span className="font-bold text-foreground">{formatBdt(s.totalSales)}</span>
+                    <span className="text-muted-foreground ml-2">{s.totalOrders} orders</span>
                   </div>
                 </div>
               ))
@@ -123,24 +125,24 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#0F172A]">Lowest Performing Sellers</h3>
-          <div className="divide-y divide-slate-100">
+        <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+          <h3 className="text-sm font-bold text-foreground">Lowest Performing Sellers</h3>
+          <div className="divide-y divide-border">
             {lowSellers.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">No sellers available.</p>
+              <p className="text-xs text-muted-foreground py-4 text-center">No sellers available.</p>
             ) : (
               lowSellers.map((s, idx) => (
                 <div key={`low-seller-${s.sellerId || 'unknown'}-${idx}`} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onInspect({ type: 'seller', title: s.sellerName, data: s })}
-                    className="font-semibold text-slate-800 hover:text-[#008080] hover:underline text-left truncate cursor-pointer"
+                    variant="link" size="sm" className="truncate justify-start"
                   >
-                    {s.sellerName} <span className="text-slate-400 font-normal">({s.sellerType})</span>
-                  </button>
+                    {s.sellerName} <span className="text-muted-foreground font-normal">({s.sellerType})</span>
+                  </Button>
                   <div className="text-right tabular-nums shrink-0">
-                    <span className="font-bold text-slate-700">{formatBdt(s.totalSales)}</span>
-                    <span className="text-slate-400 ml-2">{s.totalOrders} orders</span>
+                    <span className="font-bold text-foreground">{formatBdt(s.totalSales)}</span>
+                    <span className="text-muted-foreground ml-2">{s.totalOrders} orders</span>
                   </div>
                 </div>
               ))
@@ -154,7 +156,7 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
         <ChartCard title="Seller Registration Trend" subtitle="New vendor signups across time" isEmpty={(charts.registrationTrend || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.registrationTrend || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip />
@@ -180,7 +182,7 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
         <ChartCard title="Top Seller Performance (GMV)" subtitle="Sales volume by top marketplace vendors" isEmpty={(charts.topSellerPerformance || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.topSellerPerformance || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
@@ -197,7 +199,7 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.revenueContribution || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
@@ -208,60 +210,60 @@ export const SellerAnalyticsDetailView: React.FC<SellerAnalyticsProps> = ({
       </div>
 
       {/* Seller Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#0F172A]">Seller Directory & Performance Table</h3>
-            <p className="text-xs text-[#64748B]">Click any Seller Name to inspect vendor details</p>
+            <h3 className="text-sm font-bold text-foreground">Seller Directory & Performance Table</h3>
+            <p className="text-xs text-info">Click any Seller Name to inspect vendor details</p>
           </div>
-          <span className="text-xs font-semibold text-slate-500 tabular-nums">{rows.length} Sellers</span>
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums">{rows.length} Sellers</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <th className="py-3 px-4 font-semibold">Seller Name</th>
-                <th className="py-3 px-4 font-semibold">Seller Type</th>
-                <th className="py-3 px-4 font-semibold">Verification</th>
-                <th className="py-3 px-4 font-semibold text-right">Total Orders</th>
-                <th className="py-3 px-4 font-semibold text-right">Total Sales</th>
-                <th className="py-3 px-4 font-semibold text-right">Platform Commission</th>
-                <th className="py-3 px-4 font-semibold">Seller Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Seller Name</TableHead>
+                <TableHead>Seller Type</TableHead>
+                <TableHead>Verification</TableHead>
+                <TableHead className="text-right">Total Orders</TableHead>
+                <TableHead className="text-right">Total Sales</TableHead>
+                <TableHead className="text-right">Platform Commission</TableHead>
+                <TableHead>Seller Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-500">
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                     No sellers match the selected filter.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedRows.map((r, idx) => (
-                  <tr key={`seller-row-${r.sellerId || 'unknown'}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-bold">
-                      <button
+                  <TableRow key={`seller-row-${r.sellerId || 'unknown'}-${idx}`}>
+                    <TableCell className="font-bold whitespace-normal">
+                      <Button
                         type="button"
                         onClick={() => onInspect({ type: 'seller', title: r.sellerName, data: r })}
-                        className="text-[#008080] hover:underline cursor-pointer text-left"
+                        variant="link" size="sm" className="justify-start"
                       >
                         {r.sellerName}
-                      </button>
-                    </td>
-                    <td className="py-3 px-4 text-slate-700">{r.sellerType}</td>
-                    <td className="py-3 px-4 capitalize text-slate-700">{r.verificationStatus}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold text-slate-800">{formatNumber(r.totalOrders)}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-bold text-slate-900">{formatBdt(r.totalSales)}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold text-[#008080]">
+                      </Button>
+                    </TableCell>
+                    <TableCell className="text-foreground whitespace-normal">{r.sellerType}</TableCell>
+                    <TableCell className="capitalize text-foreground whitespace-normal">{r.verificationStatus}</TableCell>
+                    <TableCell className="text-right tabular-nums font-semibold text-foreground whitespace-normal">{formatNumber(r.totalOrders)}</TableCell>
+                    <TableCell className="text-right tabular-nums font-bold text-foreground whitespace-normal">{formatBdt(r.totalSales)}</TableCell>
+                    <TableCell className="text-right tabular-nums font-semibold text-primary whitespace-normal">
                       {r.platformCommission !== null ? formatBdt(r.platformCommission) : 'Restricted'}
-                    </td>
-                    <td className="py-3 px-4 capitalize font-semibold text-slate-700">{r.sellerStatus}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="capitalize font-semibold text-foreground whitespace-normal">{r.sellerStatus}</TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={sellerPagination.page}
@@ -319,47 +321,47 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
 
       {/* 4 Behavioral Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Repeat Purchase Rate</span>
-          <p className="text-xl font-bold text-[#008080] tabular-nums mt-1">{Number(m.repeatPurchaseRate || 0).toFixed(1)}%</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Repeat Purchase Rate</span>
+          <p className="text-xl font-bold text-primary tabular-nums mt-1">{Number(m.repeatPurchaseRate || 0).toFixed(1)}%</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Customer Retention</span>
-          <p className="text-xl font-bold text-indigo-600 tabular-nums mt-1">{Number(m.customerRetention || 0).toFixed(1)}%</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Customer Retention</span>
+          <p className="text-xl font-bold text-info tabular-nums mt-1">{Number(m.customerRetention || 0).toFixed(1)}%</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Average Purchase Value</span>
-          <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">{formatBdt(m.averagePurchaseValue)}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Average Purchase Value</span>
+          <p className="text-xl font-bold text-foreground tabular-nums mt-1">{formatBdt(m.averagePurchaseValue)}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Customer Order Frequency</span>
-          <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">{Number(m.customerOrderFrequency || 0).toFixed(2)}x</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Customer Order Frequency</span>
+          <p className="text-xl font-bold text-foreground tabular-nums mt-1">{Number(m.customerOrderFrequency || 0).toFixed(2)}x</p>
         </div>
       </div>
 
       {/* Top Customers Leaderboard */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+      <div className="bg-card rounded-xl border border-border p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#008080]" />
+          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-primary" />
             <span>Top Customers by Purchase Spend</span>
           </h3>
-          <span className="text-xs text-slate-400">Active Period</span>
+          <span className="text-xs text-muted-foreground">Active Period</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {topCustomers.length === 0 ? (
-            <p className="text-xs text-slate-500 col-span-full py-4 text-center">No customer spend recorded yet.</p>
+            <p className="text-xs text-muted-foreground col-span-full py-4 text-center">No customer spend recorded yet.</p>
           ) : (
             topCustomers.map((c, idx) => (
               <button
                 key={`top-customer-${c.customerId || 'unknown'}-${idx}`}
                 type="button"
                 onClick={() => onInspect({ type: 'customer', title: c.customerName, data: c })}
-                className="text-left p-3.5 rounded-xl border border-slate-200 hover:border-[#008080] bg-slate-50/70 transition-colors cursor-pointer"
+                className="text-left p-3.5 rounded-xl border border-border hover:border-primary bg-muted transition-colors cursor-pointer"
               >
-                <p className="text-xs font-bold text-[#008080] truncate">{c.customerName}</p>
-                <p className="text-base font-bold text-slate-900 tabular-nums mt-1">{formatBdt(c.totalPurchase)}</p>
-                <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">{c.totalOrders} orders in window</p>
+                <p className="text-xs font-bold text-primary truncate">{c.customerName}</p>
+                <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(c.totalPurchase)}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">{c.totalOrders} orders in window</p>
               </button>
             ))
           )}
@@ -371,7 +373,7 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
         <ChartCard title="Customer Registration Trend" subtitle="New buyer signups over time" isEmpty={(charts.registrationTrend || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.registrationTrend || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip />
@@ -383,7 +385,7 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
         <ChartCard title="Top Customer Sales" subtitle="Highest-spending customers (৳)" isEmpty={(charts.topCustomerSales || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.topCustomerSales || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
@@ -408,56 +410,56 @@ export const CustomerAnalyticsDetailView: React.FC<CustomerAnalyticsProps> = ({ 
       </div>
 
       {/* Customer Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#0F172A]">Customer Analytics Table</h3>
-            <p className="text-xs text-[#64748B]">Click any Customer Name to inspect profile & order summary</p>
+            <h3 className="text-sm font-bold text-foreground">Customer Analytics Table</h3>
+            <p className="text-xs text-info">Click any Customer Name to inspect profile & order summary</p>
           </div>
-          <span className="text-xs font-semibold text-slate-500 tabular-nums">{rows.length} Customers</span>
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums">{rows.length} Customers</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <th className="py-3 px-4 font-semibold">Customer Name</th>
-                <th className="py-3 px-4 font-semibold">Registration Date</th>
-                <th className="py-3 px-4 font-semibold text-right">Total Orders</th>
-                <th className="py-3 px-4 font-semibold text-right">Total Purchase</th>
-                <th className="py-3 px-4 font-semibold">Last Order Date</th>
-                <th className="py-3 px-4 font-semibold">Customer Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Customer Name</TableHead>
+                <TableHead>Registration Date</TableHead>
+                <TableHead className="text-right">Total Orders</TableHead>
+                <TableHead className="text-right">Total Purchase</TableHead>
+                <TableHead>Last Order Date</TableHead>
+                <TableHead>Customer Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500">
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
                     No customers registered yet.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedRows.map((r, idx) => (
-                  <tr key={`customer-row-${r.customerId || 'unknown'}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-bold">
-                      <button
+                  <TableRow key={`customer-row-${r.customerId || 'unknown'}-${idx}`}>
+                    <TableCell className="font-bold whitespace-normal">
+                      <Button
                         type="button"
                         onClick={() => onInspect({ type: 'customer', title: r.customerName, data: r })}
-                        className="text-[#008080] hover:underline cursor-pointer text-left"
+                        variant="link" size="sm" className="justify-start"
                       >
                         {r.customerName}
-                      </button>
-                    </td>
-                    <td className="py-3 px-4 tabular-nums text-slate-600">{r.registrationDate}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold text-slate-800">{formatNumber(r.totalOrders)}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-bold text-slate-900">{formatBdt(r.totalPurchase)}</td>
-                    <td className="py-3 px-4 tabular-nums text-slate-600">{r.lastOrderDate}</td>
-                    <td className="py-3 px-4 capitalize font-semibold text-slate-700">{r.customerStatus}</td>
-                  </tr>
+                      </Button>
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{r.registrationDate}</TableCell>
+                    <TableCell className="text-right tabular-nums font-semibold text-foreground whitespace-normal">{formatNumber(r.totalOrders)}</TableCell>
+                    <TableCell className="text-right tabular-nums font-bold text-foreground whitespace-normal">{formatBdt(r.totalPurchase)}</TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{r.lastOrderDate}</TableCell>
+                    <TableCell className="capitalize font-semibold text-foreground whitespace-normal">{r.customerStatus}</TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={customerPagination.page}

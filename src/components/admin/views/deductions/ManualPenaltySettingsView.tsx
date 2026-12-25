@@ -15,6 +15,11 @@ import {
 import { useAuth } from '../../../../context/AuthContext';
 import { hasDeductionPermission } from '../../../../utils/rbacCatalog';
 import { DeductionInvoiceModal } from '../../../DeductionInvoiceModal';
+import { Input } from '../../../ui/input';
+import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
+import { Textarea } from '../../../ui/textarea';
+import { Button } from '../../../ui/button';
+import { Dialog, DialogContent, DialogTitle } from '../../../ui/dialog';
 
 interface ManualPenaltySettingsViewProps {
   onShowToast: (msg: string) => void;
@@ -188,10 +193,10 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+        <h2 className="text-xl font-extrabold text-foreground tracking-tight">
           Manual Penalty Deduction
         </h2>
-        <p className="text-xs text-slate-500 mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Apply a direct manual penalty to a seller account with two-step financial preview and automatic negative-balance protection.
         </p>
       </div>
@@ -200,47 +205,46 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
         {/* Form */}
         <form
           onSubmit={handleOpenConfirm}
-          className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-2xs text-xs"
+          className="lg:col-span-2 bg-card rounded-2xl border border-border p-6 space-y-4 shadow-2xs text-xs"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2 space-y-1.5">
-              <label className="block font-bold text-slate-700">Find &amp; Select Seller *</label>
-              <input
+              <label className="block font-bold text-foreground">Find &amp; Select Seller *</label>
+              <Input
                 type="text"
                 value={sellerSearch}
                 onChange={(e) => setSellerSearch(e.target.value)}
                 placeholder="Filter seller list by Store Name, Shop ID, Owner, or Phone..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080]"
               />
-              <select
+              <NativeSelect
                 value={selectedSellerId}
                 onChange={(e) => setSelectedSellerId(e.target.value)}
                 required
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080] font-semibold text-slate-800"
+                className="w-full"
               >
-                <option value="">-- Select Seller --</option>
+                <NativeSelectOption value="">-- Select Seller --</NativeSelectOption>
                 {filteredSellers.map((s) => (
-                  <option key={s.id} value={s.id}>
+                  <NativeSelectOption key={s.id} value={s.id}>
                     {s.storeName} ({s.shopId}) — Avail: {formatBDT(s.availableBalance)}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Seller ID (Auto-filled)</label>
-              <input
+              <label className="block font-bold text-foreground mb-1">Seller ID (Auto-filled)</label>
+              <Input
                 type="text"
                 readOnly
                 value={selectedSeller ? `${selectedSeller.shopId} (${selectedSeller.id})` : ''}
                 placeholder="Select a seller above"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-mono text-slate-600"
+                className="font-mono"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Deduction Amount (BDT) *</label>
-              <input
+              <label className="block font-bold text-foreground mb-1">Deduction Amount (BDT) *</label>
+              <Input
                 type="number"
                 min="1"
                 step="0.01"
@@ -248,101 +252,97 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="e.g., 500"
                 required
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-slate-900 focus:outline-none focus:border-[#008080]"
+                className="font-mono"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Penalty Category *</label>
-              <select
+              <label className="block font-bold text-foreground mb-1">Penalty Category *</label>
+              <NativeSelect
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080]"
+                className="w-full"
               >
                 {PENALTY_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
+                  <NativeSelectOption key={c} value={c}>
                     {c}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Deduction Date</label>
-              <input
+              <label className="block font-bold text-foreground mb-1">Deduction Date</label>
+              <Input
                 type="date"
                 value={deductionDate}
                 onChange={(e) => setDeductionDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 mb-1">Deduction Reason *</label>
-              <input
+              <label className="block font-bold text-foreground mb-1">Deduction Reason *</label>
+              <Input
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Mandatory specific reason shown to seller & recorded on official invoice..."
                 required
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 mb-1">
+              <label className="block font-bold text-foreground mb-1">
                 Additional Description (Optional)
               </label>
-              <textarea
+              <Textarea
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Internal or compliance context..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080]"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Related Order ID (Optional)</label>
-              <input
+              <label className="block font-bold text-foreground mb-1">Related Order ID (Optional)</label>
+              <Input
                 type="text"
                 value={relatedOrderId}
                 onChange={(e) => setRelatedOrderId(e.target.value)}
                 placeholder="e.g., ORD-12345"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono focus:outline-none focus:border-[#008080]"
+                className="font-mono"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
+              <label className="block font-bold text-foreground mb-1">
                 Supporting Reference / Ticket (Optional)
               </label>
-              <input
+              <Input
                 type="text"
                 value={referenceDoc}
                 onChange={(e) => setReferenceDoc(e.target.value)}
                 placeholder="Ticket # or evidence URL"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080]"
               />
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-            <span className="text-[11px] text-slate-500 flex items-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 text-[#008080]" />
+          <div className="pt-3 border-t border-border flex items-center justify-between gap-3">
+            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-primary" />
               Two-step confirmation required before any balance is modified.
             </span>
 
             {canCreate ? (
-              <button
+              <Button
                 type="submit"
-                className="px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white font-bold flex items-center gap-2 cursor-pointer shadow-xs"
+                size="lg"
               >
-                <ShieldAlert className="w-4 h-4" />
+                <ShieldAlert data-icon="inline-start" />
                 Review &amp; Confirm Deduction
-              </button>
+              </Button>
             ) : (
-              <span className="text-xs font-semibold text-rose-600">
+              <span className="text-xs font-semibold text-destructive">
                 Missing manual penalty create permission
               </span>
             )}
@@ -350,65 +350,65 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
         </form>
 
         {/* Live Balance & Impact Preview */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-2xs h-fit">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-            <FileText className="w-4 h-4 text-[#008080]" />
-            <h3 className="text-sm font-bold text-slate-900">Live Financial Impact Preview</h3>
+        <div className="bg-card rounded-2xl border border-border p-6 space-y-4 shadow-2xs h-fit">
+          <div className="flex items-center gap-2 pb-3 border-b border-border">
+            <FileText className="w-4 h-4 text-primary" />
+            <h3 className="text-sm font-bold text-foreground">Live Financial Impact Preview</h3>
           </div>
 
           {!preview ? (
-            <p className="text-xs text-slate-400 py-8 text-center">
+            <p className="text-xs text-muted-foreground py-8 text-center">
               Select a seller and enter an amount to preview exact balance and outstanding calculation.
             </p>
           ) : (
             <div className="space-y-3 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <p className="font-bold text-slate-900">{preview.storeName}</p>
-                <p className="text-[11px] text-slate-500 font-mono">ID: {preview.shopId}</p>
+              <div className="p-3 rounded-xl bg-muted border border-border">
+                <p className="font-bold text-foreground">{preview.storeName}</p>
+                <p className="text-[11px] text-muted-foreground font-mono">ID: {preview.shopId}</p>
               </div>
 
-              <div className="space-y-2 divide-y divide-slate-100">
+              <div className="space-y-2 divide-y divide-border">
                 <div className="flex justify-between pt-1">
-                  <span className="text-slate-600">Current Available Balance</span>
-                  <span className="font-mono font-bold text-slate-900">
+                  <span className="text-muted-foreground">Current Available Balance</span>
+                  <span className="font-mono font-bold text-foreground">
                     {formatBDT(preview.currentAvailableBalance)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-2">
-                  <span className="text-slate-600">Current Outstanding Due</span>
-                  <span className="font-mono font-semibold text-amber-700">
+                  <span className="text-muted-foreground">Current Outstanding Due</span>
+                  <span className="font-mono font-semibold text-warning">
                     {formatBDT(preview.currentOutstanding)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-2">
-                  <span className="text-slate-700 font-semibold">Penalty Amount</span>
-                  <span className="font-mono font-bold text-rose-700">
+                  <span className="text-foreground font-semibold">Penalty Amount</span>
+                  <span className="font-mono font-bold text-destructive">
                     {formatBDT(preview.deductionAmount)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-2">
-                  <span className="text-slate-600">Deducted from Available Balance</span>
-                  <span className="font-mono font-bold text-slate-900">
+                  <span className="text-muted-foreground">Deducted from Available Balance</span>
+                  <span className="font-mono font-bold text-foreground">
                     {formatBDT(preview.deductedFromBalance)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-2">
-                  <span className="text-slate-600">Shortfall Added to Outstanding</span>
-                  <span className="font-mono font-bold text-amber-700">
+                  <span className="text-muted-foreground">Shortfall Added to Outstanding</span>
+                  <span className="font-mono font-bold text-warning">
                     {formatBDT(preview.shortfallOutstanding)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-2 font-bold">
-                  <span className="text-slate-900">Resulting Available Balance</span>
-                  <span className="font-mono text-[#008080]">
+                  <span className="text-foreground">Resulting Available Balance</span>
+                  <span className="font-mono text-primary">
                     {formatBDT(preview.newAvailableBalance)}
                   </span>
                 </div>
               </div>
 
               {preview.shortfallOutstanding > 0 && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                <div className="p-3 rounded-xl bg-warning/8 border border-warning/30 text-[11px] text-warning flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warning" />
                   <span>
                     Available balance cannot go below ৳0. The remaining{' '}
                     <strong className="font-mono">{formatBDT(preview.shortfallOutstanding)}</strong>{' '}
@@ -423,85 +423,90 @@ export const ManualPenaltySettingsView: React.FC<ManualPenaltySettingsViewProps>
 
       {/* Two-Step Confirmation Summary Modal */}
       {confirmOpen && preview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <Dialog open onOpenChange={(open) => !open && !submitting && setConfirmOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="px-6 py-4 bg-muted border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-rose-600" />
-                <h3 className="text-sm font-bold text-slate-900">Confirm Manual Penalty Deduction</h3>
+                <ShieldAlert className="w-5 h-5 text-destructive" />
+                <DialogTitle className="text-sm font-bold text-foreground">Confirm Manual Penalty Deduction</DialogTitle>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => !submitting && setConfirmOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                variant="ghost" size="icon-xs"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="p-6 space-y-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                <p className="font-bold text-slate-900 text-sm">{preview.storeName}</p>
-                <p className="text-slate-600">
+              <div className="p-3.5 rounded-xl bg-muted border border-border space-y-1">
+                <p className="font-bold text-foreground text-sm">{preview.storeName}</p>
+                <p className="text-muted-foreground">
                   Category: <span className="font-semibold">{category}</span>
                 </p>
-                <p className="text-slate-600">
-                  Reason: <span className="font-semibold text-slate-900">{reason}</span>
+                <p className="text-muted-foreground">
+                  Reason: <span className="font-semibold text-foreground">{reason}</span>
                 </p>
                 {relatedOrderId && (
-                  <p className="text-slate-500 font-mono">Related Order: #{relatedOrderId}</p>
+                  <p className="text-muted-foreground font-mono">Related Order: #{relatedOrderId}</p>
                 )}
               </div>
 
-              <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+              <div className="border border-border rounded-xl divide-y divide-border">
                 <div className="px-4 py-2.5 flex justify-between">
-                  <span className="text-slate-600">Current Available Balance</span>
+                  <span className="text-muted-foreground">Current Available Balance</span>
                   <span className="font-mono font-semibold">{formatBDT(preview.currentAvailableBalance)}</span>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between">
-                  <span className="text-slate-800 font-bold">Total Penalty Amount</span>
-                  <span className="font-mono font-bold text-rose-700">{formatBDT(preview.deductionAmount)}</span>
+                  <span className="text-foreground font-bold">Total Penalty Amount</span>
+                  <span className="font-mono font-bold text-destructive">{formatBDT(preview.deductionAmount)}</span>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between">
-                  <span className="text-slate-600">Deducted Immediately</span>
-                  <span className="font-mono font-bold text-slate-900">{formatBDT(preview.deductedFromBalance)}</span>
+                  <span className="text-muted-foreground">Deducted Immediately</span>
+                  <span className="font-mono font-bold text-foreground">{formatBDT(preview.deductedFromBalance)}</span>
                 </div>
                 <div className="px-4 py-2.5 flex justify-between">
-                  <span className="text-slate-600">New Outstanding Added</span>
-                  <span className="font-mono font-bold text-amber-700">{formatBDT(preview.shortfallOutstanding)}</span>
+                  <span className="text-muted-foreground">New Outstanding Added</span>
+                  <span className="font-mono font-bold text-warning">{formatBDT(preview.shortfallOutstanding)}</span>
                 </div>
-                <div className="px-4 py-2.5 flex justify-between bg-teal-50/60">
-                  <span className="font-bold text-slate-900">Available Balance After Deduction</span>
-                  <span className="font-mono font-extrabold text-[#008080]">{formatBDT(preview.newAvailableBalance)}</span>
+                <div className="px-4 py-2.5 flex justify-between bg-primary/5">
+                  <span className="font-bold text-foreground">Available Balance After Deduction</span>
+                  <span className="font-mono font-extrabold text-primary">{formatBDT(preview.newAvailableBalance)}</span>
                 </div>
               </div>
 
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted-foreground">
                 Idempotency Key: <span className="font-mono">{idempotencyKey}</span>. An official invoice and seller notification will be issued immediately.
               </p>
 
               <div className="flex items-center justify-end gap-2 pt-2">
-                <button
+                <Button
                   type="button"
                   disabled={submitting}
                   onClick={() => setConfirmOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
+                  variant="outline"
                 >
                   Back &amp; Edit
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   disabled={submitting}
                   onClick={handleConfirmExecute}
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  variant="destructive"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 data-icon="inline-start" />
                   {submitting ? 'Processing...' : 'Confirm & Deduct'}
-                </button>
+                </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       <DeductionInvoiceModal

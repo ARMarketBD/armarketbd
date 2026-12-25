@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Star, X, ChevronDown, Check, Layers, MapPin } from 'lucide-react';
+import { Star, X, Check, Layers, MapPin } from 'lucide-react';
 import { ProductSegment } from '../types/marketplace';
 import { brandService } from '../services/brandService';
 import { categoryService, CategoryItem } from '../services/categoryService';
@@ -14,6 +14,9 @@ import {
   SELLER_LEVEL_OPTIONS,
   SellerLevelFilterValue,
 } from '../utils/sellerLevelFilter';
+import { Button } from './ui/button';
+import { NativeSelect, NativeSelectOption } from './ui/native-select';
+import { Input } from './ui/input';
 
 export interface ShopSidebarFilterProps {
   pageKey?: 'shop' | 'retail' | 'wholesale' | 'import';
@@ -209,34 +212,34 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
   const maxPercent = Math.min(100, Math.max(0, (sliderMax / maxPossiblePrice) * 100));
 
   return (
-    <div className="w-full space-y-3.5 select-none text-slate-800">
+    <div className="w-full space-y-3.5 select-none text-foreground">
       {/* ========================================================================= */}
       {/* 1. DYNAMIC CATEGORIES DROPDOWN BLOCK (Live Synced with Admin Panel)      */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display flex items-center gap-1.5">
+      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+        <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display flex items-center gap-1.5">
             <span>Categories</span>
           </h3>
           {selectedCategory && (
-            <button
+            <Button
               type="button"
               onClick={() => onSelectCategory(null)}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              variant="link" size="sm"
             >
               Clear
-            </button>
+            </Button>
           )}
         </div>
 
         {/* Dynamic Category Dropdown Menu */}
         <div className="relative">
-          <select
+          <NativeSelect
             value={selectedCategory || ''}
             onChange={(e) => onSelectCategory(e.target.value ? e.target.value : null)}
-            className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
+            className="w-full"
           >
-            <option value="">All Categories ({totalProductsCount})</option>
+            <NativeSelectOption value="">All Categories ({totalProductsCount})</NativeSelectOption>
             {categories.map((cat) => {
               const count =
                 categoryCounts[cat.name] !== undefined
@@ -245,29 +248,28 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                   ? categoryCounts[cat.slug]
                   : cat.itemCount || 0;
               return (
-                <option key={cat.id || cat.slug || cat.name} value={cat.name}>
+                <NativeSelectOption key={cat.id || cat.slug || cat.name} value={cat.name}>
                   {cat.name} ({count})
-                </option>
+                </NativeSelectOption>
               );
             })}
-          </select>
-          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </NativeSelect>
         </div>
 
         {/* Selected Category Pill */}
         {selectedCategory && (
-          <div className="mt-2.5 flex items-center justify-between px-2.5 py-1.5 bg-teal-50/80 border border-teal-200/80 rounded-lg text-xs">
-            <span className="font-bold text-[#008080] truncate">
+          <div className="mt-2.5 flex items-center justify-between px-2.5 py-1.5 bg-primary/6 border border-primary/30 rounded-lg text-xs">
+            <span className="font-bold text-primary truncate">
               {selectedCategory}
             </span>
-            <button
+            <Button
               type="button"
               onClick={() => onSelectCategory(null)}
-              className="text-teal-700 hover:text-rose-600 transition-colors ml-1 cursor-pointer shrink-0"
+              variant="ghost" size="icon" aria-label="Remove category filter" className="ml-1"
               title="Remove category filter"
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
+              <X />
+            </Button>
           </div>
         )}
       </div>
@@ -275,9 +277,9 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       {/* ========================================================================= */}
       {/* 2. PRICE RANGE FILTER BLOCK                                               */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3.5">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+        <div className="border-b border-primary/20 pb-2.5 mb-3.5">
+          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
             Price Range
           </h3>
         </div>
@@ -285,10 +287,10 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
         {/* Interactive Dual-Range Slider Track & Draggable Handles matching screenshot */}
         <div className="relative py-3 px-1 mb-2">
           {/* Base Background Bar */}
-          <div className="h-1.5 w-full bg-slate-200 rounded-full relative">
+          <div className="h-1.5 w-full bg-accent rounded-full relative">
             {/* Active Teal Track between min and max */}
             <div
-              className="absolute top-0 bottom-0 bg-[#008080] rounded-full transition-all"
+              className="absolute top-0 bottom-0 bg-primary rounded-full transition-all"
               style={{
                 left: `${minPercent}%`,
                 width: `${Math.max(2, maxPercent - minPercent)}%`,
@@ -309,12 +311,12 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             }
               [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none
               [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full
-              [&::-webkit-slider-thumb]:bg-[#008080] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white
+              [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary-foreground
               [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing
               [&::-webkit-slider-thumb]:hover:scale-110 [&::-webkit-slider-thumb]:transition-transform
               [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5
-              [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#008080] [&::-moz-range-thumb]:border-2
-              [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab`}
+              [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-2
+              [&::-moz-range-thumb]:border-primary-foreground [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab`}
             title={`Min Price: ৳${sliderMin}`}
           />
 
@@ -329,12 +331,12 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             className="absolute inset-0 w-full h-full appearance-none bg-transparent pointer-events-none z-20 cursor-pointer
               [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none
               [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full
-              [&::-webkit-slider-thumb]:bg-[#008080] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white
+              [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary-foreground
               [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing
               [&::-webkit-slider-thumb]:hover:scale-110 [&::-webkit-slider-thumb]:transition-transform
               [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:h-5
-              [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#008080] [&::-moz-range-thumb]:border-2
-              [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
+              [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:border-2
+              [&::-moz-range-thumb]:border-primary-foreground [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab"
             title={`Max Price: ৳${sliderMax}`}
           />
         </div>
@@ -343,83 +345,82 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
         <form onSubmit={handleApplyPrice} className="space-y-3">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+              <label className="block text-[10px] font-semibold text-muted-foreground mb-1">
                 Min
               </label>
-              <input
+              <Input
                 type="number"
                 min="0"
                 max={maxPossiblePrice}
                 value={localMin}
                 onChange={handleMinInputChange}
-                className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                className="font-mono"
                 placeholder="0"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-slate-400 mb-1">
+              <label className="block text-[10px] font-semibold text-muted-foreground mb-1">
                 Max
               </label>
-              <input
+              <Input
                 type="number"
                 min="0"
                 max={maxPossiblePrice}
                 value={localMax}
                 onChange={handleMaxInputChange}
-                className="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                className="font-mono"
                 placeholder="10000"
               />
             </div>
           </div>
 
           {/* Teal Apply Filter Button */}
-          <button
+          <Button
             type="submit"
-            className="w-full py-2 px-4 rounded-xl bg-[#008080] hover:bg-[#006666] active:scale-[0.98] text-white text-xs font-extrabold shadow-sm transition-all cursor-pointer text-center"
+            className="w-full"
           >
             Apply Filter
-          </button>
+          </Button>
         </form>
       </div>
 
       {/* ========================================================================= */}
       {/* 3. BRANDS FILTER BLOCK (Live Synced with Admin Panel)                      */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+        <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
             Brands
           </h3>
           {selectedBrand && (
-            <button
+            <Button
               type="button"
               onClick={() => onSelectBrand('')}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              variant="link" size="sm"
             >
               Clear
-            </button>
+            </Button>
           )}
         </div>
 
         {/* All Brands Dropdown Menu */}
         <div className="relative">
-          <select
+          <NativeSelect
             value={selectedBrand}
             onChange={(e) => onSelectBrand(e.target.value)}
-            className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
+            className="w-full"
           >
-            <option value="">All Brands</option>
+            <NativeSelectOption value="">All Brands</NativeSelectOption>
             {selectedBrand &&
               !brands.some((b) => b.name.toLowerCase() === selectedBrand.toLowerCase()) && (
-                <option value={selectedBrand}>{selectedBrand}</option>
+                <NativeSelectOption value={selectedBrand}>{selectedBrand}</NativeSelectOption>
               )}
             {brands.map((brand) => (
-              <option key={brand.id} value={brand.name}>
+              <NativeSelectOption key={brand.id} value={brand.name}>
                 {brand.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </NativeSelect>
         </div>
       </div>
 
@@ -429,35 +430,35 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       {(showCountry || showDistrict || showThana) && (
         <div
           data-testid="sidebar-location-filter"
-          className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5"
+          className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5"
         >
-          <div className="border-b border-teal-50/80 pb-2.5 mb-2.5 flex items-center justify-between">
-            <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+          <div className="border-b border-primary/20 pb-2.5 mb-2.5 flex items-center justify-between">
+            <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
               Supplier Location
             </h3>
             {(selectedCountry || selectedCity || selectedThana) && (
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   onSelectCountry('');
                   onSelectCity('');
                   onSelectThana?.('');
                 }}
-                className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+                variant="link" size="sm"
               >
                 Clear
-              </button>
+              </Button>
             )}
           </div>
 
           {/* Step 1: Select Country */}
           {showCountry && (
             <div className="mb-3">
-              <label className="block text-[11px] font-bold text-slate-500 mb-1.5">
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
                 Select Country
               </label>
               <div className="relative">
-                <select
+                <NativeSelect
                   aria-label="Filter by country"
                   value={selectedCountry}
                   onChange={(e) => {
@@ -466,71 +467,65 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                     onSelectCity(''); // Reset cascading district when country changes
                     onSelectThana?.('');
                   }}
-                  className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 cursor-pointer pr-9 transition-colors"
+                  className="w-full"
                 >
-                  <option value="">Choose a country</option>
+                  <NativeSelectOption value="">Choose a country</NativeSelectOption>
                   {availableCountries.map((loc) => (
-                    <option key={loc.id} value={loc.name}>
+                    <NativeSelectOption key={loc.id} value={loc.name}>
                       {loc.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </NativeSelect>
               </div>
             </div>
           )}
 
           {/* Step 2: Cascading Select District */}
           {showDistrict && (!showCountry || (selectedCountry && availableDistricts.length > 0)) && (
-            <div className={showCountry ? 'pt-2 border-t border-slate-100 animate-in fade-in slide-in-from-top-1 duration-200' : ''}>
+            <div className={showCountry ? 'pt-2 border-t border-border animate-in fade-in slide-in-from-top-1 duration-200' : ''}>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-[11px] font-bold text-slate-600 flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-[#008080]" />
+                <label className="block text-[11px] font-bold text-muted-foreground flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-primary" />
                   <span>
                     {selectedCountry ? `Select District (${selectedCountry})` : 'Select District'}
                   </span>
                 </label>
                 {selectedCity && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => {
                       onSelectCity('');
                       onSelectThana?.('');
                     }}
-                    className="text-[10px] text-slate-400 hover:text-rose-500 font-semibold cursor-pointer"
+                    variant="ghost" size="sm"
                   >
                     All Districts
-                  </button>
+                  </Button>
                 )}
               </div>
               <div className="relative">
-                <select
+                <NativeSelect
                   aria-label="Filter by district"
                   value={selectedCity || ''}
                   onChange={(e) => {
                     onSelectCity(e.target.value);
                     onSelectThana?.('');
                   }}
-                  className={`w-full appearance-none px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs font-bold cursor-pointer pr-9 transition-colors focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 ${
-                    selectedCity
-                      ? 'border-[#008080] text-[#008080] bg-teal-50/40 ring-1 ring-[#008080]/20'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
+                  className="w-full"
                 >
-                  <option value="">
+                  <NativeSelectOption value="">
                     {selectedCountry ? `All Districts in ${selectedCountry}` : 'All Districts'}
-                  </option>
+                  </NativeSelectOption>
                   {availableDistricts.map((dist) => (
-                    <option key={dist.id} value={dist.name}>
+                    <NativeSelectOption key={dist.id} value={dist.name}>
                       {showCountry || !dist.country_name
                         ? dist.name
                         : `${dist.name} (${dist.country_name})`}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </NativeSelect>
               </div>
-              <p className="mt-1.5 text-[10px] text-slate-400 leading-tight">
+              <p className="mt-1.5 text-[10px] text-muted-foreground leading-tight">
                 {selectedCity
                   ? `Filtering suppliers located strictly in ${selectedCity}${selectedCountry ? `, ${selectedCountry}` : ''}`
                   : selectedCountry
@@ -542,25 +537,24 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
 
           {/* Step 3: Optional Thana (Enabled only when Location Display Settings turns Thana ON) */}
           {showThana && selectedCity && availableThanas.length > 0 && (
-            <div className="pt-2.5 mt-2.5 border-t border-slate-100 animate-in fade-in slide-in-from-top-1 duration-200">
-              <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
+            <div className="pt-2.5 mt-2.5 border-t border-border animate-in fade-in slide-in-from-top-1 duration-200">
+              <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
                 Select Thana ({selectedCity})
               </label>
               <div className="relative">
-                <select
+                <NativeSelect
                   aria-label="Filter by thana"
                   value={selectedThana || ''}
                   onChange={(e) => onSelectThana?.(e.target.value)}
-                  className="w-full appearance-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer pr-9"
+                  className="w-full"
                 >
-                  <option value="">All Thanas in {selectedCity}</option>
+                  <NativeSelectOption value="">All Thanas in {selectedCity}</NativeSelectOption>
                   {availableThanas.map((thana) => (
-                    <option key={thana} value={thana}>
+                    <NativeSelectOption key={thana} value={thana}>
                       {thana}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </NativeSelect>
               </div>
             </div>
           )}
@@ -570,19 +564,19 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       {/* ========================================================================= */}
       {/* 5. RATING FILTER BLOCK                                                    */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+      <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+        <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
             Rating
           </h3>
           {minRating !== null && (
-            <button
+            <Button
               type="button"
               onClick={() => onSelectRating(null)}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              variant="link" size="sm"
             >
               Clear
-            </button>
+            </Button>
           )}
         </div>
 
@@ -595,20 +589,20 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             <div
               className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
                 minRating === 5
-                  ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
-                  : 'border-teal-700/60 group-hover:border-[#008080]'
+                  ? 'border-primary bg-card ring-2 ring-ring/20'
+                  : 'border-primary/60 group-hover:border-primary'
               }`}
             >
               {minRating === 5 && (
-                <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                <div className="w-2 h-2 rounded-full bg-primary" />
               )}
             </div>
-            <div className="flex items-center gap-0.5 text-amber-400">
-              <Star className="w-3.5 h-3.5 fill-amber-400" />
-              <Star className="w-3.5 h-3.5 fill-amber-400" />
-              <Star className="w-3.5 h-3.5 fill-amber-400" />
-              <Star className="w-3.5 h-3.5 fill-amber-400" />
-              <Star className="w-3.5 h-3.5 fill-amber-400" />
+            <div className="flex items-center gap-0.5 text-rating">
+              <Star className="w-3.5 h-3.5 fill-rating" />
+              <Star className="w-3.5 h-3.5 fill-rating" />
+              <Star className="w-3.5 h-3.5 fill-rating" />
+              <Star className="w-3.5 h-3.5 fill-rating" />
+              <Star className="w-3.5 h-3.5 fill-rating" />
             </div>
           </div>
 
@@ -620,23 +614,23 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             <div
               className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
                 minRating === 4
-                  ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
-                  : 'border-teal-700/60 group-hover:border-[#008080]'
+                  ? 'border-primary bg-card ring-2 ring-ring/20'
+                  : 'border-primary/60 group-hover:border-primary'
               }`}
             >
               {minRating === 4 && (
-                <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                <div className="w-2 h-2 rounded-full bg-primary" />
               )}
             </div>
             <div className="flex items-center gap-1">
-              <div className="flex items-center gap-0.5 text-amber-400">
-                <Star className="w-3.5 h-3.5 fill-amber-400" />
-                <Star className="w-3.5 h-3.5 fill-amber-400" />
-                <Star className="w-3.5 h-3.5 fill-amber-400" />
-                <Star className="w-3.5 h-3.5 fill-amber-400" />
-                <Star className="w-3.5 h-3.5 text-slate-200 fill-slate-200" />
+              <div className="flex items-center gap-0.5 text-rating">
+                <Star className="w-3.5 h-3.5 fill-rating" />
+                <Star className="w-3.5 h-3.5 fill-rating" />
+                <Star className="w-3.5 h-3.5 fill-rating" />
+                <Star className="w-3.5 h-3.5 fill-rating" />
+                <Star className="w-3.5 h-3.5 text-muted-foreground fill-muted-foreground" />
               </div>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-[11px] font-semibold text-muted-foreground">
                 & Up
               </span>
             </div>
@@ -650,23 +644,23 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
             <div
               className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
                 minRating === 3
-                  ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
-                  : 'border-teal-700/60 group-hover:border-[#008080]'
+                  ? 'border-primary bg-card ring-2 ring-ring/20'
+                  : 'border-primary/60 group-hover:border-primary'
               }`}
             >
               {minRating === 3 && (
-                <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                <div className="w-2 h-2 rounded-full bg-primary" />
               )}
             </div>
             <div className="flex items-center gap-1">
-              <div className="flex items-center gap-0.5 text-amber-400">
-                <Star className="w-3.5 h-3.5 fill-amber-400" />
-                <Star className="w-3.5 h-3.5 fill-amber-400" />
-                <Star className="w-3.5 h-3.5 fill-amber-400" />
-                <Star className="w-3.5 h-3.5 text-slate-200 fill-slate-200" />
-                <Star className="w-3.5 h-3.5 text-slate-200 fill-slate-200" />
+              <div className="flex items-center gap-0.5 text-rating">
+                <Star className="w-3.5 h-3.5 fill-rating" />
+                <Star className="w-3.5 h-3.5 fill-rating" />
+                <Star className="w-3.5 h-3.5 fill-rating" />
+                <Star className="w-3.5 h-3.5 text-muted-foreground fill-muted-foreground" />
+                <Star className="w-3.5 h-3.5 text-muted-foreground fill-muted-foreground" />
               </div>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-[11px] font-semibold text-muted-foreground">
                 & Up
               </span>
             </div>
@@ -679,20 +673,20 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       {/* ========================================================================= */}
       <div
         data-testid="sidebar-seller-level-filter"
-        className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5"
+        className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5"
       >
-        <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+        <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+          <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
             Seller Level
           </h3>
           {selectedSellerLevel !== 'all' && (
-            <button
+            <Button
               type="button"
               onClick={() => onSelectSellerLevel('all')}
-              className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+              variant="link" size="sm"
             >
               All
-            </button>
+            </Button>
           )}
         </div>
 
@@ -709,24 +703,24 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                 onClick={() =>
                   onSelectSellerLevel(isSelected ? 'all' : option.value)
                 }
-                className="w-full flex items-center gap-2.5 group cursor-pointer py-0.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#008080]/40 rounded-md"
+                className="w-full flex items-center gap-2.5 group cursor-pointer py-0.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-md"
               >
                 <div
                   className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
                     isSelected
-                      ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
-                      : 'border-teal-700/60 group-hover:border-[#008080]'
+                      ? 'border-primary bg-card ring-2 ring-ring/20'
+                      : 'border-primary/60 group-hover:border-primary'
                   }`}
                 >
                   {isSelected && (
-                    <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                    <div className="w-2 h-2 rounded-full bg-primary" />
                   )}
                 </div>
                 <span
                   className={`text-xs ${
                     isSelected
-                      ? 'font-extrabold text-[#008080]'
-                      : 'font-semibold text-slate-700 group-hover:text-slate-900'
+                      ? 'font-extrabold text-primary'
+                      : 'font-semibold text-foreground group-hover:text-foreground'
                   }`}
                 >
                   {option.label}
@@ -741,19 +735,19 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       {/* 7. VENDOR TYPE FILTER BLOCK                                               */}
       {/* ========================================================================= */}
       {!hideVendorType && (
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-4.5">
-          <div className="border-b border-teal-50/80 pb-2.5 mb-3 flex items-center justify-between">
-            <h3 className="font-extrabold text-sm sm:text-[15px] text-slate-900 font-display">
+        <div className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-4.5">
+          <div className="border-b border-primary/20 pb-2.5 mb-3 flex items-center justify-between">
+            <h3 className="font-extrabold text-sm sm:text-[15px] text-foreground font-display">
               Vendor Type
             </h3>
             {selectedVendorType !== 'all' && (
-              <button
+              <Button
                 type="button"
                 onClick={() => onSelectVendorType('all')}
-                className="text-[10px] text-[#008080] font-bold hover:underline cursor-pointer"
+                variant="link" size="sm"
               >
                 All
-              </button>
+              </Button>
             )}
           </div>
 
@@ -778,19 +772,19 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
                   <div
                     className={`w-4 h-4 rounded-full border-2 transition-all flex items-center justify-center shrink-0 ${
                       isSelected
-                        ? 'border-[#008080] bg-white ring-2 ring-[#008080]/20'
-                        : 'border-teal-700/60 group-hover:border-[#008080]'
+                        ? 'border-primary bg-card ring-2 ring-ring/20'
+                        : 'border-primary/60 group-hover:border-primary'
                     }`}
                   >
                     {isSelected && (
-                      <div className="w-2 h-2 rounded-full bg-[#008080]" />
+                      <div className="w-2 h-2 rounded-full bg-primary" />
                     )}
                   </div>
                   <span
                     className={`text-xs ${
                       isSelected
-                        ? 'font-extrabold text-[#008080]'
-                        : 'font-semibold text-slate-700 group-hover:text-slate-900'
+                        ? 'font-extrabold text-primary'
+                        : 'font-semibold text-foreground group-hover:text-foreground'
                     }`}
                   >
                     {label}
@@ -805,14 +799,14 @@ export const ShopSidebarFilter: React.FC<ShopSidebarFilterProps> = ({
       {/* ========================================================================= */}
       {/* 7. RESET BUTTON: RED "CLEAR ALL FILTERS"                                 */}
       {/* ========================================================================= */}
-      <button
+      <Button
         type="button"
         onClick={onClearAllFilters}
-        className="w-full py-3 px-4 rounded-xl bg-[#ef4444] hover:bg-[#dc2626] active:scale-[0.98] text-white text-xs font-black shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2"
+        variant="destructive" size="lg" className="w-full"
       >
-        <X className="w-4 h-4" />
+        <X data-icon="inline-start" />
         <span>Clear All Filters</span>
-      </button>
+      </Button>
     </div>
   );
 };

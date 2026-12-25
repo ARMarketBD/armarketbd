@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { PickupDetails } from '../services/courierApi';
 import { resolveActiveThanasForDistrict, usePublicLocations } from '../services/locationService';
+import { Button } from './ui/button';
 
 const inputClass =
-  'w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#008080] disabled:opacity-60';
+  'w-full px-3.5 py-2.5 text-sm border border-border rounded-xl bg-card focus:outline-none focus:border-primary disabled:opacity-60';
 
 export const EMPTY_PICKUP: PickupDetails = {
   contact_name: '',
@@ -42,7 +43,7 @@ export const PickupDetailsForm: React.FC<PickupDetailsFormProps> = ({ initial, o
   };
 
   const text = (field: keyof PickupDetails, label: string, placeholder: string, type = 'text') => (
-    <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+    <label className="block text-xs font-bold text-foreground space-y-1.5">
       <span>{label}</span>
       <input
         type={type}
@@ -60,7 +61,7 @@ export const PickupDetailsForm: React.FC<PickupDetailsFormProps> = ({ initial, o
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {text('contact_name', 'Contact name', 'Who hands over the parcels')}
         {text('contact_phone', 'Phone number', '01712345678', 'tel')}
-        <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+        <label className="block text-xs font-bold text-foreground space-y-1.5">
           <span>District</span>
           <select
             required
@@ -76,7 +77,7 @@ export const PickupDetailsForm: React.FC<PickupDetailsFormProps> = ({ initial, o
             ))}
           </select>
         </label>
-        <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+        <label className="block text-xs font-bold text-foreground space-y-1.5">
           <span>Thana</span>
           <select
             required
@@ -97,17 +98,17 @@ export const PickupDetailsForm: React.FC<PickupDetailsFormProps> = ({ initial, o
       {text('pickup_address', 'Pickup address', 'House, road and area')}
       {text('product_nature', 'Product type', 'For example clothes or electronics')}
       {error && (
-        <p role="alert" className="p-3 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800">
+        <p role="alert" className="p-3 rounded-xl text-xs font-semibold bg-destructive/8 border border-destructive/30 text-destructive">
           {error}
         </p>
       )}
-      <button
+      <Button
         type="submit"
         disabled={saving}
-        className="px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+        size="lg"
       >
         {saving ? 'Saving...' : 'Save pickup details'}
-      </button>
+      </Button>
     </form>
   );
 };

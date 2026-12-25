@@ -59,6 +59,7 @@ import {
   resolveEffectivePermissions,
 } from '../../utils/rbacCatalog';
 import { ShieldAlert } from 'lucide-react';
+import { Button } from '../../components/ui/button';
 
 interface AdminDashboardPageProps {
   onNavigateHome: () => void;
@@ -590,10 +591,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {isEmployeeLocked ? (
         <div
           data-testid="admin-dashboard-locked-backdrop"
-          className="h-screen w-screen bg-slate-950/95"
+          className="h-screen w-screen bg-foreground"
         />
       ) : (
-      <div className="h-screen overflow-hidden bg-[#F8FAFA] flex antialiased font-sans text-slate-800">
+      <div className="h-screen overflow-hidden bg-muted/40 flex antialiased font-sans text-foreground">
         {/* Sidebar Navigation */}
         <AdminSidebar
           activeView={activeView}
@@ -628,22 +629,21 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">
             <div className="w-full max-w-full">
               {!isActiveViewAllowed ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center max-w-lg mx-auto my-8 space-y-3 shadow-xs">
-                  <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
+                <div className="bg-card rounded-2xl border border-border p-10 text-center max-w-lg mx-auto my-8 space-y-3 shadow-xs">
+                  <div className="w-12 h-12 rounded-2xl bg-destructive/8 border border-destructive/30 text-destructive flex items-center justify-center mx-auto">
                     <ShieldAlert className="w-6 h-6" />
                   </div>
-                  <h2 className="text-base font-extrabold text-slate-900">Access Restricted</h2>
-                  <p className="text-xs text-slate-600">
+                  <h2 className="text-base font-extrabold text-foreground">Access Restricted</h2>
+                  <p className="text-xs text-muted-foreground">
                     Your account does not have permission to view this module. Contact your Super Admin if you need access.
                   </p>
                   {firstPermittedView && (
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handleSelectView(firstPermittedView)}
-                      className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer"
                     >
                       Go to Permitted Workspace
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : (

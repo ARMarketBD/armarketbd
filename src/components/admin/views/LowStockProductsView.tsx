@@ -18,6 +18,11 @@ import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Input } from '../../ui/input';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 
 interface LowStockProductsViewProps {
   onShowToast: (msg: string) => void;
@@ -166,187 +171,177 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-warning/8 text-warning border border-warning/30 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 font-display">
+            <h1 className="text-lg sm:text-xl font-black text-foreground font-display">
               Low Stock Products
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Products with stock between 1 and {LOW_STOCK_THRESHOLD} units. Products at 0 units are auto-hidden as Out of Stock until restocked.
             </p>
           </div>
         </div>
-        <button
+        <Button
           type="button"
           onClick={() => loadLowStockProducts(true)}
           disabled={isLoading}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 min-h-[40px]"
+          variant="outline" size="lg"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw data-icon="inline-start" className={cn(isLoading ? 'animate-spin' : '')} />
           <span>Refresh Inventory</span>
-        </button>
+        </Button>
       </div>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex items-center justify-between">
+        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Low Stock Items (&le; {LOW_STOCK_THRESHOLD})
             </p>
-            <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">
+            <p className="text-2xl font-black text-foreground mt-1 tabular-nums">
               {summary.lowStockCount}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-warning/8 text-warning border border-warning/30 flex items-center justify-center">
             <Package className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex items-center justify-between">
+        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Critical Stock (&le; 3 units)
             </p>
-            <p className="text-2xl font-black text-rose-600 mt-1 tabular-nums">
+            <p className="text-2xl font-black text-destructive mt-1 tabular-nums">
               {summary.criticalCount}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-destructive/8 text-destructive border border-destructive/30 flex items-center justify-center">
             <BellRing className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex items-center justify-between">
+        <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               Auto-Hidden Out of Stock
             </p>
-            <p className="text-2xl font-black text-slate-700 mt-1 tabular-nums">
+            <p className="text-2xl font-black text-foreground mt-1 tabular-nums">
               {summary.outOfStockCount}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-muted text-muted-foreground border border-border flex items-center justify-center">
             <AlertTriangle className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-card rounded-2xl border border-border p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by product, SKU, seller name, store, shop ID, phone, or email..."
-            className="w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-slate-50 text-slate-800"
+            className="pl-10"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
-            <button
+          <div className="inline-flex items-center bg-muted p-1 rounded-xl border border-border text-xs font-semibold">
+            <Button
               type="button"
               onClick={() => setSeverityFilter('all')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                severityFilter === 'all'
-                  ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              variant={severityFilter === 'all' ? 'outline' : 'ghost'} size="sm"
             >
               All (&le; {LOW_STOCK_THRESHOLD})
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => setSeverityFilter('critical')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                severityFilter === 'critical'
-                  ? 'bg-white text-rose-700 shadow-2xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              variant={severityFilter === 'critical' ? 'outline' : 'ghost'} size="sm"
             >
               Critical (&le; 3)
-            </button>
+            </Button>
           </div>
 
-          <select
+          <NativeSelect
             value={vendorFilter}
             onChange={(e) => setVendorFilter(e.target.value as any)}
-            className="px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] cursor-pointer min-h-[38px]"
             aria-label="Filter by vendor type"
           >
-            <option value="all">All Vendor Types</option>
-            <option value="retailer">Retailer</option>
-            <option value="wholesaler">Wholesaler</option>
-            <option value="importer">Importer</option>
-          </select>
+            <NativeSelectOption value="all">All Vendor Types</NativeSelectOption>
+            <NativeSelectOption value="retailer">Retailer</NativeSelectOption>
+            <NativeSelectOption value="wholesaler">Wholesaler</NativeSelectOption>
+            <NativeSelectOption value="importer">Importer</NativeSelectOption>
+          </NativeSelect>
         </div>
       </div>
 
       {/* Main Content */}
       {errorMsg ? (
-        <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-3">
-          <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
-          <p className="text-sm font-bold text-slate-900">{errorMsg}</p>
-          <button
+        <div className="bg-card rounded-2xl border border-destructive/30 p-8 text-center space-y-3">
+          <AlertTriangle className="w-8 h-8 text-destructive mx-auto" />
+          <p className="text-sm font-bold text-foreground">{errorMsg}</p>
+          <Button
             type="button"
             onClick={() => loadLowStockProducts(true)}
-            className="px-4 py-2 rounded-xl bg-[#008080] text-white text-xs font-bold cursor-pointer"
           >
             Retry
-          </button>
+          </Button>
         </div>
       ) : isLoading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-          <RefreshCw className="w-7 h-7 text-[#008080] animate-spin mx-auto" />
-          <p className="text-xs font-bold text-slate-500">Scanning live product inventory...</p>
+        <div className="bg-card rounded-2xl border border-border p-12 text-center space-y-3">
+          <RefreshCw className="w-7 h-7 text-primary animate-spin mx-auto" />
+          <p className="text-xs font-bold text-muted-foreground">Scanning live product inventory...</p>
         </div>
       ) : filteredProducts.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto border border-teal-200">
+        <div className="bg-card rounded-2xl border border-border p-12 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto border border-primary/30">
             <CheckCircle2 className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">
+          <h3 className="text-base font-bold text-foreground">
             {products.length === 0
               ? 'All Active Products Have Healthy Stock'
               : 'No Low Stock Products Match Your Filter'}
           </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+          <p className="text-xs text-muted-foreground max-w-md mx-auto">
             {products.length === 0
               ? `No live products currently have stock between 1 and ${LOW_STOCK_THRESHOLD} units.`
               : 'Try clearing your search query or switching filters.'}
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
           {/* Desktop Table */}
           <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3.5 px-4">Product Details</th>
-                  <th className="py-3.5 px-4">Remaining Stock</th>
-                  <th className="py-3.5 px-4">Seller Details</th>
-                  <th className="py-3.5 px-4">Alert Log</th>
-                  <th className="py-3.5 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product Details</TableHead>
+                  <TableHead>Remaining Stock</TableHead>
+                  <TableHead>Seller Details</TableHead>
+                  <TableHead>Alert Log</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedProducts.map((item) => {
                   const isCritical = item.stock <= 3;
                   const isSending = notifyingId === item.id;
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                    <TableRow key={item.id}>
                       {/* Product Details */}
-                      <td className="py-3.5 px-4 align-top">
+                      <TableCell className="align-top whitespace-normal">
                         <div className="flex items-start gap-3">
-                          <div className="w-12 h-12 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-xl border border-border bg-muted overflow-hidden shrink-0 flex items-center justify-center">
                             {item.image_url?.trim() ? (
                               <img
                                 src={item.image_url.trim()}
@@ -354,124 +349,123 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <Package className="w-5 h-5 text-slate-400" />
+                              <Package className="w-5 h-5 text-muted-foreground" />
                             )}
                           </div>
                           <div className="min-w-0 max-w-[260px]">
-                            <p className="font-bold text-slate-900 leading-snug line-clamp-2">
+                            <p className="font-bold text-foreground leading-snug line-clamp-2">
                               {item.title}
                             </p>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-slate-500">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-muted-foreground">
                               <span className="font-mono">{item.sku || item.id}</span>
                               <span>&middot;</span>
-                              <span className="font-semibold text-[#008080]">{item.category}</span>
+                              <span className="font-semibold text-primary">{item.category}</span>
                               <span>&middot;</span>
-                              <span className="font-mono font-bold text-slate-800 tabular-nums">
+                              <span className="font-mono font-bold text-foreground tabular-nums">
                                 ৳{item.price.toLocaleString('en-BD')}
                               </span>
                             </div>
                           </div>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Remaining Stock */}
-                      <td className="py-3.5 px-4 align-top">
+                      <TableCell className="align-top whitespace-normal">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold border tabular-nums ${
                             isCritical
-                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-amber-50 text-amber-800 border-amber-200'
+                              ? 'bg-destructive/8 text-destructive border-destructive/30'
+                              : 'bg-warning/8 text-warning border-warning/30'
                           }`}
                         >
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                           <span>{item.stock} left</span>
                         </span>
-                        <p className="text-[10px] font-semibold text-slate-500 mt-1">
+                        <p className="text-[10px] font-semibold text-muted-foreground mt-1">
                           {isCritical ? 'Critical low stock' : `Threshold <= ${LOW_STOCK_THRESHOLD}`}
                         </p>
-                      </td>
+                      </TableCell>
 
                       {/* Seller Details */}
-                      <td className="py-3.5 px-4 align-top">
+                      <TableCell className="align-top whitespace-normal">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                            <Store className="w-3.5 h-3.5 text-[#008080] shrink-0" />
+                          <div className="flex items-center gap-1.5 font-bold text-foreground">
+                            <Store className="w-3.5 h-3.5 text-primary shrink-0" />
                             <span>{item.store_name}</span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-600">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
                             <span className="inline-flex items-center gap-1">
-                              <User className="w-3 h-3 text-slate-400" />
+                              <User className="w-3 h-3 text-muted-foreground" />
                               {item.seller_name}
                             </span>
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700">
+                            <span className="px-1.5 py-0.5 rounded bg-muted border border-border text-[10px] font-bold text-foreground">
                               {item.business_type}
                             </span>
                             {item.shop_id && (
-                              <span className="font-mono text-[10px] text-slate-500">
+                              <span className="font-mono text-[10px] text-muted-foreground">
                                 {item.shop_id}
                               </span>
                             )}
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                             {item.seller_phone && (
                               <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                                <Phone className="w-3 h-3 text-slate-400" />
+                                <Phone className="w-3 h-3 text-muted-foreground" />
                                 {item.seller_phone}
                               </span>
                             )}
                             {item.seller_email && (
                               <span className="inline-flex items-center gap-1">
-                                <Mail className="w-3 h-3 text-slate-400" />
+                                <Mail className="w-3 h-3 text-muted-foreground" />
                                 {item.seller_email}
                               </span>
                             )}
                           </div>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Notification Log */}
-                      <td className="py-3.5 px-4 align-top">
+                      <TableCell className="align-top whitespace-normal">
                         <div className="space-y-1 text-[11px]">
-                          <p className="font-semibold text-slate-800">
+                          <p className="font-semibold text-foreground">
                             {formatTimestamp(item.last_notified_at)}
                           </p>
-                          <p className="text-slate-500">
+                          <p className="text-muted-foreground">
                             {item.notification_count > 0
                               ? `${item.notification_count} alert${item.notification_count === 1 ? '' : 's'} (${item.last_source === 'admin_manual' ? 'Admin Manual' : 'Auto'})`
                               : 'Pending initial alert'}
                           </p>
                         </div>
-                      </td>
+                      </TableCell>
 
                       {/* Action */}
-                      <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                      <TableCell className="align-top text-right whitespace-nowrap">
                         {canEdit ? (
-                          <button
+                          <Button
                             type="button"
                             disabled={isSending}
                             onClick={() => handleSendNotification(item)}
-                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer min-h-[38px]"
                           >
                             {isSending ? (
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <RefreshCw data-icon="inline-start" className="animate-spin" />
                             ) : (
-                              <Send className="w-3.5 h-3.5" />
+                              <Send data-icon="inline-start" />
                             )}
                             <span>{isSending ? 'Sending...' : 'Send Notification'}</span>
-                          </button>
+                          </Button>
                         ) : (
-                          <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                          <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           {/* Mobile Card Layout */}
-          <div className="lg:hidden divide-y divide-slate-100">
+          <div className="lg:hidden divide-y divide-border">
             {paginatedProducts.map((item) => {
               const isCritical = item.stock <= 3;
               const isSending = notifyingId === item.id;
@@ -479,7 +473,7 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                 <div key={item.id} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-12 h-12 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                      <div className="w-12 h-12 rounded-xl border border-border bg-muted overflow-hidden shrink-0 flex items-center justify-center">
                         {item.image_url?.trim() ? (
                           <img
                             src={item.image_url.trim()}
@@ -487,14 +481,14 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <Package className="w-5 h-5 text-slate-400" />
+                          <Package className="w-5 h-5 text-muted-foreground" />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-xs font-bold text-slate-900 leading-snug">
+                        <h3 className="text-xs font-bold text-foreground leading-snug">
                           {item.title}
                         </h3>
-                        <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
+                        <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
                           {item.sku || item.id} &middot; ৳{item.price.toLocaleString('en-BD')}
                         </p>
                       </div>
@@ -502,53 +496,52 @@ export const LowStockProductsView: React.FC<LowStockProductsViewProps> = ({
                     <span
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 tabular-nums ${
                         isCritical
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                          ? 'bg-destructive/8 text-destructive border-destructive/30'
+                          : 'bg-warning/8 text-warning border-warning/30'
                       }`}
                     >
                       {item.stock} left
                     </span>
                   </div>
 
-                  <div className="bg-slate-50 rounded-xl border border-slate-200/80 p-3 space-y-1 text-[11px]">
+                  <div className="bg-muted rounded-xl border border-border p-3 space-y-1 text-[11px]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                        <Store className="w-3.5 h-3.5 text-[#008080]" />
+                      <span className="font-bold text-foreground flex items-center gap-1.5">
+                        <Store className="w-3.5 h-3.5 text-primary" />
                         {item.store_name}
                       </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-card border border-border text-foreground">
                         {item.business_type}
                       </span>
                     </div>
-                    <p className="text-slate-600">
+                    <p className="text-muted-foreground">
                       {item.seller_name} {item.shop_id ? `(${item.shop_id})` : ''}
                     </p>
-                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-slate-500">
+                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
                       {item.seller_phone && <span className="font-mono">{item.seller_phone}</span>}
                       {item.seller_email && <span>{item.seller_email}</span>}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 pt-1">
-                    <div className="text-[11px] text-slate-500">
-                      Last alert: <span className="font-semibold text-slate-700">{formatTimestamp(item.last_notified_at)}</span>
+                    <div className="text-[11px] text-muted-foreground">
+                      Last alert: <span className="font-semibold text-foreground">{formatTimestamp(item.last_notified_at)}</span>
                     </div>
                     {canEdit ? (
-                      <button
+                      <Button
                         type="button"
                         disabled={isSending}
                         onClick={() => handleSendNotification(item)}
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:opacity-60 text-white text-xs font-bold cursor-pointer min-h-[40px]"
                       >
                         {isSending ? (
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          <RefreshCw data-icon="inline-start" className="animate-spin" />
                         ) : (
-                          <Send className="w-3.5 h-3.5" />
+                          <Send data-icon="inline-start" />
                         )}
                         <span>{isSending ? 'Sending...' : 'Send Notification'}</span>
-                      </button>
+                      </Button>
                     ) : (
-                      <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                      <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
                     )}
                   </div>
                 </div>

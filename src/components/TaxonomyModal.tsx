@@ -1,6 +1,8 @@
 import React from 'react';
 import { X, Grid, Tag, ArrowRight } from 'lucide-react';
 import { CATEGORIES, BRANDS } from '../data/mockData';
+import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 
 interface TaxonomyModalProps {
   type: 'categories' | 'brands' | null;
@@ -18,35 +20,34 @@ export const TaxonomyModal: React.FC<TaxonomyModalProps> = ({
   if (!type || type === 'categories') return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-      />
-
-      <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6 sm:p-8 animate-in zoom-in-95 duration-200 max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="sm:max-w-2xl overflow-hidden p-6 sm:p-8 max-h-[85vh] flex flex-col gap-0"
+      >
+        <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center">
               <Tag className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 font-display">
+              <DialogTitle className="text-lg font-bold text-foreground font-display">
                 All Featured Brands
-              </h2>
-              <p className="text-xs text-slate-500">
+              </DialogTitle>
+              <p className="text-xs text-muted-foreground">
                 Official brand catalogs and manufacturer storefronts
               </p>
             </div>
           </div>
 
-          <button
+          <Button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            variant="ghost" size="icon-sm"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <X />
+          </Button>
         </div>
 
         <div className="flex-1 overflow-y-auto py-4">
@@ -59,19 +60,19 @@ export const TaxonomyModal: React.FC<TaxonomyModalProps> = ({
                   onSelectBrand(brand.name);
                   onClose();
                 }}
-                className="p-4 rounded-xl border border-slate-200/80 hover:border-[#008080] hover:bg-teal-50/50 transition-all text-center cursor-pointer group flex flex-col items-center"
+                className="p-4 rounded-xl border border-border hover:border-primary hover:bg-primary/4 transition-all text-center cursor-pointer group flex flex-col items-center"
               >
-                <span className="text-sm font-extrabold text-slate-900 group-hover:text-[#008080]">
+                <span className="text-sm font-extrabold text-foreground group-hover:text-primary">
                   {brand.name}
                 </span>
-                <span className="text-[11px] text-slate-400 tabular-nums mt-1">
+                <span className="text-[11px] text-muted-foreground tabular-nums mt-1">
                   {brand.productsCount}+ catalog items ({brand.origin})
                 </span>
               </button>
             ))}
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

@@ -15,6 +15,8 @@ import {
   Filter,
   X
 } from 'lucide-react';
+import { Button } from '../components/ui/button';
+import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
 
 interface WholesalePageProps {
   products: Product[];
@@ -188,17 +190,17 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
   }, [wholesaleProducts, visibleCount]);
 
   return (
-    <div className="py-6 sm:py-8 bg-[#F8FAFA] min-h-[calc(100vh-200px)]">
+    <div className="py-6 sm:py-8 bg-muted/40 min-h-[calc(100vh-200px)]">
       <div className="max-w-[1720px] mx-auto px-3 sm:px-4 lg:px-4">
         {/* Breadcrumb & Clean Page Heading */}
         <div className="mb-4 sm:mb-6">
-          <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
             <span>Home</span>
             <span>/</span>
-            <span className="text-[#008080] font-semibold">Wholesale Store</span>
+            <span className="text-primary font-semibold">Wholesale Store</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground font-display tracking-tight">
             Explore All Wholesale Products
           </h1>
         </div>
@@ -248,21 +250,21 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
           {/* MAIN CATALOG CONTENT AREA */}
           <div className="lg:col-span-9 space-y-5">
             {/* Top Toolbar: Mobile Filters Button, Show Limit Selector & Grid/List View Toggle */}
-            <div className="bg-white rounded-xl border border-slate-200/80 p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs shadow-2xs">
+            <div className="bg-card rounded-xl border border-border p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs shadow-2xs">
               {/* Mobile Filter Button (visible only on small/medium screens) */}
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(true)}
-                className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 text-[#008080] font-bold cursor-pointer hover:bg-teal-100 transition-colors shrink-0"
+                variant="outline" className="lg:hidden"
               >
-                <Filter className="w-3.5 h-3.5" />
+                <Filter data-icon="inline-start" />
                 <span>Filters</span>
                 {activeFiltersCount > 0 && (
-                  <span className="w-4.5 h-4.5 rounded-full bg-[#008080] text-white text-[10px] flex items-center justify-center font-bold">
+                  <span className="w-4.5 h-4.5 rounded-full bg-primary text-primary-foreground text-[10px] flex items-center justify-center font-bold">
                     {activeFiltersCount}
                   </span>
                 )}
-              </button>
+              </Button>
 
               {/* Right Controls: Show Limit Selector & Grid/List View Toggle */}
               <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
@@ -281,113 +283,113 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
             {/* Active Filter Chips */}
             {activeFiltersCount > 0 && (
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                   Active Filters:
                 </span>
                 {selectedCategory && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
                     <span>Category: {selectedCategory}</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setSelectedCategory(null)}
-                      className="hover:text-rose-600 cursor-pointer"
+                      variant="ghost" size="icon"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </span>
                 )}
                 {(priceMin > 0 || priceMax < 10000) && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
                     <span>Price: ${priceMin} – ${priceMax}</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => {
                         setPriceMin(0);
                         setPriceMax(10000);
                       }}
-                      className="hover:text-rose-600 cursor-pointer"
+                      variant="ghost" size="icon"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </span>
                 )}
                 {selectedBrand && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
                     <span>Brand: {selectedBrand}</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setSelectedBrand('')}
-                      className="hover:text-rose-600 cursor-pointer"
+                      variant="ghost" size="icon"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </span>
                 )}
                 {selectedCountry && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
                     <span>Country: {selectedCountry}</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => {
                         setSelectedCountry('');
                         setSelectedCity('');
                         setSelectedThana('');
                       }}
-                      className="hover:text-rose-600 cursor-pointer"
+                      variant="ghost" size="icon"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </span>
                 )}
                 {selectedCity && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
                     <span>District: {selectedCity}</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => {
                         setSelectedCity('');
                         setSelectedThana('');
                       }}
-                      className="hover:text-rose-600 cursor-pointer"
+                      variant="ghost" size="icon"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </span>
                 )}
                 {selectedThana && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
                     <span>Thana: {selectedThana}</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setSelectedThana('')}
-                      className="hover:text-rose-600 cursor-pointer"
+                      variant="ghost" size="icon"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </span>
                 )}
                 {minRating !== null && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
                     <span>Rating: {minRating}★ & Up</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setMinRating(null)}
-                      className="hover:text-rose-600 cursor-pointer"
+                      variant="ghost" size="icon"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </span>
                 )}
                 {selectedSellerLevel !== 'all' && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 border border-teal-200 text-[#008080]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/8 border border-primary/30 text-primary">
                     <span>Seller Level: {formatSellerLevelDisplayName(selectedSellerLevel)}</span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setSelectedSellerLevel('all')}
-                      className="hover:text-rose-600 cursor-pointer"
+                      variant="ghost" size="icon"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </span>
                 )}
               </div>
@@ -445,30 +447,28 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
       {/* MOBILE RESPONSIVE FILTER DRAWER (SLIDE-OVER)                              */}
       {/* ========================================================================= */}
       {isMobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          {/* Backdrop */}
-          <div
-            onClick={() => setIsMobileDrawerOpen(false)}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
-          />
-
-          {/* Drawer Content */}
-          <div className="relative w-[85vw] max-w-xs h-full bg-[#F8FAFA] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
+        <Sheet open onOpenChange={(open) => !open && setIsMobileDrawerOpen(false)}>
+          <SheetContent
+            side="left"
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="p-0 data-[side=left]:w-[85vw] data-[side=left]:sm:max-w-xs bg-muted gap-0 overflow-y-auto lg:hidden"
+          >
             {/* Drawer Header */}
-            <div className="p-4 bg-white border-b border-slate-200/90 flex items-center justify-between">
+            <div className="p-4 bg-card border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-[#008080]" />
-                <h2 className="font-extrabold text-sm text-slate-900 font-display">
+                <Filter className="w-4 h-4 text-primary" />
+                <SheetTitle className="font-extrabold text-sm text-foreground font-display">
                   Filter Wholesale Lots
-                </h2>
+                </SheetTitle>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
+                variant="secondary" size="icon"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             {/* Scrollable Filter Cards */}
@@ -503,17 +503,17 @@ export const WholesalePage: React.FC<WholesalePageProps> = ({
             </div>
 
             {/* Drawer Footer */}
-            <div className="p-3.5 bg-white border-t border-slate-200">
-              <button
+            <div className="p-3.5 bg-card border-t border-border">
+              <Button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="w-full py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-sm text-center cursor-pointer"
+                size="lg" className="w-full"
               >
                 Show {wholesaleProducts.length} Results
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </SheetContent>
+        </Sheet>
       )}
     </div>
   );

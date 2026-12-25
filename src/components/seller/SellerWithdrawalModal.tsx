@@ -14,6 +14,9 @@ import {
 } from 'lucide-react';
 import { secureFetch } from '../../services/authApi';
 import { SellerPayoutMethod } from './SellerPaymentMethodsView';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 
 export interface SellerWithdrawalRecord {
   id: string;
@@ -109,28 +112,28 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
     const p = (providerRaw || '').toLowerCase();
     if (p.includes('bkash')) {
       return {
-        badge: 'bg-pink-50 text-pink-700 border-pink-200',
-        iconBg: 'bg-pink-600 text-white',
+        badge: 'bg-destructive/8 text-destructive border-destructive/30',
+        iconBg: 'bg-destructive text-destructive-foreground',
         isBank: false,
       };
     }
     if (p.includes('nagad')) {
       return {
-        badge: 'bg-orange-50 text-orange-700 border-orange-200',
-        iconBg: 'bg-orange-500 text-white',
+        badge: 'bg-warning/8 text-warning border-warning/30',
+        iconBg: 'bg-warning text-warning-foreground',
         isBank: false,
       };
     }
     if (p.includes('rocket')) {
       return {
-        badge: 'bg-purple-50 text-purple-700 border-purple-200',
-        iconBg: 'bg-purple-700 text-white',
+        badge: 'bg-info/8 text-info border-info/30',
+        iconBg: 'bg-info text-info-foreground',
         isBank: false,
       };
     }
     return {
-      badge: 'bg-teal-50 text-[#008080] border-teal-200',
-      iconBg: 'bg-[#008080] text-white',
+      badge: 'bg-primary/8 text-primary border-primary/30',
+      iconBg: 'bg-primary text-primary-foreground',
       isBank: true,
     };
   };
@@ -225,69 +228,67 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-auto animate-in zoom-in-95 duration-150"
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="block p-0 sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto"
       >
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#008080] to-teal-700 px-6 py-5 text-white flex items-center justify-between">
+        <div className="bg-gradient-to-r from-brand-accent to-brand-accent px-6 py-5 text-brand-foreground flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center">
-              <Wallet className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-2xl bg-brand-foreground/15 border border-brand-foreground/25 flex items-center justify-center">
+              <Wallet className="w-5 h-5 text-brand-foreground" />
             </div>
             <div>
-              <h3 className="text-base font-bold font-display leading-tight">
+              <DialogTitle className="text-base font-bold font-display leading-tight">
                 Withdrawal Request
-              </h3>
-              <p className="text-[11px] text-teal-100 mt-0.5">
+              </DialogTitle>
+              <p className="text-[11px] text-brand-foreground/90 mt-0.5">
                 Transfer available earnings to your saved payout account
               </p>
             </div>
           </div>
-          <button
+          <Button
             type="button"
             onClick={onClose}
             aria-label="Close withdrawal modal"
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+            variant="ghost" size="icon"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <X />
+          </Button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {/* Available Balance Banner */}
-          <div className="p-4 rounded-2xl bg-teal-50/80 border border-teal-200/80 space-y-2.5">
+          <div className="p-4 rounded-2xl bg-primary/6 border border-primary/30 space-y-2.5">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-bold text-teal-700 uppercase tracking-wider">
+                <span className="text-[11px] font-bold text-primary uppercase tracking-wider">
                   Available Balance
                 </span>
-                <p className="text-2xl font-extrabold text-[#008080] font-mono tabular-nums mt-0.5">
+                <p className="text-2xl font-extrabold text-primary font-mono tabular-nums mt-0.5">
                   ৳ {currentAmount.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                 </p>
               </div>
               <div className="text-right">
                 {currentAmount > 0 ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-white text-[#008080] border border-teal-200 shadow-2xs">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-card text-primary border border-primary/30 shadow-2xs">
                     <ShieldCheck className="w-3.5 h-3.5" />
                     Verified Payout
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
-                    <Lock className="w-3.5 h-3.5 text-amber-600" />
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-warning/8 text-warning border border-warning/30 shadow-2xs">
+                    <Lock className="w-3.5 h-3.5 text-warning" />
                     Escrow Locked
                   </span>
                 )}
               </div>
             </div>
             {escrowLockedAmount > 0 && (
-              <div className="pt-2 border-t border-teal-200/60 flex items-center justify-between text-[11px] text-amber-800">
+              <div className="pt-2 border-t border-primary/30 flex items-center justify-between text-[11px] text-warning">
                 <span className="flex items-center gap-1.5 font-medium">
-                  <Lock className="w-3 h-3 text-amber-600 shrink-0" />
+                  <Lock className="w-3 h-3 text-warning shrink-0" />
                   <span>{escrowOrdersCount} pre-delivery order(s) held until Delivered</span>
                 </span>
                 <span className="font-mono font-bold tabular-nums">
@@ -300,48 +301,48 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
           {/* Saved Payment Methods Selection */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5 text-[#008080]" />
+              <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <CreditCard className="w-3.5 h-3.5 text-primary" />
                 <span>Select Payout Method</span>
               </label>
               {hasMethods && (
-                <button
+                <Button
                   type="button"
                   onClick={() => {
                     onClose();
                     onNavigateToPaymentMethods();
                   }}
-                  className="text-[11px] font-bold text-[#008080] hover:underline cursor-pointer"
+                  variant="link" size="sm"
                 >
                   + Manage Methods
-                </button>
+                </Button>
               )}
             </div>
 
             {!hasMethods ? (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3">
+              <div className="p-4 rounded-2xl bg-warning/8 border border-warning/30 space-y-3">
                 <div className="flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-xs font-bold text-amber-900">
+                    <p className="text-xs font-bold text-warning">
                       Please add a payment method first
                     </p>
-                    <p className="text-[11px] text-amber-800/90 mt-0.5 leading-relaxed">
+                    <p className="text-[11px] text-warning/90 mt-0.5 leading-relaxed">
                       No payout account is configured yet. Add your bKash, Nagad, Rocket, or Bank Account in Payment Methods to receive withdrawals.
                     </p>
                   </div>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() => {
                     onClose();
                     onNavigateToPaymentMethods();
                   }}
-                  className="w-full py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  size="lg" className="w-full"
                 >
                   <span>Go to Payment Methods</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                  <ArrowRight data-icon="inline-end" />
+                </Button>
               </div>
             ) : (
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -361,8 +362,8 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                       }}
                       className={`w-full text-left p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
                         isSelected
-                          ? 'bg-teal-50/70 border-[#008080] ring-2 ring-[#008080]/15'
-                          : 'bg-white border-slate-200 hover:border-teal-300'
+                          ? 'bg-primary/6 border-primary ring-2 ring-ring/15'
+                          : 'bg-card border-border hover:border-primary/30'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -377,7 +378,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-bold text-slate-900">
+                            <span className="text-xs font-bold text-foreground">
                               {provider}
                             </span>
                             {pm.account_type && (
@@ -388,17 +389,17 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                               </span>
                             )}
                             {pm.is_default && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-[#008080]">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/14 text-primary">
                                 Primary
                               </span>
                             )}
                           </div>
-                          <p className="text-xs font-mono font-bold text-slate-700 mt-0.5 truncate">
+                          <p className="text-xs font-mono font-bold text-foreground mt-0.5 truncate">
                             {number}
                             {pm.bank_name ? ` · ${pm.bank_name}` : ''}
                           </p>
                           {pm.account_holder_name && (
-                            <p className="text-[10px] text-slate-500 truncate">
+                            <p className="text-[10px] text-muted-foreground truncate">
                               {pm.account_holder_name}
                               {pm.branch_name ? ` (${pm.branch_name})` : ''}
                             </p>
@@ -408,8 +409,8 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                       <div
                         className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
                           isSelected
-                            ? 'border-[#008080] bg-[#008080] text-white'
-                            : 'border-slate-300 bg-white'
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-card'
                         }`}
                       >
                         {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
@@ -426,7 +427,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
             <div className="flex items-center justify-between">
               <label
                 htmlFor="seller-withdraw-amount"
-                className="text-xs font-bold text-slate-800"
+                className="text-xs font-bold text-foreground"
               >
                 Withdrawal Amount (BDT)
               </label>
@@ -437,24 +438,24 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                     { label: '50%', frac: 0.5 },
                     { label: 'Max', frac: 1 },
                   ].map((chip) => (
-                    <button
+                    <Button
                       key={chip.label}
                       type="button"
                       onClick={() => handleQuickAmount(chip.frac)}
-                      className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-[#008080] text-[10px] font-bold text-slate-600 border border-slate-200 transition-colors cursor-pointer"
+                      variant="outline" size="xs"
                     >
                       {chip.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
             </div>
 
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-[#008080]">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-extrabold text-primary">
                 ৳
               </span>
-              <input
+              <Input
                 id="seller-withdraw-amount"
                 type="number"
                 min="1"
@@ -467,12 +468,12 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                   setErrorMsg('');
                 }}
                 placeholder={hasBalance ? `Up to ${currentAmount}` : '0'}
-                className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 focus:border-[#008080] focus:bg-white rounded-xl text-sm font-mono font-bold text-slate-900 outline-none transition-all disabled:opacity-60"
+                className="pl-9 font-mono"
               />
             </div>
 
             {!hasBalance && (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted-foreground">
                 Available withdrawable balance is currently ৳0. Completed/confirmed orders will increase your withdrawable balance.
               </p>
             )}
@@ -482,11 +483,11 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
           <div className="space-y-1.5">
             <label
               htmlFor="seller-withdraw-note"
-              className="text-xs font-bold text-slate-700"
+              className="text-xs font-bold text-foreground"
             >
-              Note <span className="text-slate-400 font-normal">(Optional)</span>
+              Note <span className="text-muted-foreground font-normal">(Optional)</span>
             </label>
-            <input
+            <Input
               id="seller-withdraw-note"
               type="text"
               maxLength={200}
@@ -494,27 +495,26 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
               placeholder="e.g., Monthly settlement payout"
-              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 focus:border-[#008080] focus:bg-white rounded-xl text-xs text-slate-800 outline-none transition-all disabled:opacity-60"
             />
           </div>
 
           {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-xs font-semibold text-rose-700">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <div className="p-3 rounded-xl bg-destructive/8 border border-destructive/30 flex items-center gap-2 text-xs font-semibold text-destructive">
+              <AlertCircle className="w-4 h-4 shrink-0 text-destructive" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {/* Actions */}
           <div className="pt-1 flex items-center gap-3">
-            <button
+            <Button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+              variant="secondary" size="lg"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               disabled={
                 !hasMethods ||
@@ -524,7 +524,7 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                 parsedAmount <= 0 ||
                 parsedAmount > currentAmount
               }
-              className="flex-1 py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              size="lg" className="flex-1"
             >
               {isSubmitting ? (
                 <>
@@ -537,10 +537,10 @@ export const SellerWithdrawalModal: React.FC<SellerWithdrawalModalProps> = ({
                   <span>Submit Withdrawal Request</span>
                 </>
               )}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

@@ -26,6 +26,10 @@ import { OtpInputBoxes } from '../components/OtpInputBoxes';
 import retailerImage from '../assets/images/seller-retailer.webp';
 import wholesalerImage from '../assets/images/seller-wholesaler.webp';
 import importerImage from '../assets/images/seller-importer.webp';
+import { Button } from '../components/ui/button';
+import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
+import { Input } from '../components/ui/input';
+import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
 
 
 
@@ -266,7 +270,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
         'Automated nationwide courier logistics integration',
         'Standard Escrow Payment Protection on delivery',
       ],
-      header: 'from-[#009688] to-[#00695C]',
+      header: 'from-brand-accent to-brand',
     },
     Wholesaler: {
       tag: 'B2B WHOLESALE & FACTORY',
@@ -277,7 +281,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
         'Verified corporate & merchant buyer inquiries',
         'Milestone-based Escrow payment protection',
       ],
-      header: 'from-[#008577] to-[#004D40]',
+      header: 'from-brand-accent to-brand',
     },
     Importer: {
       tag: 'CROSS-BORDER & IMPORTS',
@@ -288,26 +292,26 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
         'Bulk regional distribution channel access',
         'Multi-currency price listing & port logistics support',
       ],
-      header: 'from-[#1E293B] to-[#020617]',
+      header: 'from-brand to-brand',
     },
   };
 
   return (
-    <div className="relative min-h-[calc(100vh-200px)] overflow-hidden bg-[#F7FCFB] py-10 font-sans sm:py-12">
-      <div className="pointer-events-none absolute -left-[270px] -top-[300px] h-[720px] w-[720px] rounded-full border-[42px] border-[#B8EFE8]/80" />
-      <div className="pointer-events-none absolute -left-[215px] -top-[245px] h-[610px] w-[610px] rounded-full border-[34px] border-[#D5F7F2]/90" />
-      <div className="pointer-events-none absolute -right-[270px] -top-[310px] h-[720px] w-[720px] rounded-full border-[42px] border-[#B8EFE8]/80" />
-      <div className="pointer-events-none absolute -bottom-[440px] -right-[260px] h-[760px] w-[760px] rounded-full border-[48px] border-[#B8EFE8]/80" />
+    <div className="relative min-h-[calc(100vh-200px)] overflow-hidden bg-muted/40 py-10 font-sans sm:py-12">
+      <div className="pointer-events-none absolute -left-[270px] -top-[300px] h-[720px] w-[720px] rounded-full border-[42px] border-primary/30" />
+      <div className="pointer-events-none absolute -left-[215px] -top-[245px] h-[610px] w-[610px] rounded-full border-[34px] border-primary/30" />
+      <div className="pointer-events-none absolute -right-[270px] -top-[310px] h-[720px] w-[720px] rounded-full border-[42px] border-primary/30" />
+      <div className="pointer-events-none absolute -bottom-[440px] -right-[260px] h-[760px] w-[760px] rounded-full border-[48px] border-primary/30" />
       <div className="pointer-events-none absolute right-[4.5%] top-[14%] h-36 w-44 opacity-70 [background-image:radial-gradient(#65D3C9_2.7px,transparent_2.7px)] [background-size:26px_26px]" />
       <div className="pointer-events-none absolute bottom-[7%] left-[4%] h-28 w-44 opacity-70 [background-image:radial-gradient(#65D3C9_2.7px,transparent_2.7px)] [background-size:26px_26px]" />
 
       <div className="relative mx-auto max-w-[1600px] px-5 sm:px-7 lg:px-10">
         <div className="mx-auto mb-10 max-w-3xl text-center sm:mb-12">
-          <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#20B9AA] bg-white/95 px-5 py-2 text-[12px] font-extrabold uppercase tracking-[0.015em] text-[#087F78] shadow-[0_2px_8px_rgba(0,128,120,0.06)]">
-            <ShieldCheck className="h-5 w-5 fill-[#0AA995] text-white" strokeWidth={2.5} />
+          <div className="inline-flex items-center gap-2 rounded-full border-2 border-primary bg-card/95 px-5 py-2 text-[12px] font-extrabold uppercase tracking-[0.015em] text-primary shadow-[0_2px_8px_rgba(0,128,120,0.06)]">
+            <ShieldCheck className="h-5 w-5 fill-primary text-white" strokeWidth={2.5} />
             <span>AR MARKET BD SELLER PROGRAM</span>
           </div>
-          <h1 className="mt-5 font-display text-[36px] font-extrabold leading-[1.12] tracking-[-0.035em] text-[#164B6A] sm:text-[48px] lg:text-[58px]">
+          <h1 className="mt-5 font-display text-[36px] font-extrabold leading-[1.12] tracking-[-0.035em] text-foreground sm:text-[48px] lg:text-[58px]">
             Choose Seller Category
           </h1>
         </div>
@@ -322,7 +326,7 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
                 type="button"
                 onClick={() => handleGetStarted(cat.key)}
                 aria-label={`Continue as ${cat.title}`}
-                className="group relative aspect-[1.13/1] min-h-[340px] w-full overflow-hidden rounded-[30px] border-2 border-[#D5F2ED] bg-white shadow-[0_12px_28px_rgba(0,130,120,0.13)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_34px_rgba(0,130,120,0.2)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#008F85]/25 sm:min-h-[360px]"
+                className="group relative aspect-[1.13/1] min-h-[340px] w-full overflow-hidden rounded-[30px] border-2 border-primary/30 bg-card shadow-[0_12px_28px_rgba(0,130,120,0.13)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_34px_rgba(0,130,120,0.2)] focus:outline-none focus-visible:ring-4 focus-visible:ring-ring/25 sm:min-h-[360px]"
               >
                 <img
                   src={cat.image}
@@ -338,31 +342,36 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
 
       {/* Seller Category Registration Form Modal */}
       {isRegisterOpen && selectedCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 sm:p-8 relative overflow-hidden animate-in zoom-in-95 duration-150">
+        <Dialog open onOpenChange={(open) => !open && setIsRegisterOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-lg p-6 sm:p-8 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             {/* Modal Close Button */}
-            <button
+            <Button
               onClick={() => setIsRegisterOpen(false)}
-              className="absolute top-5 right-5 p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
+              variant="ghost" size="icon" className="absolute top-5 right-5 rounded-full"
             >
-              <X className="w-5 h-5" />
-            </button>
+              <X />
+            </Button>
 
             {/* Header */}
             <div className="mb-6">
-              <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#008080]/10 text-[#008080] border border-[#008080]/20 uppercase tracking-wider mb-2">
+              <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider mb-2">
                 {selectedCategory} Merchant Account
               </span>
-              <h3 className="text-2xl font-bold text-slate-900 font-display">
+              <DialogTitle className="text-2xl font-bold text-foreground font-display">
                 Register as {selectedCategory}
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
+              </DialogTitle>
+              <p className="text-xs text-muted-foreground mt-1">
                 Fill in your details to create your verified {selectedCategory.toLowerCase()} seller account.
               </p>
             </div>
 
             {errorMessage && (
-              <div className="p-3 mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+              <div className="p-3 mb-4 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-xs font-semibold">
                 {errorMessage}
               </div>
             )}
@@ -393,70 +402,70 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
               {/* 1. Business Type (Dynamic based on selection) */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  BUSINESS TYPE <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  BUSINESS TYPE <span className="text-destructive">*</span>
                 </label>
-                <select
+                <NativeSelect
                   value={businessType}
                   onChange={(e) => setBusinessType(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-xs font-semibold rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-slate-50 text-slate-800 cursor-pointer"
+                  className="w-full"
                 >
-                  <option value="Retailer">Retailer (B2C Direct Sales)</option>
-                  <option value="Wholesaler">Wholesaler (B2B Bulk & Factory)</option>
-                  <option value="Importer">Importer (Cross-Border & Imports)</option>
-                </select>
+                  <NativeSelectOption value="Retailer">Retailer (B2C Direct Sales)</NativeSelectOption>
+                  <NativeSelectOption value="Wholesaler">Wholesaler (B2B Bulk & Factory)</NativeSelectOption>
+                  <NativeSelectOption value="Importer">Importer (Cross-Border & Imports)</NativeSelectOption>
+                </NativeSelect>
               </div>
 
               {/* 2. Store / Company Name */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Store / Company Name <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Store / Company Name <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
-                  <Store className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Store className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
                     type="text"
                     required
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                     placeholder={`e.g. ${businessType} BD Trading Ltd.`}
-                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                    className="pl-9"
                   />
                 </div>
               </div>
 
               {/* 3. Owner Full Name */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Owner Full Name <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Owner Full Name <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <User className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
                     type="text"
                     required
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
                     placeholder="e.g. Md Tariqul Islam"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                    className="pl-9"
                   />
                 </div>
               </div>
 
               {/* 4. Email Address */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Email Address <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Email Address <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Mail className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="seller@armarketbd.com"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                    className="pl-9"
                   />
                 </div>
               </div>
@@ -464,29 +473,29 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
               {/* 5. Mobile Number */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Mobile Number <span className="text-rose-500">*</span>
+                  <label className="block text-xs font-bold text-foreground">
+                    Mobile Number <span className="text-destructive">*</span>
                   </label>
-                  <span className="text-[10px] font-semibold text-slate-400">{phoneDigits.length}/10 Digits</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                 </div>
                 <div className="relative">
                   <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
-                    <Phone className="w-4 h-4 text-slate-400" />
-                    <span className="text-[11px] font-extrabold text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
+                    <Phone className="w-4 h-4 text-muted-foreground" />
+                    <span className="text-[11px] font-extrabold text-primary bg-primary/8 px-1.5 py-0.5 rounded border border-primary/30">
                       BD +880
                     </span>
                   </div>
-                  <input
+                  <Input
                     type="tel"
                     required
                     maxLength={10}
                     value={phoneDigits}
                     onChange={handlePhoneChange}
                     placeholder="1712345678"
-                    className="w-full pl-24 pr-3 py-2.5 text-xs font-mono font-semibold rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                    className="pl-24 font-mono"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-muted-foreground mt-1">
                   Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).
                 </p>
               </div>
@@ -494,72 +503,72 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
               {/* 6 & 7. Set Password & Confirm Password */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Set Password <span className="text-rose-500">*</span>
+                  <label className="block text-xs font-bold text-foreground mb-1">
+                    Set Password <span className="text-destructive">*</span>
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
+                    <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Input
                       type={showPassword ? 'text' : 'password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-9 pr-9 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                      className="pl-9 pr-9"
                     />
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      variant="ghost" size="icon" className="absolute right-2.5 top-1/2 -translate-y-1/2"
                       title={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+                      {showPassword ? <EyeOff /> : <Eye />}
+                    </Button>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Confirm Password <span className="text-rose-500">*</span>
+                  <label className="block text-xs font-bold text-foreground mb-1">
+                    Confirm Password <span className="text-destructive">*</span>
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
+                    <Lock className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Input
                       type={showConfirmPassword ? 'text' : 'password'}
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-9 pr-9 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                      className="pl-9 pr-9"
                     />
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      variant="ghost" size="icon" className="absolute right-2.5 top-1/2 -translate-y-1/2"
                       title={showConfirmPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+                      {showConfirmPassword ? <EyeOff /> : <Eye />}
+                    </Button>
                   </div>
                 </div>
               </div>
 
               {/* Password Requirements Checklist */}
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-[10px]">
+              <div className="p-3 bg-muted border border-border rounded-xl space-y-1 text-[10px]">
                 <div className="grid grid-cols-2 gap-1">
-                  <span className={`flex items-center gap-1 ${hasMinLength ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
+                  <span className={`flex items-center gap-1 ${hasMinLength ? 'text-success font-bold' : 'text-muted-foreground'}`}>
                     <Check className="w-3 h-3" /> Min 8 chars
                   </span>
-                  <span className={`flex items-center gap-1 ${hasUppercase ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
+                  <span className={`flex items-center gap-1 ${hasUppercase ? 'text-success font-bold' : 'text-muted-foreground'}`}>
                     <Check className="w-3 h-3" /> 1 uppercase
                   </span>
-                  <span className={`flex items-center gap-1 ${hasLowercase ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
+                  <span className={`flex items-center gap-1 ${hasLowercase ? 'text-success font-bold' : 'text-muted-foreground'}`}>
                     <Check className="w-3 h-3" /> 1 lowercase
                   </span>
-                  <span className={`flex items-center gap-1 ${hasNumber ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
+                  <span className={`flex items-center gap-1 ${hasNumber ? 'text-success font-bold' : 'text-muted-foreground'}`}>
                     <Check className="w-3 h-3" /> 1 number
                   </span>
-                  <span className={`flex items-center gap-1 col-span-2 ${hasSpecialChar ? 'text-emerald-700 font-bold' : 'text-slate-500'}`}>
+                  <span className={`flex items-center gap-1 col-span-2 ${hasSpecialChar ? 'text-success font-bold' : 'text-muted-foreground'}`}>
                     <Check className="w-3 h-3" /> 1 special character (@, #, $, %, etc.)
                   </span>
                 </div>
@@ -567,10 +576,10 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
 
               {/* 8. Verify & Register Button */}
               <div className="pt-2">
-                <button
+                <Button
                   type="submit"
                   disabled={isSubmitting || !isPasswordValid}
-                  className="w-full py-3.5 px-4 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  size="lg" className="w-full"
                 >
                   {isSubmitting ? (
                     <span>Verifying & Registering Merchant Account...</span>
@@ -580,16 +589,16 @@ export const BecomeSellerPage: React.FC<BecomeSellerPageProps> = ({
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
-                </button>
+                </Button>
               </div>
 
-              <p className="text-[10px] text-slate-400 text-center pt-2">
+              <p className="text-[10px] text-muted-foreground text-center pt-2">
                 By registering, you agree to AR Market BD Seller Merchant Terms, Escrow Agreements, and Security Policies.
               </p>
             </form>
             )}
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

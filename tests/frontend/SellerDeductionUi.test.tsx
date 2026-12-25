@@ -92,7 +92,7 @@ describe('Seller Deduction & Penalty Management UI + RBAC Suite', () => {
     const fullToggle = screen
       .getByText('Full Deduction Management Access')
       .closest('label')!
-      .querySelector('input') as HTMLInputElement;
+      .querySelector('[role="checkbox"]') as HTMLElement;
     fireEvent.click(fullToggle);
 
     expect(DEDUCTION_PERMISSION_KEYS.length).toBe(15);
@@ -199,7 +199,7 @@ describe('Seller Deduction & Penalty Management UI + RBAC Suite', () => {
     fireEvent.click(screen.getByRole('button', { name: /New Deduction Rule/i }));
 
     expect(screen.getByText('Create Automatic Deduction Rule')).toBeTruthy();
-    const modalForm = container.querySelector('form')!;
+    const modalForm = screen.getByRole('dialog').querySelector('form')!;
     expect(modalForm).toBeTruthy();
     expect(screen.getByText('Setting Name *')).toBeTruthy();
     expect(screen.getByText('Fixed Amount (BDT) *')).toBeTruthy();

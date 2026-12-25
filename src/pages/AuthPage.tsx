@@ -21,6 +21,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../services/authApi';
 import { OtpInputBoxes } from '../components/OtpInputBoxes';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register' | 'verify' | 'forgot' | 'reset';
@@ -400,45 +402,45 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Col: Security Architecture & Trust Banner */}
-        <div className="lg:col-span-5 bg-gradient-to-br from-[#008080] to-[#005555] rounded-3xl p-8 text-white shadow-xl flex flex-col justify-between min-h-[460px]">
+        <div className="lg:col-span-5 bg-gradient-to-br from-brand-accent to-brand rounded-3xl p-8 text-brand-foreground shadow-xl flex flex-col justify-between min-h-[460px]">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur-xs rounded-full text-xs font-semibold text-teal-100 mb-6 border border-white/20">
-              <ShieldCheck className="w-4 h-4 text-teal-200" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-foreground/10 backdrop-blur-xs rounded-full text-xs font-semibold text-brand-foreground/90 mb-6 border border-brand-foreground/20">
+              <ShieldCheck className="w-4 h-4 text-brand-foreground/80" />
               <span>Production Security Architecture</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold font-display leading-tight mb-4">
               Secure Multi-Vendor Authentication System
             </h1>
-            <p className="text-teal-100 text-xs sm:text-sm leading-relaxed mb-6">
+            <p className="text-brand-foreground/90 text-xs sm:text-sm leading-relaxed mb-6">
               AR Market BD protects buyers, wholesalers, and international importers with pure HTTP-Only cookie security, eliminating XSS vulnerabilities and securing high-value transactions.
             </p>
 
-            <div className="space-y-3.5 text-xs text-teal-50">
-              <div className="flex items-start gap-3 p-3 bg-white/10 rounded-2xl border border-white/10">
-                <ShieldCheck className="w-5 h-5 text-teal-300 shrink-0 mt-0.5" />
+            <div className="space-y-3.5 text-xs text-brand-foreground/90">
+              <div className="flex items-start gap-3 p-3 bg-brand-foreground/10 rounded-2xl border border-brand-foreground/10">
+                <ShieldCheck className="w-5 h-5 text-brand-foreground/80 shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="font-bold text-white">Dual-Token Cookie Protection</h4>
-                  <p className="text-[11px] text-teal-100">
+                  <h4 className="font-bold text-brand-foreground">Dual-Token Cookie Protection</h4>
+                  <p className="text-[11px] text-brand-foreground/90">
                     15-minute Access Token & 7-day SHA-256 hashed Refresh Token stored strictly in HTTP-Only, SameSite=Strict cookies.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3 bg-white/10 rounded-2xl border border-white/10">
-                <KeyRound className="w-5 h-5 text-teal-300 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 p-3 bg-brand-foreground/10 rounded-2xl border border-brand-foreground/10">
+                <KeyRound className="w-5 h-5 text-brand-foreground/80 shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="font-bold text-white">Two-Factor Authentication (TOTP)</h4>
-                  <p className="text-[11px] text-teal-100">
+                  <h4 className="font-bold text-brand-foreground">Two-Factor Authentication (TOTP)</h4>
+                  <p className="text-[11px] text-brand-foreground/90">
                     Industry standard speakeasy TOTP verification compatible with Google Authenticator and Authy.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3 bg-white/10 rounded-2xl border border-white/10">
-                <Lock className="w-5 h-5 text-teal-300 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 p-3 bg-brand-foreground/10 rounded-2xl border border-brand-foreground/10">
+                <Lock className="w-5 h-5 text-brand-foreground/80 shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="font-bold text-white">Anti-CSRF & Bcrypt Hashing</h4>
-                  <p className="text-[11px] text-teal-100">
+                  <h4 className="font-bold text-brand-foreground">Anti-CSRF & Bcrypt Hashing</h4>
+                  <p className="text-[11px] text-brand-foreground/90">
                     Bcrypt password hashing with cost factor 12 and double-submit Anti-CSRF header verification.
                   </p>
                 </div>
@@ -446,90 +448,78 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             </div>
           </div>
 
-          <div className="mt-8 pt-6 border-t border-white/15 flex items-center justify-between text-xs text-teal-200">
+          <div className="mt-8 pt-6 border-t border-brand-foreground/15 flex items-center justify-between text-xs text-brand-foreground/80">
             <span>AR Market BD Engine</span>
-            <span className="text-[11px] text-teal-300/80">Secure SSL Protected</span>
+            <span className="text-[11px] text-brand-foreground/80">Secure SSL Protected</span>
           </div>
         </div>
 
         {/* Right Col: Interactive Auth Form Card */}
-        <div className="lg:col-span-7 bg-white rounded-3xl p-4 sm:p-8 md:p-10 shadow-xl border border-slate-200/80">
+        <div className="lg:col-span-7 bg-card rounded-3xl p-4 sm:p-8 md:p-10 shadow-xl border border-border">
           {/* Tabs header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 sm:pb-4 mb-6 gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 sm:pb-4 mb-6 gap-3">
             <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setMode('login');
                   setErrorMessage(null);
                   setSuccessMessage(null);
                 }}
-                className={`text-sm font-bold pb-2 -mb-4 transition-colors cursor-pointer ${
-                  mode === 'login' || mode === '2fa'
-                    ? 'text-[#008080] border-b-2 border-[#008080]'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+                variant={mode === 'login' || mode === '2fa' ? 'outline' : 'ghost'} size="sm"
               >
                 Sign In
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => {
                   setMode('register');
                   setErrorMessage(null);
                   setSuccessMessage(null);
                 }}
-                className={`text-sm font-bold pb-2 -mb-4 transition-colors cursor-pointer ${
-                  mode === 'register' || mode === 'register_otp'
-                    ? 'text-[#008080] border-b-2 border-[#008080]'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+                variant={mode === 'register' || mode === 'register_otp' ? 'outline' : 'ghost'} size="sm"
               >
                 Create Account
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => {
                   setMode('verify');
                   setErrorMessage(null);
                   setSuccessMessage(null);
                 }}
-                className={`text-sm font-bold pb-2 -mb-4 transition-colors cursor-pointer ${
-                  mode === 'verify'
-                    ? 'text-[#008080] border-b-2 border-[#008080]'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+                variant={mode === 'verify' ? 'outline' : 'ghost'} size="sm"
               >
                 Verify Email
-              </button>
+              </Button>
             </div>
 
-            <button
+            <Button
               type="button"
               onClick={onNavigateHome}
-              className="text-xs text-slate-400 hover:text-slate-700 cursor-pointer"
+              variant="ghost" size="sm"
             >
               Back to Home
-            </button>
+            </Button>
           </div>
 
           {/* Feedback banners */}
           {errorMessage && (
-            <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex items-start gap-2.5 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="mb-5 p-3.5 bg-destructive/8 border border-destructive/30 text-destructive rounded-2xl text-xs flex items-start gap-2.5 animate-in fade-in">
+              <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="font-bold">Authentication Notice</p>
-                <p className="text-[11px] text-rose-700 mt-0.5">{errorMessage}</p>
+                <p className="text-[11px] text-destructive mt-0.5">{errorMessage}</p>
               </div>
             </div>
           )}
 
           {successMessage && (
-            <div className="mb-5 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-start gap-2.5 animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="mb-5 p-3.5 bg-success/8 border border-success/30 text-success rounded-2xl text-xs flex items-start gap-2.5 animate-in fade-in">
+              <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="font-bold">Success</p>
-                <p className="text-[11px] text-emerald-700 mt-0.5">{successMessage}</p>
+                <p className="text-[11px] text-success mt-0.5">{successMessage}</p>
               </div>
             </div>
           )}
@@ -538,84 +528,84 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {mode === 'login' && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <label className="block text-xs font-semibold text-foreground mb-1">Email Address</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="alex@armarketbd.com"
-                    className="w-full pl-10 pr-3 py-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-10"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">Password</label>
-                  <button
+                  <label className="block text-xs font-semibold text-foreground">Password</label>
+                  <Button
                     type="button"
                     onClick={() => {
                       setMode('forgot');
                       setErrorMessage(null);
                       setSuccessMessage(null);
                     }}
-                    className="text-xs font-semibold text-[#008080] hover:underline cursor-pointer"
+                    variant="link" size="sm"
                   >
                     Forgot password?
-                  </button>
+                  </Button>
                 </div>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-10 py-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-10 pr-10"
                   />
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    variant="ghost" size="icon" className="absolute right-3.5 top-1/2 -translate-y-1/2"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </Button>
                 </div>
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+                size="lg" className="w-full"
               >
                 <span>{loading ? 'Authenticating...' : 'Sign In to Account'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             </form>
           )}
 
           {/* 2. 2FA TOTP LOGIN VIEW */}
           {mode === '2fa' && (
             <form onSubmit={handle2FASubmit} className="space-y-4">
-              <div className="p-4 bg-teal-50 rounded-2xl border border-teal-100 text-xs text-teal-900">
+              <div className="p-4 bg-primary/8 rounded-2xl border border-primary/20 text-xs text-primary">
                 <h4 className="font-bold flex items-center gap-1.5 mb-1">
-                  <KeyRound className="w-4 h-4 text-[#008080]" />
+                  <KeyRound className="w-4 h-4 text-primary" />
                   Two-Factor Authentication Code Required
                 </h4>
-                <p className="text-[11px] text-teal-700">
+                <p className="text-[11px] text-primary">
                   Open your <strong>Google Authenticator</strong> or compatible TOTP app and enter the active 6-digit verification code.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-foreground mb-1">
                   6-Digit Authenticator Code
                 </label>
-                <input
+                <Input
                   type="text"
                   maxLength={6}
                   required
@@ -623,29 +613,29 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
                   placeholder="000000"
-                  className="w-full py-3.5 text-xl font-mono text-center tracking-widest bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                  className="font-mono text-center tracking-widest"
                 />
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loading || totpCode.length !== 6}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+                size="lg" className="w-full"
               >
                 <span>{loading ? 'Verifying TOTP Code...' : 'Verify & Continue'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
 
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setMode('login');
                   setTotpCode('');
                 }}
-                className="w-full text-center text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                variant="ghost" size="sm" className="w-full"
               >
                 ← Return to standard sign in
-              </button>
+              </Button>
             </form>
           )}
 
@@ -653,133 +643,133 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {mode === 'register' && (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                <label className="block text-xs font-semibold text-foreground mb-1">Full Name</label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <User className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Alex Henderson"
-                    className="w-full pl-10 pr-3 py-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-10"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <label className="block text-xs font-semibold text-foreground mb-1">Email Address</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@company.com"
-                    className="w-full pl-10 pr-3 py-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-10"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">Mobile Number</label>
-                  <span className="text-[10px] font-semibold text-slate-400">{phoneDigits.length}/10 Digits</span>
+                  <label className="block text-xs font-semibold text-foreground">Mobile Number</label>
+                  <span className="text-[10px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                 </div>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
-                    <Phone className="w-4 h-4 text-slate-400" />
-                    <span className="text-xs font-extrabold text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
+                    <Phone className="w-4 h-4 text-muted-foreground" />
+                    <span className="text-xs font-extrabold text-primary bg-primary/8 px-1.5 py-0.5 rounded border border-primary/30">
                       BD +880
                     </span>
                   </div>
-                  <input
+                  <Input
                     type="tel"
                     required
                     maxLength={10}
                     value={phoneDigits}
                     onChange={handleMobileNumberChange}
                     placeholder="1712345678"
-                    className="w-full pl-28 pr-3 py-3 text-xs font-mono font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-28 font-mono"
                   />
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
+                <p className="text-[11px] text-muted-foreground mt-1">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Set Password</label>
+                <label className="block text-xs font-semibold text-foreground mb-1">Set Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Choose secure password"
-                    className="w-full pl-10 pr-10 py-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-10 pr-10"
                   />
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    variant="ghost" size="icon" className="absolute right-3.5 top-1/2 -translate-y-1/2"
                     title={showPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </Button>
                 </div>
 
                 {/* Password Criteria */}
-                <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] text-slate-500">
-                  <span className={`flex items-center gap-1 ${hasMinLength ? 'text-emerald-600 font-bold' : ''}`}>
+                <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] text-muted-foreground">
+                  <span className={`flex items-center gap-1 ${hasMinLength ? 'text-success font-bold' : ''}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> 8+ Characters
                   </span>
-                  <span className={`flex items-center gap-1 ${hasUppercase ? 'text-emerald-600 font-bold' : ''}`}>
+                  <span className={`flex items-center gap-1 ${hasUppercase ? 'text-success font-bold' : ''}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> 1 Uppercase Letter
                   </span>
-                  <span className={`flex items-center gap-1 ${hasLowercase ? 'text-emerald-600 font-bold' : ''}`}>
+                  <span className={`flex items-center gap-1 ${hasLowercase ? 'text-success font-bold' : ''}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> 1 Lowercase Letter
                   </span>
-                  <span className={`flex items-center gap-1 ${hasNumber ? 'text-emerald-600 font-bold' : ''}`}>
+                  <span className={`flex items-center gap-1 ${hasNumber ? 'text-success font-bold' : ''}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> 1 Number
                   </span>
-                  <span className={`flex items-center gap-1 col-span-2 ${hasSpecialChar ? 'text-emerald-600 font-bold' : ''}`}>
+                  <span className={`flex items-center gap-1 col-span-2 ${hasSpecialChar ? 'text-success font-bold' : ''}`}>
                     <CheckCircle2 className="w-3.5 h-3.5" /> 1 Special Character (@, #, $, %, etc.)
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm Password</label>
+                <label className="block text-xs font-semibold text-foreground mb-1">Confirm Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Input
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirm secure password"
-                    className="w-full pl-10 pr-10 py-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-10 pr-10"
                   />
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    variant="ghost" size="icon" className="absolute right-3.5 top-1/2 -translate-y-1/2"
                     title={showConfirmPassword ? 'Hide password' : 'Show password'}
                   >
-                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                    {showConfirmPassword ? <EyeOff /> : <Eye />}
+                  </Button>
                 </div>
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loading || !isPasswordValid}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+                size="lg" className="w-full"
               >
                 <span>{loading ? 'Sending Verification OTP...' : 'Verify & Register'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             </form>
           )}
 
@@ -810,46 +800,45 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {/* 4. EMAIL VERIFICATION DEDICATED VIEW */}
           {mode === 'verify' && (
             <div className="space-y-6 text-center py-4">
-              <div className="w-16 h-16 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto shadow-sm">
-                <CheckCircle2 className="w-8 h-8 text-[#008080]" />
+              <div className="w-16 h-16 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto shadow-sm">
+                <CheckCircle2 className="w-8 h-8 text-primary" />
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-slate-900 font-display">Email Verification Status</h3>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
+                <h3 className="text-lg font-bold text-foreground font-display">Email Verification Status</h3>
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1">
                   Validate your email to activate full wholesale order capabilities and secure buyer protection.
                 </p>
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-left space-y-3">
-                <label className="block text-xs font-semibold text-slate-700">Enter Verification Token:</label>
+              <div className="bg-muted p-4 rounded-2xl border border-border text-left space-y-3">
+                <label className="block text-xs font-semibold text-foreground">Enter Verification Token:</label>
                 <div className="flex gap-2">
-                  <input
+                  <Input
                     type="text"
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
                     placeholder="Paste 64-character verification token"
-                    className="flex-1 px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-[#008080]"
+                    className="flex-1 font-mono"
                   />
-                  <button
+                  <Button
                     type="button"
                     onClick={() => handleVerifyToken(tokenInput)}
                     disabled={loading || !tokenInput.trim()}
-                    className="px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-all cursor-pointer disabled:opacity-50 shrink-0"
                   >
                     {loading ? 'Verifying...' : 'Verify Now'}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               <div className="pt-2 flex items-center justify-center text-xs">
-                <button
+                <Button
                   type="button"
                   onClick={() => setMode('login')}
-                  className="font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                  variant="ghost" size="sm"
                 >
                   Go to Sign In →
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -858,56 +847,56 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {mode === 'forgot' && (
             <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Forgot Password? Reset via Mobile OTP</h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <h3 className="text-sm font-bold text-foreground">Forgot Password? Reset via Mobile OTP</h3>
+                <p className="text-xs text-muted-foreground mt-1">
                   Enter your registered mobile number and we will send a 6-digit OTP valid for 15 minutes.
                 </p>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">Registered Mobile Number</label>
-                  <span className="text-[10px] font-semibold text-slate-400">{phoneDigits.length}/10 Digits</span>
+                  <label className="block text-xs font-semibold text-foreground">Registered Mobile Number</label>
+                  <span className="text-[10px] font-semibold text-muted-foreground">{phoneDigits.length}/10 Digits</span>
                 </div>
                 <div className="relative">
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
-                    <Phone className="w-4 h-4 text-slate-400" />
-                    <span className="text-xs font-extrabold text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200">
+                    <Phone className="w-4 h-4 text-muted-foreground" />
+                    <span className="text-xs font-extrabold text-primary bg-primary/8 px-1.5 py-0.5 rounded border border-primary/30">
                       BD +880
                     </span>
                   </div>
-                  <input
+                  <Input
                     type="tel"
                     required
                     maxLength={10}
                     value={phoneDigits}
                     onChange={handleMobileNumberChange}
                     placeholder="1712345678"
-                    className="w-full pl-28 pr-3 py-3 text-xs font-mono font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-28 font-mono"
                   />
                 </div>
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loading || phoneDigits.length !== 10}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+                size="lg" className="w-full"
               >
                 <span>{loading ? 'Sending Reset OTP...' : 'Send Reset OTP'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
 
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setMode('login');
                   setErrorMessage(null);
                   setSuccessMessage(null);
                 }}
-                className="w-full text-center text-xs text-[#008080] font-semibold hover:underline cursor-pointer"
+                variant="link" size="sm" className="w-full"
               >
                 ← Back to Sign In
-              </button>
+              </Button>
             </form>
           )}
 
@@ -939,78 +928,78 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {mode === 'reset' && (
             <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Set New Password</h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <h3 className="text-sm font-bold text-foreground">Set New Password</h3>
+                <p className="text-xs text-muted-foreground mt-1">
                   Choose a strong new password with uppercase, lowercase, and at least one number.
                 </p>
               </div>
 
               {!otpResetToken && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Reset Token</label>
-                  <input
+                  <label className="block text-xs font-semibold text-foreground mb-1">Reset Token</label>
+                  <Input
                     type="text"
                     required
                     value={tokenInput}
                     onChange={(e) => setTokenInput(e.target.value)}
                     placeholder="Paste reset token"
-                    className="w-full px-3 py-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                    className="font-mono"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
+                <label className="block text-xs font-semibold text-foreground mb-1">New Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Enter new strong password"
-                    className="w-full pl-10 pr-10 py-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-10 pr-10"
                   />
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    variant="ghost" size="icon" className="absolute right-3.5 top-1/2 -translate-y-1/2"
                   >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </Button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+                <label className="block text-xs font-semibold text-foreground mb-1">Confirm New Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Input
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     value={confirmNewPassword}
                     onChange={(e) => setConfirmNewPassword(e.target.value)}
                     placeholder="Confirm new password"
-                    className="w-full pl-10 pr-10 py-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+                    className="pl-10 pr-10"
                   />
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    variant="ghost" size="icon" className="absolute right-3.5 top-1/2 -translate-y-1/2"
                   >
-                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                    {showConfirmPassword ? <EyeOff /> : <Eye />}
+                  </Button>
                 </div>
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loading || newPassword.length < 8 || newPassword !== confirmNewPassword}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+                size="lg" className="w-full"
               >
                 <span>{loading ? 'Updating Password...' : 'Save New Password'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             </form>
           )}
         </div>

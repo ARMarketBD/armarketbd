@@ -33,6 +33,12 @@ import {
 } from '../../../utils/csvExport';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Input } from '../../ui/input';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface OrderManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -335,13 +341,13 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
   return (
     <div className="space-y-5">
       {/* 1. Header & Search Input Bar */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-card rounded-2xl p-5 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <ShoppingCart className="w-5 h-5 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+            <ShoppingCart className="w-5 h-5 text-primary" />
             Order Management
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Monitor distribution, IVR statuses, and fulfillments.
           </p>
         </div>
@@ -359,91 +365,87 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
           />
 
           <div className="relative flex-1 md:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search Order ID or Name..."
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-slate-50/50 hover:bg-white transition-all font-medium placeholder:text-slate-400"
+              className="pl-9"
             />
             {searchQuery && (
-              <button
+              <Button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                variant="ghost" size="sm" className="absolute right-2.5 top-2"
               >
                 ✕
-              </button>
+              </Button>
             )}
           </div>
 
-          <button
+          <Button
             type="button"
             onClick={() => loadOrders(true)}
-            className="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+            variant="secondary"
             title="Refresh Order List"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw data-icon="inline-start" className={cn(loading ? 'animate-spin' : '')} />
             <span className="hidden sm:inline">Refresh</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* 2. Order Type & Status Navigation Tabs */}
-      <div className="bg-white rounded-2xl p-2 border border-slate-200/80 shadow-xs">
+      <div className="bg-card rounded-2xl p-2 border border-border shadow-xs">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           {filterTabs.map((tab) => {
             const isActive = activeTab === tab.key;
             return (
-              <button
+              <Button
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'bg-[#008080] text-white shadow-sm shadow-teal-700/20'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
-                }`}
+                variant={isActive ? 'default' : 'ghost'}
               >
                 <span>{tab.label}</span>
                 <span
                   className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
                     isActive
                       ? 'bg-white/20 text-white'
-                      : 'bg-slate-200/70 text-slate-600 group-hover:bg-slate-300'
+                      : 'bg-accent text-muted-foreground group-hover:bg-muted-foreground/30'
                   }`}
                 >
                   {tab.count}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
       </div>
 
       {/* Orders Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
-              <tr>
-                <th className="py-3 px-4">Order ID & Total</th>
-                <th className="py-3 px-4">Buyer & Destination</th>
-                <th className="py-3 px-4">Purchased Items</th>
-                <th className="py-3 px-4">Type & Status</th>
-                <th className="py-3 px-4">Courier Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Order ID & Total</TableHead>
+                <TableHead>Buyer & Destination</TableHead>
+                <TableHead>Purchased Items</TableHead>
+                <TableHead>Type & Status</TableHead>
+                <TableHead>Courier Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">
-                    <ShoppingBag className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground font-medium whitespace-normal">
+                    <ShoppingBag className="w-8 h-8 mx-auto mb-2 text-muted-foreground" />
                     No orders found matching the selected tab or search criteria.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedOrders.map((ord) => {
                   const isImport = isOrderImport(ord) || activeTab === 'import';
@@ -456,50 +458,50 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                     ['ready_for_shipment', 'ready_for_bangladesh_delivery', 'shipped'].includes(ord.status);
 
                   return (
-                    <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                        <div className="text-slate-900">{ord.id}</div>
-                        <div className="text-[11px] font-sans font-extrabold text-[#008080]">
+                    <TableRow key={ord.id}>
+                      <TableCell className="font-mono font-bold text-foreground whitespace-normal">
+                        <div className="text-foreground">{ord.id}</div>
+                        <div className="text-[11px] font-sans font-extrabold text-primary">
                           ৳{ord.total_amount.toLocaleString()}
                         </div>
                         {(ord.paid_amount || ord.advance_amount) ? (
-                          <div className="text-[10px] font-sans font-bold text-emerald-700">
+                          <div className="text-[10px] font-sans font-bold text-success">
                             Paid: ৳{(ord.paid_amount || ord.advance_amount || 0).toLocaleString()}{' '}
                             {ord.transaction_id ? `(${ord.transaction_id})` : ''}
                           </div>
                         ) : null}
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-semibold text-slate-800">{ord.buyer_name}</span>
+                          <span className="font-semibold text-foreground">{ord.buyer_name}</span>
                           {ord.buyer_customer_id && (
-                            <span className="text-[9px] font-mono font-extrabold px-1.5 py-0.2 rounded bg-slate-900 text-teal-300">
+                            <span className="text-[9px] font-mono font-extrabold px-1.5 py-0.2 rounded bg-foreground text-background/85">
                               {ord.buyer_customer_id}
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[10px] text-muted-foreground">
                           {ord.buyer_district || 'Dhaka'} {ord.buyer_phone ? `· ${ord.buyer_phone}` : ''}
                         </div>
                         {ord.customer_level_summary && (
-                          <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-lg bg-teal-50/80 border border-teal-200/80 text-[10px]">
-                            <span className="font-bold text-[#008080]">
+                          <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-lg bg-primary/6 border border-primary/30 text-[10px]">
+                            <span className="font-bold text-primary">
                               {ord.customer_level_summary.level_label}
                             </span>
-                            <span className="text-slate-400">·</span>
-                            <span className="text-slate-600 font-medium">
+                            <span className="text-muted-foreground">·</span>
+                            <span className="text-muted-foreground font-medium">
                               {ord.customer_level_summary.completed_orders} Orders
                             </span>
-                            <span className="text-slate-400">·</span>
-                            <span className="font-bold text-slate-800">
+                            <span className="text-muted-foreground">·</span>
+                            <span className="font-bold text-foreground">
                               ৳{Math.round(ord.customer_level_summary.total_purchase).toLocaleString()}
                             </span>
                           </div>
                         )}
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4 text-slate-600 max-w-xs">
+                      <TableCell className="text-muted-foreground max-w-xs whitespace-normal">
                         <div className="space-y-1.5">
                           {ord.items.map((item, idx) => {
                             const i = item as any;
@@ -511,29 +513,29 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                                     src={imgUrl}
                                     alt={i.title}
                                     referrerPolicy="no-referrer"
-                                    className="w-8 h-8 object-cover rounded-lg border border-slate-200 shrink-0 bg-slate-50"
+                                    className="w-8 h-8 object-cover rounded-lg border border-border shrink-0 bg-muted"
                                     onError={(e) => {
                                       (e.target as HTMLElement).style.display = 'none';
                                     }}
                                   />
                                 ) : (
-                                  <div className="w-8 h-8 rounded-lg border border-teal-200 bg-teal-50 text-[#008080] font-black text-[10px] flex items-center justify-center shrink-0 uppercase">
+                                  <div className="w-8 h-8 rounded-lg border border-primary/30 bg-primary/8 text-primary font-black text-[10px] flex items-center justify-center shrink-0 uppercase">
                                     {(i.title || 'P').slice(0, 2)}
                                   </div>
                                 )}
                                 <div className="min-w-0 flex-1">
-                                  <div className="font-medium text-slate-900 truncate text-xs">
+                                  <div className="font-medium text-foreground truncate text-xs">
                                     {i.title}
                                   </div>
-                                  <div className="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
-                                    <span className="font-bold text-[#008080]">
+                                  <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-bold text-primary">
                                       Qty: {i.quantity}
                                       {i.packaging_type === 'per_carton'
                                         ? ` cartons (${Number(i.total_pieces || i.quantity * Number(i.pieces_per_carton_snapshot || 1))} pcs)`
                                         : ''}
                                     </span>
                                     {i.selected_shipping_method && i.selected_shipping_method !== 'legacy' && (
-                                      <span className="font-semibold text-teal-700">
+                                      <span className="font-semibold text-primary">
                                         · {i.selected_shipping_method === 'air' ? 'Air' : 'Sea'}
                                       </span>
                                     )}
@@ -545,31 +547,31 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                             );
                           })}
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="flex flex-col gap-1 items-start">
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                               ord.status === 'manual_review_needed'
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300 font-black animate-pulse'
+                                ? 'bg-warning/14 text-warning border border-warning/30 font-black animate-pulse'
                                 : ord.status === 'ready_for_shipment' || ord.status === 'ready_for_bangladesh_delivery'
-                                ? 'bg-teal-100 text-[#008080] border border-teal-300 font-black animate-pulse'
+                                ? 'bg-primary/14 text-primary border border-primary/30 font-black animate-pulse'
                                 : ord.status === 'completed' || ord.status === 'delivered'
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                ? 'bg-success/8 text-success border border-success/30'
                                 : ord.status === 'shipped'
-                                ? 'bg-purple-100 text-purple-700 border border-purple-200'
+                                ? 'bg-info/14 text-info border border-info/30'
                                 : ord.status === 'awaiting_bangladesh_shipment'
-                                ? 'bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold'
+                                ? 'bg-info/14 text-info border border-info/30 font-bold'
                                 : ord.status === 'import_processing'
-                                ? 'bg-sky-100 text-sky-800 border border-sky-300 font-bold'
+                                ? 'bg-info/14 text-info border border-info/30 font-bold'
                                 : ord.status === 'confirmed'
-                                ? 'bg-blue-100 text-blue-700 border border-blue-200 font-bold'
+                                ? 'bg-info/14 text-info border border-info/30 font-bold'
                                 : ord.status === 'packing'
-                                ? 'bg-amber-100 text-amber-800 border border-amber-300 font-bold'
+                                ? 'bg-warning/14 text-warning border border-warning/30 font-bold'
                                 : ord.status === 'cancelled'
-                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                : 'bg-slate-100 text-slate-700 border border-slate-200'
+                                ? 'bg-destructive/8 text-destructive border border-destructive/30'
+                                : 'bg-muted text-foreground border border-border'
                             }`}
                           >
                             {ord.status.replace(/_/g, ' ').toUpperCase()}
@@ -577,128 +579,127 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
 
                           {/* Segment Badge */}
                           {isImport && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded">
+                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-info bg-info/8 border border-info/30 px-1.5 py-0.2 rounded">
                               <Globe className="w-2.5 h-2.5" />
                               Importer
                             </span>
                           )}
                           {isWholesale && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded">
+                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-warning bg-warning/8 border border-warning/30 px-1.5 py-0.2 rounded">
                               <Store className="w-2.5 h-2.5" />
                               Wholesaler
                             </span>
                           )}
                           {isRetail && (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">
+                            <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-success bg-success/8 border border-success/30 px-1.5 py-0.2 rounded">
                               <Package className="w-2.5 h-2.5" />
                               Retailer
                             </span>
                           )}
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4">
+                      <TableCell className="whitespace-normal">
                         <div className="space-y-1">
                           {/* Courier status */}
                           {isRealCourierShipment(ord) ? (
                             <div>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-[#008080] font-mono text-[10px] font-bold">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary/8 border border-primary/30 text-primary font-mono text-[10px] font-bold">
                                 <span>{ord.courier_dispatch?.provider?.toUpperCase()}:</span>
                                 <span>{ord.courier_dispatch?.tracking_id || 'No number yet'}</span>
                               </span>
-                              <div className="text-[9px] text-slate-400">
-                                Courier: <strong className="capitalize text-slate-700">{ord.courier_dispatch?.courier_status}</strong>
+                              <div className="text-[9px] text-muted-foreground">
+                                Courier: <strong className="capitalize text-foreground">{ord.courier_dispatch?.courier_status}</strong>
                               </div>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-slate-500 block">
+                            <span className="text-[10px] text-muted-foreground block">
                               {hasOldReference ? 'Not sent (old test reference)' : 'Not sent to a courier'}
                             </span>
                           )}
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3 px-4 text-right">
+                      <TableCell className="text-right whitespace-normal">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
                           {/* View Invoice Button */}
-                          <button
+                          <Button
                             type="button"
                             onClick={() => setActiveInvoiceOrder(ord)}
-                            className="px-2.5 py-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                            variant="secondary" size="sm"
                             title="View Full Invoice"
                           >
-                            <FileText className="w-3.5 h-3.5 text-[#008080]" />
+                            <FileText data-icon="inline-start" />
                             <span>Invoice</span>
-                          </button>
+                          </Button>
 
                           {/* Status Dropdown */}
                           {canEdit && (
-                            <select
+                            <NativeSelect
                               value={ord.status}
                               disabled={processingId === ord.id}
                               onChange={(e) => handleUpdateStatus(ord.id, e.target.value as any)}
-                              className="px-2 py-1 text-xs rounded-lg border border-slate-300 bg-white font-medium cursor-pointer focus:outline-none focus:border-[#008080] disabled:opacity-60"
                             >
                               {isImport ? (
                                 <>
-                                  <option value="confirmed">Confirmed</option>
-                                  <option value="import_processing">Import Processing</option>
-                                  <option value="packing">Packing</option>
-                                  <option value="awaiting_bangladesh_shipment">Awaiting Bangladesh Shipment</option>
-                                  <option value="ready_for_bangladesh_delivery">Ready for Bangladesh Delivery</option>
-                                  <option value="shipped">Shipped</option>
-                                  <option value="delivered">Delivered</option>
-                                  <option value="cancelled">Cancelled</option>
+                                  <NativeSelectOption value="confirmed">Confirmed</NativeSelectOption>
+                                  <NativeSelectOption value="import_processing">Import Processing</NativeSelectOption>
+                                  <NativeSelectOption value="packing">Packing</NativeSelectOption>
+                                  <NativeSelectOption value="awaiting_bangladesh_shipment">Awaiting Bangladesh Shipment</NativeSelectOption>
+                                  <NativeSelectOption value="ready_for_bangladesh_delivery">Ready for Bangladesh Delivery</NativeSelectOption>
+                                  <NativeSelectOption value="shipped">Shipped</NativeSelectOption>
+                                  <NativeSelectOption value="delivered">Delivered</NativeSelectOption>
+                                  <NativeSelectOption value="cancelled">Cancelled</NativeSelectOption>
                                 </>
                               ) : isWholesale ? (
                                 /* Wholesaler Order Action Dropdown: Strictly relevant wholesale sequence */
                                 <>
-                                  <option value="confirmed">Confirmed</option>
-                                  <option value="packing">Packing</option>
-                                  <option value="ready_for_shipment">Ready For Shipment</option>
-                                  <option value="shipped">Shipped</option>
-                                  <option value="delivered">Delivered</option>
-                                  <option value="cancelled">Cancelled</option>
+                                  <NativeSelectOption value="confirmed">Confirmed</NativeSelectOption>
+                                  <NativeSelectOption value="packing">Packing</NativeSelectOption>
+                                  <NativeSelectOption value="ready_for_shipment">Ready For Shipment</NativeSelectOption>
+                                  <NativeSelectOption value="shipped">Shipped</NativeSelectOption>
+                                  <NativeSelectOption value="delivered">Delivered</NativeSelectOption>
+                                  <NativeSelectOption value="cancelled">Cancelled</NativeSelectOption>
                                 </>
                               ) : (
                                 /* Retail Order Action Dropdown: Strictly relevant statuses only */
                                 <>
-                                  {ord.status === 'pending' && <option value="pending">Pending</option>}
-                                  <option value="confirmed">Confirmed</option>
-                                  <option value="packing">Packing</option>
-                                  <option value="ready_for_shipment">Ready For Shipment</option>
-                                  <option value="shipped">Shipped</option>
-                                  <option value="delivered">Delivered</option>
-                                  <option value="cancelled">Cancelled</option>
+                                  {ord.status === 'pending' && <NativeSelectOption value="pending">Pending</NativeSelectOption>}
+                                  <NativeSelectOption value="confirmed">Confirmed</NativeSelectOption>
+                                  <NativeSelectOption value="packing">Packing</NativeSelectOption>
+                                  <NativeSelectOption value="ready_for_shipment">Ready For Shipment</NativeSelectOption>
+                                  <NativeSelectOption value="shipped">Shipped</NativeSelectOption>
+                                  <NativeSelectOption value="delivered">Delivered</NativeSelectOption>
+                                  <NativeSelectOption value="cancelled">Cancelled</NativeSelectOption>
                                 </>
                               )}
-                            </select>
+                            </NativeSelect>
                           )}
 
                           {canSendToCourier && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleSendToCourier(ord)}
                               disabled={processingId === ord.id}
-                              className="px-2.5 py-1 text-xs font-bold bg-[#008080] hover:bg-[#006666] text-white rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              size="sm"
                               title="Send this order to the courier"
                             >
                               {processingId === ord.id ? (
-                                <RefreshCw className="w-3 h-3 animate-spin" />
+                                <RefreshCw data-icon="inline-start" className="animate-spin" />
                               ) : (
-                                <Send className="w-3 h-3" />
+                                <Send data-icon="inline-start" />
                               )}
                               <span>Send To Courier</span>
-                            </button>
+                            </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={ordersPagination.page}
@@ -713,29 +714,34 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
 
       {/* FULL INVOICE VIEW MODAL */}
       {activeInvoiceOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
-          <div className="bg-white w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[94vh]">
-            <div className="p-4 bg-[#008080] text-white flex items-center justify-between shrink-0">
+        <Dialog open onOpenChange={(open) => !open && setActiveInvoiceOrder(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="p-0 sm:max-w-4xl overflow-hidden flex flex-col max-h-[94vh] gap-0"
+          >
+            <div className="p-4 bg-brand-accent text-brand-foreground flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="p-1.5 bg-white/10 rounded-xl">
-                  <FileText className="w-5 h-5 text-white" />
+                <div className="p-1.5 bg-brand-foreground/10 rounded-xl">
+                  <FileText className="w-5 h-5 text-brand-foreground" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold">Official Order Invoice</h3>
-                  <p className="text-[11px] text-teal-100 font-mono">
+                  <DialogTitle className="text-sm font-bold">Official Order Invoice</DialogTitle>
+                  <p className="text-[11px] text-brand-foreground/90 font-mono">
                     Order #{activeInvoiceOrder.id} · Customer: {activeInvoiceOrder.buyer_name}
                   </p>
                 </div>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setActiveInvoiceOrder(null)}
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer transition-colors"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
-            <div className="p-2 sm:p-4 overflow-y-auto flex-1 bg-slate-100">
+            <div className="p-2 sm:p-4 overflow-y-auto flex-1 bg-muted">
               <InvoiceView
                 order={activeInvoiceOrder}
                 onNavigatePage={(pageId) => {
@@ -744,20 +750,20 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                 isSellerView={false}
               />
             </div>
-            <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-              <span className="text-[11px] text-slate-500 font-mono">
+            <div className="p-3 bg-muted border-t border-border flex items-center justify-between shrink-0">
+              <span className="text-[11px] text-muted-foreground font-mono">
                 Admin Invoice Preview · All Seller & Customer Details Included
               </span>
-              <button
+              <Button
                 type="button"
                 onClick={() => setActiveInvoiceOrder(null)}
-                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-xs cursor-pointer transition-colors"
+                variant="secondary"
               >
                 Close Invoice
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

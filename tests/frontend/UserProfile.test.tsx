@@ -626,7 +626,7 @@ describe('View Profile Dropdown & Facebook-Style Profile Page', () => {
     fireEvent.click(screen.getByTestId('post-actions-trigger-post_101'));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete Post' }));
 
-    expect(await screen.findByRole('dialog', { name: 'Delete post confirmation' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Delete Post?' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Delete' }));
 
     await waitFor(() => {

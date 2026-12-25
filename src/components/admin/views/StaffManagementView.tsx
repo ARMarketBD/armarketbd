@@ -34,6 +34,12 @@ import {
 } from '../../../utils/rbacCatalog';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Textarea } from '../../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface StaffManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -502,200 +508,198 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-card rounded-2xl border border-border p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#008080]/10 border border-[#008080]/20 flex items-center justify-center shrink-0">
-            <UserCog className="w-6 h-6 text-[#008080]" />
+          <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+            <UserCog className="w-6 h-6 text-primary" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-lg font-extrabold text-foreground tracking-tight">
               Staff Management
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Onboard employees with auto-generated sequential IDs, private WebP NID verification, role assignment, granular overrides, and live session enforcement.
             </p>
           </div>
         </div>
 
         {canCreate && (
-          <button
+          <Button
             type="button"
             onClick={openCreateModal}
-            className="px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer shrink-0"
+            size="lg"
           >
-            <Plus className="w-4 h-4" />
+            <Plus data-icon="inline-start" />
             Add Staff Member
-          </button>
+          </Button>
         )}
       </div>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Staff</p>
-          <p className="text-2xl font-black text-slate-900 mt-1">{counts.total}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Total Staff</p>
+          <p className="text-2xl font-black text-foreground mt-1">{counts.total}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Active</p>
-          <p className="text-2xl font-black text-emerald-700 mt-1">{counts.active}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-success">Active</p>
+          <p className="text-2xl font-black text-success mt-1">{counts.active}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-600">Suspended</p>
-          <p className="text-2xl font-black text-amber-700 mt-1">{counts.suspended}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-warning">Suspended</p>
+          <p className="text-2xl font-black text-warning mt-1">{counts.suspended}</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600">Banned</p>
-          <p className="text-2xl font-black text-rose-700 mt-1">{counts.banned}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-destructive">Banned</p>
+          <p className="text-2xl font-black text-destructive mt-1">{counts.banned}</p>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3">
+      <div className="bg-card rounded-xl border border-border p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by AR-EMP ID, name, email, phone, designation, or NID..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
+            className="pl-9"
           />
         </div>
-        <select
+        <NativeSelect
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
         >
-          <option value="all">All Roles</option>
+          <NativeSelectOption value="all">All Roles</NativeSelectOption>
           {roles.map((r) => (
-            <option key={r.id} value={r.id}>
+            <NativeSelectOption key={r.id} value={r.id}>
               {r.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
         >
-          <option value="all">All Statuses</option>
-          <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
-          <option value="banned">Banned</option>
-        </select>
+          <NativeSelectOption value="all">All Statuses</NativeSelectOption>
+          <NativeSelectOption value="active">Active</NativeSelectOption>
+          <NativeSelectOption value="suspended">Suspended</NativeSelectOption>
+          <NativeSelectOption value="banned">Banned</NativeSelectOption>
+        </NativeSelect>
       </div>
 
       {/* Directory Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs">
+      <div className="bg-card rounded-3xl border border-border shadow-2xs">
         {loading ? (
-          <div className="p-12 text-center text-xs text-slate-500">Loading staff accounts...</div>
+          <div className="p-12 text-center text-xs text-muted-foreground">Loading staff accounts...</div>
         ) : filteredStaff.length === 0 ? (
-          <div className="p-12 text-center text-xs text-slate-500">
+          <div className="p-12 text-center text-xs text-muted-foreground">
             No staff members match your filters.
           </div>
         ) : (
           <div className="overflow-x-auto min-h-[380px] pb-24">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3">Employee</th>
-                  <th className="px-4 py-3">Employee ID & Contact</th>
-                  <th className="px-4 py-3">Role & Permissions</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Employee</TableHead>
+                  <TableHead>Employee ID & Contact</TableHead>
+                  <TableHead>Role & Permissions</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedStaff.map((member, index) => {
                   const hasOverrides =
                     member.individual_permissions_add.length > 0 ||
                     member.individual_permissions_revoke.length > 0;
                   return (
-                    <tr key={member.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-4 py-3.5">
+                    <TableRow key={member.id}>
+                      <TableCell className="whitespace-normal">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-[#008080]/10 border border-[#008080]/20 overflow-hidden flex items-center justify-center shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 overflow-hidden flex items-center justify-center shrink-0">
                             <ProtectedStaffImage
                               docUrl={member.photo_url}
                               alt={member.name}
                               className="w-full h-full object-cover"
                               fallback={
-                                <span className="text-xs font-extrabold text-[#008080]">
+                                <span className="text-xs font-extrabold text-primary">
                                   {member.name.charAt(0).toUpperCase()}
                                 </span>
                               }
                             />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                            <p className="font-bold text-foreground flex items-center gap-1.5">
                               <span>{member.name}</span>
                               {member.is_super_admin_protected && (
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#008080] text-white inline-flex items-center gap-1">
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-primary text-primary-foreground inline-flex items-center gap-1">
                                   <Lock className="w-2.5 h-2.5" />
                                   Protected
                                 </span>
                               )}
                             </p>
-                            <p className="text-[11px] text-slate-500">{member.designation || member.role_name}</p>
+                            <p className="text-[11px] text-muted-foreground">{member.designation || member.role_name}</p>
                           </div>
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="px-4 py-3.5">
-                        <span className="font-mono text-[11px] font-bold text-[#008080] bg-teal-50 px-2 py-0.5 rounded border border-teal-200 inline-block mb-1">
+                      <TableCell className="whitespace-normal">
+                        <span className="font-mono text-[11px] font-bold text-primary bg-primary/8 px-2 py-0.5 rounded border border-primary/30 inline-block mb-1">
                           {member.employee_id || (member.is_super_admin_protected ? 'SUPER-ADMIN' : 'Unassigned')}
                         </span>
-                        <p className="text-[11px] text-slate-700">{member.email}</p>
-                        {member.phone && <p className="text-[11px] text-slate-500">{member.phone}</p>}
-                      </td>
+                        <p className="text-[11px] text-foreground">{member.email}</p>
+                        {member.phone && <p className="text-[11px] text-muted-foreground">{member.phone}</p>}
+                      </TableCell>
 
-                      <td className="px-4 py-3.5">
+                      <TableCell className="whitespace-normal">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-[#008080] border border-[#008080]/20">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary/8 text-primary border border-primary/20">
                             {member.role_name}
                           </span>
                           {hasOverrides && (
-                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-warning/8 text-warning border border-warning/30">
                               +{member.individual_permissions_add.length} / -{member.individual_permissions_revoke.length} Override
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-[11px] text-muted-foreground mt-1">
                           {member.is_super_admin_protected
                             ? `${ALL_GRANULAR_PERMISSION_KEYS.length} / ${ALL_GRANULAR_PERMISSION_KEYS.length} permissions`
                             : `${member.effective_permissions.length} granular permissions`}
                         </p>
-                      </td>
+                      </TableCell>
 
-                      <td className="px-4 py-3.5">
+                      <TableCell className="whitespace-normal">
                         {member.account_status === 'active' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-success/8 text-success border border-success/30">
                             <CheckCircle2 className="w-3 h-3" />
                             Active
                           </span>
                         )}
                         {member.account_status === 'suspended' && (
                           <div className="space-y-0.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-warning/8 text-warning border border-warning/30">
                               <Clock className="w-3 h-3" />
                               Suspended
                             </span>
-                            <p className="text-[10px] font-mono text-amber-700">
+                            <p className="text-[10px] font-mono text-warning">
                               {formatRemainingDuration(member.suspended_until, nowMs)} left
                             </p>
                           </div>
                         )}
                         {member.account_status === 'banned' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-destructive/8 text-destructive border border-destructive/30">
                             <Ban className="w-3 h-3" />
                             Banned
                           </span>
                         )}
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3.5 px-4 text-right">
+                      <TableCell className="text-right whitespace-normal">
                         <div className="relative inline-block text-left">
-                          <button
+                          <Button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -703,61 +707,61 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                                 openActionMenuId === member.id ? null : member.id
                               );
                             }}
-                            className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
+                            variant="ghost" size="icon" aria-label="Actions Menu"
                             title="Actions Menu"
                           >
-                            <MoreVertical className="w-4 h-4 text-slate-700" />
-                          </button>
+                            <MoreVertical />
+                          </Button>
                           {openActionMenuId === member.id && (
                             <div
-                              className={`absolute right-0 w-52 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-50 text-left animate-in fade-in zoom-in-95 duration-100 ${
+                              className={`absolute right-0 w-52 bg-card rounded-2xl shadow-2xl border border-border py-1.5 z-50 text-left animate-in fade-in zoom-in-95 duration-100 ${
                                 index >= paginatedStaff.length - 2 && paginatedStaff.length > 2
                                   ? 'bottom-full mb-1.5'
                                   : 'top-full mt-1.5'
                               }`}
                             >
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => {
                                   setOpenActionMenuId(null);
                                   openInspectModal(member);
                                 }}
-                                className="w-full px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer font-medium"
+                                variant="ghost" className="w-full"
                               >
-                                <Eye className="w-3.5 h-3.5 text-[#008080]" />
+                                <Eye data-icon="inline-start" />
                                 View Profile & Documents
-                              </button>
+                              </Button>
 
                               {!member.is_super_admin_protected && canEdit && (
                                 <>
-                                  <button
+                                  <Button
                                     type="button"
                                     onClick={() => {
                                       setOpenActionMenuId(null);
                                       openEditModal(member);
                                     }}
-                                    className="w-full px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer font-medium"
+                                    variant="ghost" className="w-full"
                                   >
-                                    <Edit3 className="w-3.5 h-3.5 text-teal-600" />
+                                    <Edit3 data-icon="inline-start" />
                                     Edit Profile & Permissions
-                                  </button>
+                                  </Button>
 
                                   {member.account_status === 'suspended' ? (
-                                    <button
+                                    <Button
                                       type="button"
                                       disabled={actionBusy}
                                       onClick={() => {
                                         setOpenActionMenuId(null);
                                         handleUnsuspend(member);
                                       }}
-                                      className="w-full px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-emerald-700 cursor-pointer font-medium"
+                                      variant="ghost" className="w-full"
                                     >
-                                      <UserCheck className="w-3.5 h-3.5" />
+                                      <UserCheck data-icon="inline-start" />
                                       Unsuspend Account
-                                    </button>
+                                    </Button>
                                   ) : (
                                     member.account_status !== 'banned' && (
-                                      <button
+                                      <Button
                                         type="button"
                                         onClick={() => {
                                           setOpenActionMenuId(null);
@@ -766,66 +770,66 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                                           setSuspendCustomUntil('');
                                           setSuspendReason('');
                                         }}
-                                        className="w-full px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-amber-700 cursor-pointer font-medium"
+                                        variant="ghost" className="w-full"
                                       >
-                                        <Clock className="w-3.5 h-3.5" />
+                                        <Clock data-icon="inline-start" />
                                         Suspend Account
-                                      </button>
+                                      </Button>
                                     )
                                   )}
 
                                   {member.account_status === 'banned' ? (
-                                    <button
+                                    <Button
                                       type="button"
                                       disabled={actionBusy}
                                       onClick={() => {
                                         setOpenActionMenuId(null);
                                         handleUnban(member);
                                       }}
-                                      className="w-full px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-emerald-700 cursor-pointer font-medium"
+                                      variant="ghost" className="w-full"
                                     >
-                                      <Unlock className="w-3.5 h-3.5" />
+                                      <Unlock data-icon="inline-start" />
                                       Unban Account
-                                    </button>
+                                    </Button>
                                   ) : (
-                                    <button
+                                    <Button
                                       type="button"
                                       onClick={() => {
                                         setOpenActionMenuId(null);
                                         setBanTarget(member);
                                         setBanReason('');
                                       }}
-                                      className="w-full px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-rose-700 cursor-pointer font-medium"
+                                      variant="destructive" className="w-full"
                                     >
-                                      <Ban className="w-3.5 h-3.5" />
+                                      <Ban data-icon="inline-start" />
                                       Ban Permanently
-                                    </button>
+                                    </Button>
                                   )}
                                 </>
                               )}
 
                               {!member.is_super_admin_protected && canDelete && (
-                                <button
+                                <Button
                                   type="button"
                                   onClick={() => {
                                     setOpenActionMenuId(null);
                                     setDeleteTarget(member);
                                   }}
-                                  className="w-full px-4 py-2 hover:bg-slate-50 flex items-center gap-2 text-rose-700 cursor-pointer font-medium border-t border-slate-100"
+                                  variant="destructive" className="w-full"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 data-icon="inline-start" />
                                   Delete Account
-                                </button>
+                                </Button>
                               )}
                             </div>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <PaginationControl
@@ -843,142 +847,140 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
       {/* Add / Edit Staff Modal */}
       {formOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 bg-[#008080] text-white flex items-center justify-between shrink-0">
+        <Dialog open onOpenChange={(open) => !open && setFormOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="p-0 sm:max-w-5xl max-h-[94vh] flex flex-col overflow-hidden gap-0"
+          >
+            <div className="px-5 py-4 bg-brand-accent text-brand-foreground flex items-center justify-between shrink-0">
               <div>
-                <h3 className="text-sm font-extrabold">
+                <DialogTitle className="text-sm font-extrabold">
                   {editingStaff
                     ? `Edit Staff Member: ${editingStaff.name} (${editingStaff.employee_id})`
                     : 'Add New Staff Member'}
-                </h3>
-                <p className="text-[11px] text-teal-100">
+                </DialogTitle>
+                <p className="text-[11px] text-brand-foreground/90">
                   Uploaded NID images and personal photo are converted server-side to private WebP files.
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="p-1.5 rounded-lg text-teal-100 hover:text-white hover:bg-white/10 cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <form onSubmit={handleSubmitStaff} className="flex-1 overflow-y-auto p-5 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Full Name *</label>
-                  <input
+                  <label className="block text-xs font-bold text-foreground mb-1">Full Name *</label>
+                  <Input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Tariqul Islam"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Phone Number *</label>
-                  <input
+                  <label className="block text-xs font-bold text-foreground mb-1">Phone Number *</label>
+                  <Input
                     type="text"
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="01XXXXXXXXX"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Email *</label>
-                  <input
+                  <label className="block text-xs font-bold text-foreground mb-1">Email *</label>
+                  <Input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="staff@armarket.com"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Designation *</label>
-                  <input
+                  <label className="block text-xs font-bold text-foreground mb-1">Designation *</label>
+                  <Input
                     type="text"
                     required
                     value={designation}
                     onChange={(e) => setDesignation(e.target.value)}
                     placeholder="e.g. Senior Order Executive"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">NID Number *</label>
-                  <input
+                  <label className="block text-xs font-bold text-foreground mb-1">NID Number *</label>
+                  <Input
                     type="text"
                     required
                     value={nidNumber}
                     onChange={(e) => setNidNumber(e.target.value)}
                     placeholder="National ID Number"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Assigned Role</label>
-                  <select
+                  <label className="block text-xs font-bold text-foreground mb-1">Assigned Role</label>
+                  <NativeSelect
                     value={selectedRoleId}
                     onChange={(e) => setSelectedRoleId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] bg-white"
+                    className="w-full"
                   >
-                    <option value="">Custom Direct Permissions Only</option>
+                    <NativeSelectOption value="">Custom Direct Permissions Only</NativeSelectOption>
                     {assignableRoles.map((r) => (
-                      <option key={r.id} value={r.id}>
+                      <NativeSelectOption key={r.id} value={r.id}>
                         {r.name}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-foreground mb-1">
                     {editingStaff ? 'New Password (optional)' : 'Password *'}
                   </label>
-                  <input
+                  <Input
                     type="password"
                     required={!editingStaff}
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={editingStaff ? 'Leave blank to keep existing' : 'Minimum 8 characters'}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-foreground mb-1">
                     {editingStaff ? 'Confirm New Password' : 'Confirm Password *'}
                   </label>
-                  <input
+                  <Input
                     type="password"
                     required={!editingStaff || Boolean(password)}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                   />
                 </div>
               </div>
 
               {/* Secure Document Uploads */}
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+              <div className="bg-muted rounded-xl border border-border p-4 space-y-3">
                 <div className="flex items-center gap-2">
-                  <FileImage className="w-4 h-4 text-[#008080]" />
-                  <h4 className="text-xs font-extrabold text-slate-800">
+                  <FileImage className="w-4 h-4 text-primary" />
+                  <h4 className="text-xs font-extrabold text-foreground">
                     Identity & Personal Photo Verification (Auto-Converted to Private WebP)
                   </h4>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {/* NID Front */}
-                  <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
-                    <label className="block text-[11px] font-bold text-slate-700">NID Front Side</label>
-                    <div className="h-28 rounded-lg bg-slate-50 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden">
+                  <div className="bg-card rounded-xl border border-border p-3 space-y-2">
+                    <label className="block text-[11px] font-bold text-foreground">NID Front Side</label>
+                    <div className="h-28 rounded-lg bg-muted border border-dashed border-border flex items-center justify-center overflow-hidden">
                       {nidFrontPreview ? (
                         <img src={nidFrontPreview} alt="NID Front Preview" className="h-full w-full object-contain" />
                       ) : editingStaff?.nid_front_url ? (
@@ -986,13 +988,13 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                           docUrl={editingStaff.nid_front_url}
                           alt="Existing NID Front"
                           className="h-full w-full object-contain"
-                          fallback={<span className="text-[11px] text-slate-400">Stored WebP</span>}
+                          fallback={<span className="text-[11px] text-muted-foreground">Stored WebP</span>}
                         />
                       ) : (
-                        <span className="text-[11px] text-slate-400">No file selected</span>
+                        <span className="text-[11px] text-muted-foreground">No file selected</span>
                       )}
                     </div>
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#008080] text-[11px] font-bold cursor-pointer border border-[#008080]/20">
+                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-[11px] font-bold cursor-pointer border border-primary/20">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload NID Front</span>
                       <input
@@ -1012,9 +1014,9 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   </div>
 
                   {/* NID Back */}
-                  <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
-                    <label className="block text-[11px] font-bold text-slate-700">NID Back Side</label>
-                    <div className="h-28 rounded-lg bg-slate-50 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden">
+                  <div className="bg-card rounded-xl border border-border p-3 space-y-2">
+                    <label className="block text-[11px] font-bold text-foreground">NID Back Side</label>
+                    <div className="h-28 rounded-lg bg-muted border border-dashed border-border flex items-center justify-center overflow-hidden">
                       {nidBackPreview ? (
                         <img src={nidBackPreview} alt="NID Back Preview" className="h-full w-full object-contain" />
                       ) : editingStaff?.nid_back_url ? (
@@ -1022,13 +1024,13 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                           docUrl={editingStaff.nid_back_url}
                           alt="Existing NID Back"
                           className="h-full w-full object-contain"
-                          fallback={<span className="text-[11px] text-slate-400">Stored WebP</span>}
+                          fallback={<span className="text-[11px] text-muted-foreground">Stored WebP</span>}
                         />
                       ) : (
-                        <span className="text-[11px] text-slate-400">No file selected</span>
+                        <span className="text-[11px] text-muted-foreground">No file selected</span>
                       )}
                     </div>
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#008080] text-[11px] font-bold cursor-pointer border border-[#008080]/20">
+                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-[11px] font-bold cursor-pointer border border-primary/20">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload NID Back</span>
                       <input
@@ -1048,9 +1050,9 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                   </div>
 
                   {/* Personal Photo */}
-                  <div className="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
-                    <label className="block text-[11px] font-bold text-slate-700">Personal Photo</label>
-                    <div className="h-28 rounded-lg bg-slate-50 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden">
+                  <div className="bg-card rounded-xl border border-border p-3 space-y-2">
+                    <label className="block text-[11px] font-bold text-foreground">Personal Photo</label>
+                    <div className="h-28 rounded-lg bg-muted border border-dashed border-border flex items-center justify-center overflow-hidden">
                       {photoPreview ? (
                         <img src={photoPreview} alt="Personal Photo Preview" className="h-full w-full object-contain" />
                       ) : editingStaff?.photo_url ? (
@@ -1058,13 +1060,13 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                           docUrl={editingStaff.photo_url}
                           alt="Existing Personal Photo"
                           className="h-full w-full object-contain"
-                          fallback={<span className="text-[11px] text-slate-400">Stored WebP</span>}
+                          fallback={<span className="text-[11px] text-muted-foreground">Stored WebP</span>}
                         />
                       ) : (
-                        <span className="text-[11px] text-slate-400">No file selected</span>
+                        <span className="text-[11px] text-muted-foreground">No file selected</span>
                       )}
                     </div>
-                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#008080] text-[11px] font-bold cursor-pointer border border-[#008080]/20">
+                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/8 hover:bg-primary/14 text-primary text-[11px] font-bold cursor-pointer border border-primary/20">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload Photo</span>
                       <input
@@ -1087,10 +1089,10 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
               {/* Granular Individual Permission Overrides */}
               <div className="space-y-2">
-                <h4 className="text-xs font-extrabold text-slate-800">
+                <h4 className="text-xs font-extrabold text-foreground">
                   Granular Permission Matrix & Individual Overrides
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-muted-foreground">
                   Defaults inherit from the selected role. Checking or unchecking any item stores an individual grant or revoke override specifically for this employee.
                 </p>
                 <PermissionMatrix
@@ -1105,73 +1107,77 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-end gap-2 sticky bottom-0 bg-white py-2">
-                <button
+              <div className="pt-3 border-t border-border flex items-center justify-end gap-2 sticky bottom-0 bg-card py-2">
+                <Button
                   type="button"
                   onClick={() => setFormOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                  variant="secondary"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] disabled:opacity-50 cursor-pointer"
                 >
                   {saving ? 'Saving Staff...' : editingStaff ? 'Update Staff Account' : 'Create Staff Account'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Inspect Profile, Protected Documents & Audit Timeline Modal */}
       {inspectTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-4 bg-[#008080] text-white flex items-center justify-between shrink-0">
+        <Dialog open onOpenChange={(open) => !open && setInspectTarget(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="p-0 sm:max-w-4xl max-h-[92vh] flex flex-col overflow-hidden gap-0"
+          >
+            <div className="px-5 py-4 bg-brand-accent text-brand-foreground flex items-center justify-between shrink-0">
               <div>
-                <h3 className="text-sm font-extrabold">
+                <DialogTitle className="text-sm font-extrabold">
                   Staff Profile & Verified Documents — {inspectTarget.name}
-                </h3>
-                <p className="text-[11px] text-teal-100 font-mono">
+                </DialogTitle>
+                <p className="text-[11px] text-brand-foreground/90 font-mono">
                   {inspectTarget.employee_id || 'Protected Super Admin'} · {inspectTarget.email}
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setInspectTarget(null)}
-                className="p-1.5 rounded-lg text-teal-100 hover:text-white hover:bg-white/10 cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">Designation</p>
-                  <p className="font-bold text-slate-900 mt-0.5">{inspectTarget.designation || '-'}</p>
+                <div className="p-3 rounded-xl bg-muted border border-border">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Designation</p>
+                  <p className="font-bold text-foreground mt-0.5">{inspectTarget.designation || '-'}</p>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">Phone</p>
-                  <p className="font-bold text-slate-900 mt-0.5">{inspectTarget.phone || '-'}</p>
+                <div className="p-3 rounded-xl bg-muted border border-border">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Phone</p>
+                  <p className="font-bold text-foreground mt-0.5">{inspectTarget.phone || '-'}</p>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">NID Number</p>
-                  <p className="font-mono font-bold text-slate-900 mt-0.5">{inspectTarget.nid_number || '-'}</p>
+                <div className="p-3 rounded-xl bg-muted border border-border">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">NID Number</p>
+                  <p className="font-mono font-bold text-foreground mt-0.5">{inspectTarget.nid_number || '-'}</p>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">Assigned Role</p>
-                  <p className="font-bold text-[#008080] mt-0.5">{inspectTarget.role_name}</p>
+                <div className="p-3 rounded-xl bg-muted border border-border">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">Assigned Role</p>
+                  <p className="font-bold text-primary mt-0.5">{inspectTarget.role_name}</p>
                 </div>
               </div>
 
               {(inspectTarget.account_status === 'suspended' || inspectTarget.account_status === 'banned') && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
+                <div className="p-3.5 rounded-xl bg-destructive/8 border border-destructive/30 text-xs text-destructive space-y-1">
                   <p className="font-bold flex items-center gap-1.5">
-                    <ShieldAlert className="w-4 h-4 text-rose-600" />
+                    <ShieldAlert className="w-4 h-4 text-destructive" />
                     Status: {inspectTarget.account_status.toUpperCase()}
                   </p>
                   {inspectTarget.suspended_until && (
@@ -1187,41 +1193,41 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
               {/* Protected WebP Documents */}
               <div className="space-y-2">
-                <h4 className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-[#008080]" />
+                <h4 className="text-xs font-extrabold text-foreground flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-primary" />
                   Private Authenticated WebP Documents
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-700">Personal Photo (.webp)</p>
-                    <div className="h-40 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden">
+                  <div className="border border-border rounded-xl p-3 bg-muted space-y-1.5">
+                    <p className="text-[11px] font-bold text-foreground">Personal Photo (.webp)</p>
+                    <div className="h-40 rounded-lg bg-card border border-border flex items-center justify-center overflow-hidden">
                       <ProtectedStaffImage
                         docUrl={inspectTarget.photo_url}
                         alt="Personal Photo"
                         className="h-full w-full object-contain"
-                        fallback={<span className="text-[11px] text-slate-400">Not uploaded</span>}
+                        fallback={<span className="text-[11px] text-muted-foreground">Not uploaded</span>}
                       />
                     </div>
                   </div>
-                  <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-700">NID Front (.webp)</p>
-                    <div className="h-40 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden">
+                  <div className="border border-border rounded-xl p-3 bg-muted space-y-1.5">
+                    <p className="text-[11px] font-bold text-foreground">NID Front (.webp)</p>
+                    <div className="h-40 rounded-lg bg-card border border-border flex items-center justify-center overflow-hidden">
                       <ProtectedStaffImage
                         docUrl={inspectTarget.nid_front_url}
                         alt="NID Front"
                         className="h-full w-full object-contain"
-                        fallback={<span className="text-[11px] text-slate-400">Not uploaded</span>}
+                        fallback={<span className="text-[11px] text-muted-foreground">Not uploaded</span>}
                       />
                     </div>
                   </div>
-                  <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-700">NID Back (.webp)</p>
-                    <div className="h-40 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden">
+                  <div className="border border-border rounded-xl p-3 bg-muted space-y-1.5">
+                    <p className="text-[11px] font-bold text-foreground">NID Back (.webp)</p>
+                    <div className="h-40 rounded-lg bg-card border border-border flex items-center justify-center overflow-hidden">
                       <ProtectedStaffImage
                         docUrl={inspectTarget.nid_back_url}
                         alt="NID Back"
                         className="h-full w-full object-contain"
-                        fallback={<span className="text-[11px] text-slate-400">Not uploaded</span>}
+                        fallback={<span className="text-[11px] text-muted-foreground">Not uploaded</span>}
                       />
                     </div>
                   </div>
@@ -1230,29 +1236,29 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
               {/* Staff Audit Timeline */}
               <div className="space-y-2">
-                <h4 className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 text-[#008080]" />
+                <h4 className="text-xs font-extrabold text-foreground flex items-center gap-1.5">
+                  <History className="w-3.5 h-3.5 text-primary" />
                   Account Audit Timeline
                 </h4>
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-border rounded-xl overflow-hidden">
                   {loadingInspectLogs ? (
-                    <div className="p-4 text-xs text-slate-400">Loading timeline...</div>
+                    <div className="p-4 text-xs text-muted-foreground">Loading timeline...</div>
                   ) : inspectLogs.length === 0 ? (
-                    <div className="p-4 text-xs text-slate-400">No audit history for this staff member.</div>
+                    <div className="p-4 text-xs text-muted-foreground">No audit history for this staff member.</div>
                   ) : (
-                    <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
+                    <div className="divide-y divide-border max-h-56 overflow-y-auto">
                       {inspectLogs.map((log) => (
                         <div key={log.id} className="px-4 py-2.5 text-xs flex items-start justify-between gap-3">
                           <div>
-                            <span className="px-1.5 py-0.5 rounded bg-teal-50 text-[#008080] font-bold text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-primary/8 text-primary font-bold text-[10px]">
                               {log.action_type}
                             </span>
-                            {log.reason && <p className="text-slate-700 mt-1">{log.reason}</p>}
-                            <p className="text-[10px] text-slate-400 mt-0.5">
+                            {log.reason && <p className="text-foreground mt-1">{log.reason}</p>}
+                            <p className="text-[10px] text-muted-foreground mt-0.5">
                               By {log.actor_name || log.actor_email || 'System'}
                             </p>
                           </div>
-                          <span className="text-[10px] text-slate-400 shrink-0">
+                          <span className="text-[10px] text-muted-foreground shrink-0">
                             {new Date(log.created_at).toLocaleString()}
                           </span>
                         </div>
@@ -1262,26 +1268,29 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Temporary Suspension Modal */}
       {suspendTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleConfirmSuspend}
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4"
+        <Dialog open onOpenChange={(open) => !open && setSuspendTarget(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
+            <form onSubmit={handleConfirmSuspend} className="space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-                <Clock className="w-5 h-5 text-amber-600" />
+              <div className="w-10 h-10 rounded-xl bg-warning/8 border border-warning/30 flex items-center justify-center shrink-0">
+                <Clock className="w-5 h-5 text-warning" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">
+                <DialogTitle className="text-sm font-extrabold text-foreground">
                   Suspend {suspendTarget.name}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Active sessions will be revoked immediately. The account auto-restores upon expiry.
                 </p>
               </div>
@@ -1289,164 +1298,170 @@ export const StaffManagementView: React.FC<StaffManagementViewProps> = ({ onShow
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   Suspension Duration
                 </label>
-                <select
+                <NativeSelect
                   value={suspendPreset}
                   onChange={(e) => setSuspendPreset(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] bg-white"
+                  className="w-full"
                 >
                   {SUSPENSION_PRESETS.map((p) => (
-                    <option key={p.value} value={p.value}>
+                    <NativeSelectOption key={p.value} value={p.value}>
                       {p.label}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               {suspendPreset === 'custom' && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-foreground mb-1">
                     Custom Expiry Date & Time *
                   </label>
-                  <input
+                  <Input
                     type="datetime-local"
                     required
                     value={suspendCustomUntil}
                     onChange={(e) => setSuspendCustomUntil(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   Suspension Reason *
                 </label>
-                <textarea
+                <Textarea
                   required
                   rows={3}
                   value={suspendReason}
                   onChange={(e) => setSuspendReason(e.target.value)}
                   placeholder="Provide clear reason for temporary suspension..."
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                 />
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setSuspendTarget(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={actionBusy}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
               >
                 {actionBusy ? 'Suspending...' : 'Confirm Suspension'}
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Permanent Ban Modal */}
       {banTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleConfirmBan}
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4"
+        <Dialog open onOpenChange={(open) => !open && setBanTarget(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
+            <form onSubmit={handleConfirmBan} className="space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-                <Ban className="w-5 h-5 text-rose-600" />
+              <div className="w-10 h-10 rounded-xl bg-destructive/8 border border-destructive/30 flex items-center justify-center shrink-0">
+                <Ban className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">
+                <DialogTitle className="text-sm font-extrabold text-foreground">
                   Ban {banTarget.name}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Indefinitely locks this staff member out of the platform and terminates all active sessions.
                 </p>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label className="block text-xs font-bold text-foreground mb-1">
                 Ban Reason *
               </label>
-              <textarea
+              <Textarea
                 required
                 rows={3}
                 value={banReason}
                 onChange={(e) => setBanReason(e.target.value)}
                 placeholder="Document policy or security reason for banning..."
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-rose-500"
               />
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setBanTarget(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={actionBusy}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                variant="destructive"
               >
                 {actionBusy ? 'Banning...' : 'Confirm Ban'}
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Permanent Delete Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+        <Dialog open onOpenChange={(open) => !open && setDeleteTarget(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5 text-rose-600" />
+              <div className="w-10 h-10 rounded-xl bg-destructive/8 border border-destructive/30 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">
+                <DialogTitle className="text-sm font-extrabold text-foreground">
                   Permanently Delete {deleteTarget.name}?
-                </h3>
-                <p className="text-xs text-slate-600 mt-1">
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground mt-1">
                   This permanently deletes the staff account ({deleteTarget.employee_id}), revokes all active sessions, and purges stored private WebP NID/photo documents. Employee IDs are never reused.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={actionBusy}
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                variant="destructive"
               >
                 {actionBusy ? 'Deleting...' : 'Delete Permanently'}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

@@ -20,6 +20,10 @@ import {
   validateFooterLinkClientUrl,
 } from '../../services/brandingService';
 import { MAX_RICH_CONTENT_LENGTH, sanitizeRichHtml } from '../../utils/safeRichText';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 
 interface FooterLinkEditorModalProps {
   isOpen: boolean;
@@ -233,43 +237,43 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="footer-link-modal-title"
-    >
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[92vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        onInteractOutside={(e) => e.preventDefault()}
+        className="block sm:max-w-2xl p-6 space-y-5 max-h-[92vh] overflow-y-auto"
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-border">
           <div>
-            <h3
+            <DialogTitle
               id="footer-link-modal-title"
-              className="text-base font-bold text-slate-900 font-display"
+              className="text-base font-bold text-foreground font-display"
             >
               {mode === 'edit'
                 ? 'Edit Footer Link & Page Content'
                 : 'Add Footer Legal / Information Link'}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">
               Configure the footer label, destination URL, and formatted page details.
             </p>
           </div>
-          <button
+          <Button
             type="button"
             onClick={onClose}
             aria-label="Close footer link modal"
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            variant="ghost" size="icon"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <X />
+          </Button>
         </div>
 
         {errorMsg && (
           <div
             role="alert"
-            className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2"
+            className="bg-destructive/8 border border-destructive/30 text-destructive rounded-xl px-3.5 py-2.5 text-xs flex items-center gap-2"
           >
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-destructive" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -279,29 +283,28 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
             <div>
               <label
                 htmlFor="modal-footer-page-name"
-                className="block text-xs font-semibold text-slate-700 mb-1"
+                className="block text-xs font-semibold text-foreground mb-1"
               >
                 Page Name
               </label>
-              <input
+              <Input
                 id="modal-footer-page-name"
                 type="text"
                 maxLength={60}
                 value={pageName}
                 onChange={(e) => handlePageNameChange(e.target.value)}
                 placeholder="e.g. Privacy Policy, Terms & Conditions"
-                className="w-full px-3.5 py-2.5 text-xs text-slate-900 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="modal-footer-page-url"
-                className="block text-xs font-semibold text-slate-700 mb-1"
+                className="block text-xs font-semibold text-foreground mb-1"
               >
                 Page URL
               </label>
-              <input
+              <Input
                 id="modal-footer-page-url"
                 type="text"
                 maxLength={500}
@@ -312,12 +315,12 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
                   setPageUrl(e.target.value);
                 }}
                 placeholder="/privacy-policy, /about, or https://..."
-                className="w-full px-3.5 py-2.5 text-xs font-mono text-slate-800 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
+                className="font-mono"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
             <span>Quick routes:</span>
             {[
               { label: '/about', path: '/about' },
@@ -325,17 +328,17 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
               { label: '/privacy-policy', path: '/privacy-policy' },
               { label: '/terms-and-conditions', path: '/terms-and-conditions' },
             ].map((item) => (
-              <button
+              <Button
                 key={item.path}
                 type="button"
                 onClick={() => {
                   setUrlTouched(true);
                   setPageUrl(item.path);
                 }}
-                className="px-2 py-1 rounded-lg border border-slate-200 hover:border-[#008080] hover:text-[#008080] font-mono transition-colors cursor-pointer"
+                variant="outline" size="sm"
               >
                 {item.label}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -344,11 +347,11 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="modal-footer-details-editor"
-                className="block text-xs font-semibold text-slate-700"
+                className="block text-xs font-semibold text-foreground"
               >
                 Details / Paragraph Editor
               </label>
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   if (!sourceMode && editorRef.current) {
@@ -356,100 +359,100 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
                   }
                   setSourceMode((prev) => !prev);
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
+                variant="outline" size="xs"
               >
-                <Code2 className="w-3.5 h-3.5" />
+                <Code2 data-icon="inline-start" />
                 <span>{sourceMode ? 'Visual Editor' : 'HTML Source'}</span>
-              </button>
+              </Button>
             </div>
 
-            <div className="rounded-xl border border-slate-300 overflow-hidden bg-white focus-within:border-[#008080] focus-within:ring-1 focus-within:ring-[#008080]">
+            <div className="rounded-xl border border-border overflow-hidden bg-card focus-within:border-primary focus-within:ring-1 focus-within:ring-ring">
               {/* Formatting Toolbar */}
               <div
-                className="flex flex-wrap items-center gap-1 px-2.5 py-2 bg-slate-50 border-b border-slate-200"
+                className="flex flex-wrap items-center gap-1 px-2.5 py-2 bg-muted border-b border-border"
                 role="toolbar"
                 aria-label="Details formatting toolbar"
               >
-                <button
+                <Button
                   type="button"
                   onClick={() => applyFormatCommand('bold')}
                   aria-label="Bold"
                   title="Bold"
-                  className="p-1.5 rounded-lg text-slate-700 hover:bg-teal-50 hover:text-[#008080] transition-colors cursor-pointer"
+                  variant="ghost" size="icon-sm"
                 >
-                  <Bold className="w-3.5 h-3.5" />
-                </button>
-                <button
+                  <Bold />
+                </Button>
+                <Button
                   type="button"
                   onClick={() => applyFormatCommand('italic')}
                   aria-label="Italic"
                   title="Italic"
-                  className="p-1.5 rounded-lg text-slate-700 hover:bg-teal-50 hover:text-[#008080] transition-colors cursor-pointer"
+                  variant="ghost" size="icon-sm"
                 >
-                  <Italic className="w-3.5 h-3.5" />
-                </button>
-                <button
+                  <Italic />
+                </Button>
+                <Button
                   type="button"
                   onClick={() => applyFormatCommand('underline')}
                   aria-label="Underline"
                   title="Underline"
-                  className="p-1.5 rounded-lg text-slate-700 hover:bg-teal-50 hover:text-[#008080] transition-colors cursor-pointer"
+                  variant="ghost" size="icon-sm"
                 >
-                  <Underline className="w-3.5 h-3.5" />
-                </button>
-                <span className="h-4 w-px bg-slate-200 mx-1" aria-hidden="true" />
-                <button
+                  <Underline />
+                </Button>
+                <span className="h-4 w-px bg-accent mx-1" aria-hidden="true" />
+                <Button
                   type="button"
                   onClick={() => applyFormatCommand('h2')}
                   aria-label="Heading"
                   title="Section Heading"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] transition-colors cursor-pointer"
+                  variant="ghost" size="xs"
                 >
-                  <Heading2 className="w-3.5 h-3.5" />
+                  <Heading2 data-icon="inline-start" />
                   <span>Heading</span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => applyFormatCommand('p')}
                   aria-label="Paragraph"
                   title="Paragraph"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] transition-colors cursor-pointer"
+                  variant="ghost" size="xs"
                 >
-                  <Pilcrow className="w-3.5 h-3.5" />
+                  <Pilcrow data-icon="inline-start" />
                   <span>Paragraph</span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => applyFormatCommand('ul')}
                   aria-label="Bullet List"
                   title="Bullet List"
-                  className="p-1.5 rounded-lg text-slate-700 hover:bg-teal-50 hover:text-[#008080] transition-colors cursor-pointer"
+                  variant="ghost" size="icon-sm"
                 >
-                  <List className="w-3.5 h-3.5" />
-                </button>
-                <button
+                  <List />
+                </Button>
+                <Button
                   type="button"
                   onClick={() => applyFormatCommand('ol')}
                   aria-label="Numbered List"
                   title="Numbered List"
-                  className="p-1.5 rounded-lg text-slate-700 hover:bg-teal-50 hover:text-[#008080] transition-colors cursor-pointer"
+                  variant="ghost" size="icon-sm"
                 >
-                  <ListOrdered className="w-3.5 h-3.5" />
-                </button>
-                <button
+                  <ListOrdered />
+                </Button>
+                <Button
                   type="button"
                   onClick={() => applyFormatCommand('br')}
                   aria-label="Line Break"
                   title="Insert Line Break"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] transition-colors cursor-pointer"
+                  variant="ghost" size="xs"
                 >
-                  <WrapText className="w-3.5 h-3.5" />
+                  <WrapText data-icon="inline-start" />
                   <span>Break</span>
-                </button>
+                </Button>
               </div>
 
               {sourceMode ? (
-                <textarea
+                <Textarea
                   id="modal-footer-details-editor"
                   rows={7}
                   value={contentHtml}
@@ -458,7 +461,7 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
                     setContentHtml(e.target.value);
                   }}
                   placeholder="<p>Write formatted page details here...</p>"
-                  className="w-full p-3.5 text-xs font-mono text-slate-800 focus:outline-none min-h-[180px]"
+                  className="font-mono min-h-[180px]"
                 />
               ) : (
                 <div
@@ -471,52 +474,47 @@ export const FooterLinkEditorModal: React.FC<FooterLinkEditorModalProps> = ({
                   contentEditable
                   suppressContentEditableWarning
                   onInput={syncFromVisualEditor}
-                  className="min-h-[180px] max-h-[300px] overflow-y-auto p-3.5 text-xs sm:text-sm text-slate-800 leading-relaxed focus:outline-none [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mb-2 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-2"
+                  className="min-h-[180px] max-h-[300px] overflow-y-auto p-3.5 text-xs sm:text-sm text-foreground leading-relaxed focus:outline-none [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-foreground [&_h2]:mb-2 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-2"
                 />
               )}
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-muted-foreground">
               All formatting is sanitized automatically before saving. Internal routes (such as{' '}
-              <code className="font-mono text-slate-700">/privacy-policy</code>) render this title and details when clicked from the footer.
+              <code className="font-mono text-foreground">/privacy-policy</code>) render this title and details when clicked from the footer.
             </p>
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <button
+            <Button
               type="button"
               onClick={() => setVisible((prev) => !prev)}
               aria-pressed={visible}
-              className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                visible
-                  ? 'bg-teal-50 text-[#008080] border-teal-200'
-                  : 'bg-slate-50 text-slate-600 border-slate-200'
-              }`}
+              variant="outline"
             >
-              {visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              {visible ? <Eye data-icon="inline-start" /> : <EyeOff data-icon="inline-start" />}
               <span>{visible ? 'Visible in Storefront Footer' : 'Hidden from Footer'}</span>
-            </button>
+            </Button>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
                 onClick={onClose}
                 disabled={saving}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#008080] hover:bg-[#006666] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{mode === 'edit' ? 'Update Link & Page' : 'Add Link & Page'}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 };

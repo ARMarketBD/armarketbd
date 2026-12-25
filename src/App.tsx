@@ -68,6 +68,8 @@ import { useSiteBranding } from './hooks/useSiteBranding';
 import { applyFaviconAndSiteIcon } from './utils/seo';
 import { SobaiAIDrawer } from './components/SobaiAIDrawer';
 import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock, Store, PhoneCall, MessageCircle, LayoutGrid } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from './components/ui/button';
 
 export default function App() {
   // Routing Helper to parse initial path
@@ -464,14 +466,9 @@ export default function App() {
     setIsAuthOpen(true);
   };
 
-  // Toast Notifications
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
+  // Shown by <Toaster /> in main.tsx
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage((current) => (current === msg ? null : current));
-    }, 3000);
+    toast(msg);
   };
 
   // Browser Navigation History Handler
@@ -924,20 +921,7 @@ export default function App() {
   // If active page is Admin Dashboard, render the dedicated Super Admin Portal layout
   if (activePage === 'admin') {
     return (
-      <div className="min-h-screen bg-[#F8FAFA] font-sans text-slate-800 antialiased selection:bg-[#008080] selection:text-white">
-        {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 animate-in slide-in-from-bottom duration-200">
-            <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
-            <span className="text-xs font-semibold">{toastMessage}</span>
-            <button
-              onClick={() => setToastMessage(null)}
-              className="ml-2 text-slate-400 hover:text-white cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
+      <div className="min-h-screen bg-muted/40 font-sans text-foreground antialiased selection:bg-primary selection:text-primary-foreground">
         <AdminDashboardPage
           onNavigateHome={() => handleNavigatePage('home', '/')}
           onOpenAuth={() => {
@@ -973,25 +957,11 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen bg-[#F8FAFA] flex flex-col font-sans text-slate-800 antialiased selection:bg-[#008080] selection:text-white max-w-[100vw] overflow-x-clip ${
+    <div className={`min-h-screen bg-muted/40 flex flex-col font-sans text-foreground antialiased selection:bg-primary selection:text-primary-foreground max-w-[100vw] overflow-x-clip ${
       activePage !== 'customer-dashboard' && !activePage.includes('seller-') && activePage !== 'seller-dashboard'
         ? 'pb-16 md:pb-0'
         : ''
     }`}>
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-2xl border border-slate-700 animate-in slide-in-from-bottom duration-200">
-          <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
-          <span className="text-xs font-semibold">{toastMessage}</span>
-          <button
-            onClick={() => setToastMessage(null)}
-            className="ml-2 text-slate-400 hover:text-white cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
       {/* Persistent Navbar across all pages, except customer & seller dashboards */}
       {activePage !== 'customer-dashboard' &&
         !activePage.includes('seller-') &&
@@ -1426,44 +1396,44 @@ export default function App() {
         {activePage === 'checkout' && (
           !user ? (
             <div className="min-h-[70vh] flex items-center justify-center p-4">
-              <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-200 text-center space-y-4">
-                <div className="w-16 h-16 rounded-2xl bg-teal-50 border border-teal-200 text-[#008080] flex items-center justify-center mx-auto shadow-xs">
+              <div className="max-w-md w-full bg-card rounded-3xl p-8 shadow-xl border border-border text-center space-y-4">
+                <div className="w-16 h-16 rounded-2xl bg-primary/8 border border-primary/30 text-primary flex items-center justify-center mx-auto shadow-xs">
                   <Lock className="w-8 h-8" />
                 </div>
-                <h2 className="text-xl font-bold text-slate-900">Sign In Required for Checkout</h2>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <h2 className="text-xl font-bold text-foreground">Sign In Required for Checkout</h2>
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Please sign in or register an account to access secure multi-vendor checkout and complete your retail, wholesale, or import orders.
                 </p>
                 <div className="pt-2 flex flex-col gap-2">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => {
                       localStorage.setItem('ar_return_url', '/checkout');
                       setAuthModalMode('signin');
                       setIsAuthOpen(true);
                     }}
-                    className="w-full py-3 bg-[#008080] hover:bg-[#006666] text-white font-extrabold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+                    size="lg" className="w-full"
                   >
                     Sign In to Checkout
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => {
                       localStorage.setItem('ar_return_url', '/checkout');
                       setAuthModalMode('register');
                       setIsAuthOpen(true);
                     }}
-                    className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer"
+                    variant="secondary" size="lg" className="w-full"
                   >
                     Register New Account
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => handleNavigatePage('shop', '/shop')}
-                    className="text-xs text-slate-500 hover:text-slate-800 font-semibold mt-2 cursor-pointer"
+                    variant="ghost" size="sm" className="mt-2"
                   >
                     ← Continue Shopping
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -1610,7 +1580,7 @@ export default function App() {
         activePage !== 'admin' && (
         <div
           data-testid="mobile-bottom-nav"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] py-1.5 px-2"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-md border-t border-border shadow-[0_-4px_20px_rgba(0,0,0,0.06)] py-1.5 px-2"
         >
           <div className="grid grid-cols-4 items-center">
             {/* 1. Home */}
@@ -1622,12 +1592,12 @@ export default function App() {
               }}
               className="flex flex-col items-center justify-center py-1 transition-colors cursor-pointer relative group"
             >
-              <Home className={`w-5 h-5 ${activePage === 'home' || activePage === '' ? 'text-[#008080]' : 'text-slate-600'}`} />
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'home' || activePage === '' ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+              <Home className={`w-5 h-5 ${activePage === 'home' || activePage === '' ? 'text-primary' : 'text-muted-foreground'}`} />
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'home' || activePage === '' ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                 Home
               </span>
               {(activePage === 'home' || activePage === '') && (
-                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+                <span className="w-7 h-0.5 bg-primary rounded-full mt-1" />
               )}
             </button>
 
@@ -1635,14 +1605,14 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNavigatePage('categories', '/categories')}
-              className="flex flex-col items-center justify-center py-1 border-l border-slate-200/60 transition-colors cursor-pointer relative group"
+              className="flex flex-col items-center justify-center py-1 border-l border-border transition-colors cursor-pointer relative group"
             >
-              <LayoutGrid className={`w-5 h-5 ${activePage === 'categories' ? 'text-[#008080]' : 'text-slate-600'}`} />
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'categories' ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+              <LayoutGrid className={`w-5 h-5 ${activePage === 'categories' ? 'text-primary' : 'text-muted-foreground'}`} />
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${activePage === 'categories' ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                 Category
               </span>
               {activePage === 'categories' && (
-                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+                <span className="w-7 h-0.5 bg-primary rounded-full mt-1" />
               )}
             </button>
 
@@ -1650,21 +1620,21 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsWishlistOpen(true)}
-              className="flex flex-col items-center justify-center py-1 border-l border-slate-200/60 transition-colors cursor-pointer relative group"
+              className="flex flex-col items-center justify-center py-1 border-l border-border transition-colors cursor-pointer relative group"
             >
               <div className="relative">
-                <Heart className={`w-5 h-5 ${isWishlistOpen ? 'text-[#008080]' : 'text-slate-600'}`} />
+                <Heart className={`w-5 h-5 ${isWishlistOpen ? 'text-primary' : 'text-muted-foreground'}`} />
                 {wishlistIds.length > 0 && (
-                  <span className="absolute -top-1 -right-1.5 w-3.5 h-3.5 bg-rose-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-1 -right-1.5 w-3.5 h-3.5 bg-destructive text-destructive-foreground text-[9px] font-bold rounded-full flex items-center justify-center tabular-nums">
                     {wishlistIds.length}
                   </span>
                 )}
               </div>
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${isWishlistOpen ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${isWishlistOpen ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                 Wishlist
               </span>
               {isWishlistOpen && (
-                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+                <span className="w-7 h-0.5 bg-primary rounded-full mt-1" />
               )}
             </button>
 
@@ -1672,14 +1642,14 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsChatAssistantOpen(true)}
-              className="flex flex-col items-center justify-center py-1 border-l border-slate-200/60 transition-colors cursor-pointer relative group"
+              className="flex flex-col items-center justify-center py-1 border-l border-border transition-colors cursor-pointer relative group"
             >
-              <MessageCircle className={`w-5 h-5 ${isChatAssistantOpen ? 'text-[#008080]' : 'text-slate-600'}`} />
-              <span className={`text-[11px] font-semibold mt-1 leading-none ${isChatAssistantOpen ? 'text-[#008080] font-bold' : 'text-slate-600'}`}>
+              <MessageCircle className={`w-5 h-5 ${isChatAssistantOpen ? 'text-primary' : 'text-muted-foreground'}`} />
+              <span className={`text-[11px] font-semibold mt-1 leading-none ${isChatAssistantOpen ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                 Chat
               </span>
               {isChatAssistantOpen && (
-                <span className="w-7 h-0.5 bg-[#008080] rounded-full mt-1" />
+                <span className="w-7 h-0.5 bg-primary rounded-full mt-1" />
               )}
             </button>
           </div>

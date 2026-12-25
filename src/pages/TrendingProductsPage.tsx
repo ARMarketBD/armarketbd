@@ -9,7 +9,10 @@ import {
 } from '../utils/sellerLevelFilter';
 import { doesProductMatchLocationFilter } from '../services/locationService';
 import { normalizeRawProductToFrontend } from '../utils/productAttributes';
-import { Flame, ShoppingBag, Filter, X, ArrowLeft, ChevronDown } from 'lucide-react';
+import { Flame, ShoppingBag, Filter, X, ArrowLeft, } from 'lucide-react';
+import { Button } from '../components/ui/button';
+import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
+import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
 
 interface TrendingProductsPageProps {
   onAddToCart: (product: Product, quantity?: number) => void;
@@ -124,42 +127,42 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#F8FAFA] pb-16">
+    <div className="w-full min-h-screen bg-muted/40 pb-16">
       {/* Page Header */}
-      <div className="bg-white border-b border-slate-200 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="bg-card border-b border-border py-8 px-4 sm:px-6 lg:px-8">
         <div className="max-w-[1720px] mx-auto">
-          <button
+          <Button
             type="button"
             onClick={() => onNavigatePage('home', '/')}
-            className="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-[#008080] mb-4 transition-colors cursor-pointer"
+            variant="ghost" size="sm" className="mb-4"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft data-icon="inline-start" />
             <span>Back to Home</span>
-          </button>
+          </Button>
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center shadow-xs">
-                <Flame className="w-6 h-6 text-[#008080]" />
+              <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center shadow-xs">
+                <Flame className="w-6 h-6 text-primary" />
               </div>
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-[#008080]">
+                <div className="text-xs font-bold uppercase tracking-wider text-primary">
                   7-Day Weighted Activity Score
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-display">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight font-display">
                   Trending Products
                 </h1>
               </div>
             </div>
 
-            <button
+            <Button
               type="button"
               onClick={() => setIsMobileDrawerOpen(true)}
-              className="lg:hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-extrabold text-slate-700 shadow-xs"
+              variant="outline" size="lg" className="lg:hidden"
             >
-              <Filter className="w-4 h-4 text-[#008080]" />
+              <Filter data-icon="inline-start" />
               <span>Filters ({filteredProducts.length})</span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -199,26 +202,24 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
           {/* Main Content Area */}
           <div className="flex-1 w-full">
             {/* Toolbar */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="text-xs font-bold text-slate-600">
-                Showing <span className="text-[#008080]">{displayedProducts.length}</span> of <span className="text-slate-900">{filteredProducts.length}</span> trending products
+            <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="text-xs font-bold text-muted-foreground">
+                Showing <span className="text-primary">{displayedProducts.length}</span> of <span className="text-foreground">{filteredProducts.length}</span> trending products
               </div>
 
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400 font-medium">Sort by:</span>
+                  <span className="text-xs text-muted-foreground font-medium">Sort by:</span>
                   <div className="relative">
-                    <select
+                    <NativeSelect
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as any)}
-                      className="appearance-none pl-3 pr-8 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 focus:outline-none focus:border-[#008080] cursor-pointer text-xs"
                     >
-                      <option value="featured">Featured Picks</option>
-                      <option value="price-low">Price: Low to High</option>
-                      <option value="price-high">Price: High to Low</option>
-                      <option value="rating">Highest Rated</option>
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <NativeSelectOption value="featured">Featured Picks</NativeSelectOption>
+                      <NativeSelectOption value="price-low">Price: Low to High</NativeSelectOption>
+                      <NativeSelectOption value="price-high">Price: High to Low</NativeSelectOption>
+                      <NativeSelectOption value="rating">Highest Rated</NativeSelectOption>
+                    </NativeSelect>
                   </div>
                 </div>
 
@@ -236,23 +237,23 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
 
             {isLoading ? (
               <div className="py-20 text-center">
-                <div className="inline-block w-8 h-8 border-4 border-[#008080] border-t-transparent rounded-full animate-spin"></div>
-                <p className="text-xs text-slate-500 mt-3 font-medium">Loading trending products...</p>
+                <div className="inline-block w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                <p className="text-xs text-muted-foreground mt-3 font-medium">Loading trending products...</p>
               </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center mt-4">
-                <ShoppingBag className="w-12 h-12 text-slate-300 mb-3" />
-                <h3 className="text-base font-bold text-slate-800">No trending products found</h3>
-                <p className="text-xs text-slate-400 mt-1 max-w-sm">
+              <div className="bg-card rounded-2xl border border-border p-12 text-center flex flex-col items-center justify-center mt-4">
+                <ShoppingBag className="w-12 h-12 text-muted-foreground mb-3" />
+                <h3 className="text-base font-bold text-foreground">No trending products found</h3>
+                <p className="text-xs text-muted-foreground mt-1 max-w-sm">
                   Try clearing your filters or check back as activity rolls in.
                 </p>
-                <button
+                <Button
                   type="button"
                   onClick={handleClearAllFilters}
-                  className="mt-4 px-5 py-2.5 text-xs font-extrabold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-colors cursor-pointer"
+                  size="lg" className="mt-4"
                 >
                   Clear All Filters
-                </button>
+                </Button>
               </div>
             ) : (
               <>
@@ -285,21 +286,25 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
 
       {/* Mobile Drawer */}
       {isMobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div onClick={() => setIsMobileDrawerOpen(false)} className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" />
-          <div className="relative w-[85vw] max-w-xs h-full bg-[#F8FAFA] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
-            <div className="p-4 bg-white border-b border-slate-200 flex items-center justify-between">
+        <Sheet open onOpenChange={(open) => !open && setIsMobileDrawerOpen(false)}>
+          <SheetContent
+            side="left"
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="p-0 data-[side=left]:w-[85vw] data-[side=left]:sm:max-w-xs bg-muted gap-0 overflow-y-auto lg:hidden"
+          >
+            <div className="p-4 bg-card border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-[#008080]" />
-                <h2 className="font-extrabold text-sm text-slate-900">Filter Trending</h2>
+                <Filter className="w-4 h-4 text-primary" />
+                <SheetTitle className="font-extrabold text-sm text-foreground">Filter Trending</SheetTitle>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 cursor-pointer"
+                variant="secondary" size="icon"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
               <ShopSidebarFilter
@@ -329,17 +334,17 @@ export const TrendingProductsPage: React.FC<TrendingProductsPageProps> = ({
                 totalProductsCount={filteredProducts.length}
               />
             </div>
-            <div className="p-3 bg-white border-t border-slate-200">
-              <button
+            <div className="p-3 bg-card border-t border-border">
+              <Button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(false)}
-                className="w-full py-2.5 px-4 bg-[#008080] text-white text-xs font-extrabold rounded-xl text-center cursor-pointer"
+                size="lg" className="w-full"
               >
                 Show {filteredProducts.length} Results
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </SheetContent>
+        </Sheet>
       )}
     </div>
   );

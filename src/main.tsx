@@ -3,6 +3,9 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import { AuthProvider } from './context/AuthContext';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
+import { ThemeProvider } from 'next-themes';
+import { Toaster } from './components/ui/sonner';
+import { TooltipProvider } from './components/ui/tooltip';
 import './index.css';
 
 // Robust WebSocket Auto-Reconnection & Error Suppression Logic
@@ -80,9 +83,14 @@ if (typeof window !== 'undefined') {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+        <TooltipProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </TooltipProvider>
+        <Toaster position="bottom-right" />
+      </ThemeProvider>
     </AppErrorBoundary>
   </StrictMode>,
 );

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Users, FileText, Store, ArrowLeft, ShieldCheck, MapPin } from 'lucide-react';
 import { OptimizedImage } from '../components/OptimizedImage';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 
 export interface MarketFeedSearchPageProps {
   initialQuery?: string;
@@ -84,125 +86,109 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
   const totalCount = results.posts.length + results.profiles.length + results.groups.length;
 
   return (
-    <div className="min-h-[calc(100vh-160px)] bg-[#F8FAFA] py-6 sm:py-8">
+    <div className="min-h-[calc(100vh-160px)] bg-muted/40 py-6 sm:py-8">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
         {/* Breadcrumb & Navigation */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <button
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Button
               type="button"
               onClick={() => onNavigatePage('home', '/')}
-              className="hover:text-[#008080] transition-colors cursor-pointer font-medium"
+              variant="ghost" size="sm"
             >
               Home
-            </button>
+            </Button>
             <span>/</span>
-            <button
+            <Button
               type="button"
               onClick={() => onNavigatePage('market-feed', '/market-feed')}
-              className="hover:text-[#008080] transition-colors cursor-pointer font-medium"
+              variant="ghost" size="sm"
             >
               Market Feed
-            </button>
+            </Button>
             <span>/</span>
-            <span className="text-[#008080] font-bold">Search Results</span>
+            <span className="text-primary font-bold">Search Results</span>
           </div>
 
-          <button
+          <Button
             type="button"
             onClick={() => onNavigatePage('market-feed', '/market-feed')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#008080] bg-white hover:bg-teal-50 border border-slate-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+            variant="outline" size="sm"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft data-icon="inline-start" />
             <span>Back to Market Feed</span>
-          </button>
+          </Button>
         </div>
 
         {/* Search Header Bar */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="bg-card rounded-2xl border border-border p-4 sm:p-6 shadow-xs space-y-4">
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
+              <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search posts, topics, vendors, or groups..."
-                className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30 shadow-2xs"
+                className="pl-10"
               />
             </div>
-            <button
+            <Button
               type="submit"
-              className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs sm:text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+              size="lg"
             >
               Search
-            </button>
+            </Button>
           </form>
 
           {/* Filter Tabs */}
-          <div className="flex items-center gap-2 sm:gap-4 overflow-x-auto pt-2 border-t border-slate-100">
-            <button
+          <div className="flex items-center gap-2 sm:gap-4 overflow-x-auto pt-2 border-t border-border">
+            <Button
               type="button"
               onClick={() => setActiveTab('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                activeTab === 'all'
-                  ? 'bg-teal-50 text-[#008080] border border-[#008080]/30'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              variant={activeTab === 'all' ? 'outline' : 'secondary'} size="sm"
             >
               All Results ({totalCount})
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => setActiveTab('posts')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
-                activeTab === 'posts'
-                  ? 'bg-teal-50 text-[#008080] border border-[#008080]/30'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              variant={activeTab === 'posts' ? 'outline' : 'secondary'} size="sm"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText data-icon="inline-start" />
               <span>Posts ({results.posts.length})</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => setActiveTab('profiles')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
-                activeTab === 'profiles'
-                  ? 'bg-teal-50 text-[#008080] border border-[#008080]/30'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              variant={activeTab === 'profiles' ? 'outline' : 'secondary'} size="sm"
             >
-              <Users className="w-3.5 h-3.5" />
+              <Users data-icon="inline-start" />
               <span>Profiles & Sellers ({results.profiles.length})</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => setActiveTab('groups')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
-                activeTab === 'groups'
-                  ? 'bg-teal-50 text-[#008080] border border-[#008080]/30'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              variant={activeTab === 'groups' ? 'outline' : 'secondary'} size="sm"
             >
-              <Store className="w-3.5 h-3.5" />
+              <Store data-icon="inline-start" />
               <span>Groups ({results.groups.length})</span>
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Results Container */}
         {loading ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-400 text-xs animate-pulse">
+          <div className="bg-card rounded-2xl border border-border p-12 text-center text-muted-foreground text-xs animate-pulse">
             Searching Market Feed...
           </div>
         ) : totalCount === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
+          <div className="bg-card rounded-2xl border border-border p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
               <Search className="w-6 h-6" />
             </div>
-            <h2 className="text-sm font-bold text-slate-900 font-display">No Results Found</h2>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            <h2 className="text-sm font-bold text-foreground font-display">No Results Found</h2>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               No posts, profiles, or groups matched "{searchQuery}". Try searching with different keywords.
             </p>
           </div>
@@ -211,7 +197,7 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
             {/* Profiles Section */}
             {(activeTab === 'all' || activeTab === 'profiles') && results.profiles.length > 0 && (
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Profiles & Verified Merchants ({results.profiles.length})
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -219,9 +205,9 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                     <div
                       key={p.id}
                       onClick={() => onSelectProfile(p.id)}
-                      className="bg-white rounded-2xl border border-slate-200 p-4 hover:border-[#008080] transition-colors cursor-pointer flex items-center gap-3.5 shadow-2xs group"
+                      className="bg-card rounded-2xl border border-border p-4 hover:border-primary transition-colors cursor-pointer flex items-center gap-3.5 shadow-2xs group"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#008080] font-black flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
+                      <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary font-black flex items-center justify-center overflow-hidden shrink-0 border border-border">
                         {p.avatar ? (
                           <OptimizedImage src={p.avatar} alt={p.name} className="w-full h-full object-cover" />
                         ) : (
@@ -230,13 +216,13 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#008080] transition-colors truncate">
+                          <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
                             {p.name}
                           </h4>
-                          {p.role === 'seller' && <ShieldCheck className="w-3.5 h-3.5 text-[#008080] shrink-0" />}
+                          {p.role === 'seller' && <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />}
                         </div>
-                        <p className="text-[11px] text-slate-500 capitalize">{p.business_type || p.role}</p>
-                        {p.shop_id && <span className="font-mono text-[10px] text-slate-400">{p.shop_id}</span>}
+                        <p className="text-[11px] text-muted-foreground capitalize">{p.business_type || p.role}</p>
+                        {p.shop_id && <span className="font-mono text-[10px] text-muted-foreground">{p.shop_id}</span>}
                       </div>
                     </div>
                   ))}
@@ -247,7 +233,7 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
             {/* Groups Section */}
             {(activeTab === 'all' || activeTab === 'groups') && results.groups.length > 0 && (
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Community Groups ({results.groups.length})
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -255,21 +241,21 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                     <div
                       key={g.id}
                       onClick={() => onNavigatePage('market-feed', `/market-feed?group=${encodeURIComponent(g.name)}`)}
-                      className="bg-white rounded-2xl border border-slate-200 p-4 hover:border-[#008080] transition-colors cursor-pointer flex items-center gap-3.5 shadow-2xs group"
+                      className="bg-card rounded-2xl border border-border p-4 hover:border-primary transition-colors cursor-pointer flex items-center gap-3.5 shadow-2xs group"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-teal-50 text-[#008080] font-black flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
+                      <div className="w-12 h-12 rounded-xl bg-primary/8 text-primary font-black flex items-center justify-center overflow-hidden shrink-0 border border-border">
                         {g.image_url ? (
                           <OptimizedImage src={g.image_url} alt={g.name} className="w-full h-full object-cover" />
                         ) : (
-                          <Store className="w-5 h-5 text-[#008080]" />
+                          <Store className="w-5 h-5 text-primary" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#008080] transition-colors truncate">
+                        <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
                           {g.name}
                         </h4>
-                        <p className="text-[11px] text-slate-500 truncate">{g.description}</p>
-                        <span className="text-[10px] font-semibold text-[#008080]">
+                        <p className="text-[11px] text-muted-foreground truncate">{g.description}</p>
+                        <span className="text-[10px] font-semibold text-primary">
                           {g.members?.toLocaleString()} Members · {g.category}
                         </span>
                       </div>
@@ -282,7 +268,7 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
             {/* Posts Section */}
             {(activeTab === 'all' || activeTab === 'posts') && results.posts.length > 0 && (
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   Market Feed Posts ({results.posts.length})
                 </h3>
                 <div className="space-y-3">
@@ -290,10 +276,10 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                     <div
                       key={p.id}
                       onClick={() => onNavigatePage('market-feed', `/market-feed#${p.id}`)}
-                      className="bg-white rounded-2xl border border-slate-200 p-4 hover:border-[#008080] transition-colors cursor-pointer shadow-2xs space-y-2 group"
+                      className="bg-card rounded-2xl border border-border p-4 hover:border-primary transition-colors cursor-pointer shadow-2xs space-y-2 group"
                     >
                       <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-teal-50 text-[#008080] font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-primary/8 text-primary font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
                           {p.author_avatar ? (
                             <OptimizedImage src={p.author_avatar} alt={p.author_name} className="w-full h-full object-cover" />
                           ) : (
@@ -301,19 +287,19 @@ export const MarketFeedSearchPage: React.FC<MarketFeedSearchPageProps> = ({
                           )}
                         </div>
                         <div>
-                          <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#008080] transition-colors">
+                          <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors">
                             {p.author_name}
                           </h4>
-                          <span className="text-[10px] text-slate-400">{new Date(p.created_at).toLocaleDateString()}</span>
+                          <span className="text-[10px] text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</span>
                         </div>
                         {p.tag && (
-                          <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-[#008080]">
+                          <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/8 text-primary">
                             {p.tag}
                           </span>
                         )}
                       </div>
-                      {(p.article_title || p.title) && <h5 className="text-xs font-bold text-slate-800">{p.article_title || p.title}</h5>}
-                      <p className="text-xs text-slate-600 line-clamp-2">{p.content}</p>
+                      {(p.article_title || p.title) && <h5 className="text-xs font-bold text-foreground">{p.article_title || p.title}</h5>}
+                      <p className="text-xs text-muted-foreground line-clamp-2">{p.content}</p>
                     </div>
                   ))}
                 </div>

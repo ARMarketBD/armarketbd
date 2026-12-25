@@ -24,6 +24,8 @@ import {
 } from '../services/brandingService';
 import { sanitizeSocialLinkUrl, buildSafeTelHref, buildSafeMailtoHref } from '../utils/safeRichText';
 import { SocialPlatformIcon } from './SocialPlatformIcon';
+import { Button } from './ui/button';
+import { cn } from '../lib/utils';
 
 const INTERNAL_PAGE_ROUTE_MAP: Record<string, string> = {
   '/': 'home',
@@ -66,7 +68,7 @@ function renderCopyrightWithTealHeart(text: string): React.ReactNode {
     <React.Fragment key={idx}>
       {part}
       {idx < parts.length - 1 && (
-        <span className="text-[#00D6C7]" aria-label="love">
+        <span className="text-primary" aria-label="love">
           ♥
         </span>
       )}
@@ -130,11 +132,11 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
   ).filter((link) => link.visible && link.label.trim());
 
   return (
-    <footer id="footer" className="relative overflow-hidden text-[#E0EEEE] bg-[#00343A]">
+    <footer id="footer" className="relative overflow-hidden text-brand-foreground/90 bg-brand">
       {/* =====================================================================
           1. TOP SERVICE BENEFITS BAR (Light Mint/Cyan + Teal Icons + Wave)
          ===================================================================== */}
-      <div className="relative bg-[linear-gradient(180deg,#F2FEFD_0%,#DFF9F7_62%,#C8F3F0_100%)] text-[#003B40]">
+      <div className="relative bg-[linear-gradient(180deg,#F2FEFD_0%,#DFF9F7_62%,#C8F3F0_100%)] text-primary">
         {/* Subtle Upper Highlight Wave Contour */}
         <svg
           className="pointer-events-none absolute inset-x-0 top-0 h-8 w-full"
@@ -150,17 +152,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
         </svg>
 
         <div className="relative z-10 max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-6 sm:pt-8 sm:pb-7">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[#18777A]/25">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-primary/25">
             {/* Benefit 1 */}
             <div className="flex items-center gap-3.5 py-3 sm:py-2 lg:px-6 lg:first:pl-0">
-              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-white flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-brand-foreground flex items-center justify-center shrink-0">
                 <Truck className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#00343A] leading-snug">
+                <div className="text-sm font-bold text-primary leading-snug">
                   Worldwide Delivery
                 </div>
-                <div className="text-xs text-[#235D62] mt-0.5 leading-snug">
+                <div className="text-xs text-primary mt-0.5 leading-snug">
                   Air express &amp; bonded sea freight
                 </div>
               </div>
@@ -168,14 +170,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
             {/* Benefit 2 */}
             <div className="flex items-center gap-3.5 py-3 sm:py-2 lg:px-6">
-              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-white flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-brand-foreground flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#00343A] leading-snug">
+                <div className="text-sm font-bold text-primary leading-snug">
                   Buyer Protection Escrow
                 </div>
-                <div className="text-xs text-[#235D62] mt-0.5 leading-snug">
+                <div className="text-xs text-primary mt-0.5 leading-snug">
                   Funds released only after inspection
                 </div>
               </div>
@@ -183,14 +185,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
             {/* Benefit 3 */}
             <div className="flex items-center gap-3.5 py-3 sm:py-2 lg:px-6">
-              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-white flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-brand-foreground flex items-center justify-center shrink-0">
                 <CreditCard className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#00343A] leading-snug">
+                <div className="text-sm font-bold text-primary leading-snug">
                   Secure Multi-Currency
                 </div>
-                <div className="text-xs text-[#235D62] mt-0.5 leading-snug">
+                <div className="text-xs text-primary mt-0.5 leading-snug">
                   Cards, bKash, wire &amp; LC terms
                 </div>
               </div>
@@ -198,14 +200,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
             {/* Benefit 4 */}
             <div className="flex items-center gap-3.5 py-3 sm:py-2 lg:px-6 lg:last:pr-0">
-              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-white flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-[linear-gradient(145deg,#00C6B7_0%,#007C82_55%,#003B40_100%)] text-brand-foreground flex items-center justify-center shrink-0">
                 <Headphones className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#00343A] leading-snug">
+                <div className="text-sm font-bold text-primary leading-snug">
                   24/7 Trade Support
                 </div>
-                <div className="text-xs text-[#235D62] mt-0.5 leading-snug">
+                <div className="text-xs text-primary mt-0.5 leading-snug">
                   Dedicated dispute &amp; logistics team
                 </div>
               </div>
@@ -296,7 +298,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
         <div className="relative z-10 max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8 sm:pt-8 sm:pb-10">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-[1.45fr_1fr_1fr_1.08fr_0.92fr_1.35fr] gap-y-5 md:gap-8 lg:gap-0">
             {/* Column 1: Brand */}
-            <div className="md:col-span-3 lg:col-span-1 space-y-4 pb-5 border-b border-[#18777A]/50 lg:pb-0 lg:border-b-0 lg:pr-6 lg:border-r lg:border-[#18777A]/60">
+            <div className="md:col-span-3 lg:col-span-1 space-y-4 pb-5 border-b border-primary/50 lg:pb-0 lg:border-b-0 lg:pr-6 lg:border-r lg:border-primary/60">
               <div className="flex items-center gap-3">
                 {storefrontLogoUrl && !logoError ? (
                   <img
@@ -308,12 +310,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                   />
                 ) : (
                   <>
-                    <div className="w-11 h-11 rounded-2xl bg-[linear-gradient(145deg,#00D6C7_0%,#008B8F_55%,#004950_100%)] text-white flex items-center justify-center font-bold border border-[#00C6B7]/30 shrink-0">
+                    <div className="w-11 h-11 rounded-2xl bg-[linear-gradient(145deg,#00D6C7_0%,#008B8F_55%,#004950_100%)] text-brand-foreground flex items-center justify-center font-bold border border-primary/30 shrink-0">
                       <Store className="w-5 h-5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-xl sm:text-2xl font-bold tracking-tight text-white font-display block leading-tight">
-                        AR <span className="text-[#00D6C7]">Market BD</span>
+                      <span className="text-xl sm:text-2xl font-bold tracking-tight text-brand-foreground font-display block leading-tight">
+                        AR <span className="text-primary">Market BD</span>
                       </span>
                     </div>
                   </>
@@ -322,7 +324,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
               <p
                 data-testid="footer-brand-description"
-                className="text-xs sm:text-[13px] text-[#E0EEEE] leading-relaxed max-w-sm"
+                className="text-xs sm:text-[13px] text-brand-foreground/90 leading-relaxed max-w-sm"
               >
                 {resolvedBrandDescription}
               </p>
@@ -337,7 +339,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                       rel="noopener noreferrer"
                       aria-label={item.label}
                       title={item.label}
-                      className="w-9 h-9 rounded-full bg-[#005B60]/80 hover:bg-[#00C6B7] border border-[#18777A] hover:border-[#00D6C7] text-[#E0EEEE] hover:text-[#00343A] transition-colors duration-200 inline-flex items-center justify-center"
+                      className="w-9 h-9 rounded-full bg-primary/80 hover:bg-primary border border-primary hover:border-primary text-primary-foreground/90 hover:text-primary transition-colors duration-200 inline-flex items-center justify-center"
                     >
                       <SocialPlatformIcon platform={item.platform} className="w-4 h-4" />
                     </a>
@@ -348,24 +350,22 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
             {/* Column 2: LEGAL & INFORMATION */}
             <div
-              className="pb-3 border-b border-[#18777A]/45 md:pb-0 md:border-b-0 lg:px-5 lg:border-r lg:border-[#18777A]/60"
+              className="pb-3 border-b border-primary/45 md:pb-0 md:border-b-0 lg:px-5 lg:border-r lg:border-primary/60"
               data-testid="footer-legal-links-section"
             >
-              <button
+              <Button
                 type="button"
                 onClick={() => toggleMobileSection('legal')}
                 aria-expanded={openMobileSections.legal}
-                className="w-full md:hidden flex items-center justify-between min-h-[44px] py-1.5 text-left text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
+                variant="ghost" size="sm" className="w-full md:hidden justify-between uppercase"
               >
                 <span>Legal &amp; Information</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#00C6B7] transition-transform duration-200 ${
-                    openMobileSections.legal ? 'rotate-180' : ''
-                  }`}
+                  data-icon="inline-end" className={cn('transition-transform', openMobileSections.legal ? 'rotate-180' : '')}
                   aria-hidden="true"
                 />
-              </button>
-              <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-white mb-3.5">
+              </Button>
+              <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-brand-foreground mb-3.5">
                 Legal &amp; Information
               </h3>
               <ul
@@ -381,17 +381,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                   if (spaPageId) {
                     return (
                       <li key={link.id}>
-                        <button
+                        <Button
                           type="button"
                           onClick={() => onNavigatePage(spaPageId, safeHref)}
-                          className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                          variant="ghost" size="sm" className="group justify-start"
                         >
                           <ChevronRight
-                            className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                            data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                             aria-hidden="true"
                           />
                           <span>{link.label}</span>
-                        </button>
+                        </Button>
                       </li>
                     );
                   }
@@ -399,17 +399,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                   if (safeHref.startsWith('#') && link.content?.trim()) {
                     return (
                       <li key={link.id}>
-                        <button
+                        <Button
                           type="button"
                           onClick={() => onNavigatePage('footer-page', `/${safeHref.slice(1)}`)}
-                          className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                          variant="ghost" size="sm" className="group justify-start"
                         >
                           <ChevronRight
-                            className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                            data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                             aria-hidden="true"
                           />
                           <span>{link.label}</span>
-                        </button>
+                        </Button>
                       </li>
                     );
                   }
@@ -420,10 +420,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                       <a
                         href={safeHref}
                         {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                        className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 py-0.5"
+                        className="group inline-flex items-center gap-1.5 text-brand-foreground/90 hover:text-primary transition-colors duration-200 py-0.5"
                       >
                         <ChevronRight
-                          className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                          className="w-3.5 h-3.5 text-primary group-hover:text-primary shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
                           aria-hidden="true"
                         />
                         <span>{link.label}</span>
@@ -435,22 +435,20 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
             </div>
 
             {/* Column 3: PRODUCT SEGMENTS */}
-            <div className="pb-3 border-b border-[#18777A]/45 md:pb-0 md:border-b-0 lg:px-5 lg:border-r lg:border-[#18777A]/60">
-              <button
+            <div className="pb-3 border-b border-primary/45 md:pb-0 md:border-b-0 lg:px-5 lg:border-r lg:border-primary/60">
+              <Button
                 type="button"
                 onClick={() => toggleMobileSection('segments')}
                 aria-expanded={openMobileSections.segments}
-                className="w-full md:hidden flex items-center justify-between min-h-[44px] py-1.5 text-left text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
+                variant="ghost" size="sm" className="w-full md:hidden justify-between uppercase"
               >
                 <span>Product Segments</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#00C6B7] transition-transform duration-200 ${
-                    openMobileSections.segments ? 'rotate-180' : ''
-                  }`}
+                  data-icon="inline-end" className={cn('transition-transform', openMobileSections.segments ? 'rotate-180' : '')}
                   aria-hidden="true"
                 />
-              </button>
-              <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-white mb-3.5">
+              </Button>
+              <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-brand-foreground mb-3.5">
                 Product Segments
               </h3>
               <ul
@@ -459,77 +457,75 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                 } md:block space-y-2.5 text-[13px]`}
               >
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('retail', '/retail')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Retail Store</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('wholesale', '/wholesale')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Wholesale B2B</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('import', '/import')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Direct Imports</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('shop', '/shop')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>All Products Shop</span>
-                  </button>
+                  </Button>
                 </li>
               </ul>
             </div>
 
             {/* Column 4: MARKETPLACE HUB */}
-            <div className="pb-3 border-b border-[#18777A]/45 md:pb-0 md:border-b-0 lg:px-5 lg:border-r lg:border-[#18777A]/60">
-              <button
+            <div className="pb-3 border-b border-primary/45 md:pb-0 md:border-b-0 lg:px-5 lg:border-r lg:border-primary/60">
+              <Button
                 type="button"
                 onClick={() => toggleMobileSection('hub')}
                 aria-expanded={openMobileSections.hub}
-                className="w-full md:hidden flex items-center justify-between min-h-[44px] py-1.5 text-left text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
+                variant="ghost" size="sm" className="w-full md:hidden justify-between uppercase"
               >
                 <span>Marketplace Hub</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#00C6B7] transition-transform duration-200 ${
-                    openMobileSections.hub ? 'rotate-180' : ''
-                  }`}
+                  data-icon="inline-end" className={cn('transition-transform', openMobileSections.hub ? 'rotate-180' : '')}
                   aria-hidden="true"
                 />
-              </button>
-              <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-white mb-3.5">
+              </Button>
+              <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-brand-foreground mb-3.5">
                 Marketplace Hub
               </h3>
               <ul
@@ -538,103 +534,101 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                 } md:block space-y-2.5 text-[13px]`}
               >
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('home', '/')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Home Page</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('sellers', '/sellers')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Featured Seller Profiles</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('market-feed', '/market-feed')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Market Feed Discussions</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('blog', '/blog')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Blog</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('categories', '/categories')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Category</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('shop', '/shop')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Brand</span>
-                  </button>
+                  </Button>
                 </li>
               </ul>
             </div>
 
             {/* Column 5: ACCOUNT & PORTALS */}
-            <div className="pb-3 border-b border-[#18777A]/45 md:pb-0 md:border-b-0 lg:px-5 lg:border-r lg:border-[#18777A]/60">
-              <button
+            <div className="pb-3 border-b border-primary/45 md:pb-0 md:border-b-0 lg:px-5 lg:border-r lg:border-primary/60">
+              <Button
                 type="button"
                 onClick={() => toggleMobileSection('account')}
                 aria-expanded={openMobileSections.account}
-                className="w-full md:hidden flex items-center justify-between min-h-[44px] py-1.5 text-left text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
+                variant="ghost" size="sm" className="w-full md:hidden justify-between uppercase"
               >
                 <span>Account &amp; Portals</span>
                 <ChevronDown
-                  className={`w-4 h-4 text-[#00C6B7] transition-transform duration-200 ${
-                    openMobileSections.account ? 'rotate-180' : ''
-                  }`}
+                  data-icon="inline-end" className={cn('transition-transform', openMobileSections.account ? 'rotate-180' : '')}
                   aria-hidden="true"
                 />
-              </button>
-              <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-white mb-3.5">
+              </Button>
+              <h3 className="hidden md:block text-xs font-bold uppercase tracking-wider text-brand-foreground mb-3.5">
                 Account &amp; Portals
               </h3>
               <ul
@@ -643,56 +637,56 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                 } md:block space-y-2.5 text-[13px]`}
               >
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('register', '/register')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Sign Up</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('login', '/login')}
-                    className="group inline-flex items-center gap-1.5 text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00C6B7] group-hover:text-[#00D6C7] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-primary transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Login</span>
-                  </button>
+                  </Button>
                 </li>
                 <li>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => onNavigatePage('become-a-seller', '/become-a-seller')}
-                    className="group inline-flex items-center gap-1.5 text-[#00D6C7] hover:text-white font-semibold transition-colors duration-200 text-left cursor-pointer py-0.5"
+                    variant="ghost" size="sm" className="group justify-start"
                   >
                     <ChevronRight
-                      className="w-3.5 h-3.5 text-[#00D6C7] group-hover:text-white shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      data-icon="inline-start" className="group-hover:text-brand-foreground transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                     <span>Become a Seller</span>
-                  </button>
+                  </Button>
                 </li>
               </ul>
             </div>
 
             {/* Column 6: CONTACT US */}
             <div className="lg:pl-6 space-y-3" data-testid="footer-contact-us-section">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-brand-foreground">
                 Contact Us
               </h3>
-              <div className="space-y-2.5 text-xs sm:text-[13px] text-[#E0EEEE]">
+              <div className="space-y-2.5 text-xs sm:text-[13px] text-brand-foreground/90">
                 <div data-testid="footer-company-address" className="flex items-start gap-2.5">
-                  <MapPin className="w-4 h-4 text-[#00C6B7] shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="leading-snug text-[#E0EEEE]">{resolvedAddress}</span>
+                  <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="leading-snug text-brand-foreground/90">{resolvedAddress}</span>
                 </div>
 
                 {footerContactPhone?.trim() &&
@@ -700,16 +694,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                     const telHref = buildSafeTelHref(footerContactPhone);
                     return (
                       <div data-testid="footer-contact-phone" className="flex items-start gap-2.5">
-                        <Phone className="w-4 h-4 text-[#00C6B7] shrink-0 mt-0.5" aria-hidden="true" />
+                        <Phone className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                         {telHref ? (
                           <a
                             href={telHref}
-                            className="text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 leading-snug"
+                            className="text-brand-foreground/90 hover:text-primary transition-colors duration-200 leading-snug"
                           >
                             {footerContactPhone.trim()}
                           </a>
                         ) : (
-                          <span className="leading-snug text-[#E0EEEE]">
+                          <span className="leading-snug text-brand-foreground/90">
                             {footerContactPhone.trim()}
                           </span>
                         )}
@@ -723,16 +717,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                       const mailtoHref = buildSafeMailtoHref(emailVal);
                       return (
                         <div key={`${emailVal}-${idx}`} className="flex items-start gap-2.5">
-                          <Mail className="w-4 h-4 text-[#00C6B7] shrink-0 mt-0.5" aria-hidden="true" />
+                          <Mail className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
                           {mailtoHref ? (
                             <a
                               href={mailtoHref}
-                              className="text-[#E0EEEE] hover:text-[#00D6C7] transition-colors duration-200 break-all leading-snug"
+                              className="text-brand-foreground/90 hover:text-primary transition-colors duration-200 break-all leading-snug"
                             >
                               {emailVal}
                             </a>
                           ) : (
-                            <span className="break-all leading-snug text-[#E0EEEE]">{emailVal}</span>
+                            <span className="break-all leading-snug text-brand-foreground/90">{emailVal}</span>
                           )}
                         </div>
                       );
@@ -742,8 +736,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
 
                 {resolvedHours && (
                   <div data-testid="footer-contact-hours" className="flex items-start gap-2.5">
-                    <Clock className="w-4 h-4 text-[#00C6B7] shrink-0 mt-0.5" aria-hidden="true" />
-                    <span className="leading-snug text-[#B7CECE]">{resolvedHours}</span>
+                    <Clock className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="leading-snug text-brand-foreground/80">{resolvedHours}</span>
                   </div>
                 )}
               </div>
@@ -779,14 +773,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
       {/* =====================================================================
           3. BOTTOM COPYRIGHT & PAYMENT METHODS BAR
          ===================================================================== */}
-      <div className="bg-[#00343A] border-t border-[#18777A]">
+      <div className="bg-brand border-t border-primary">
         <div
           data-testid="footer-bottom-bar"
           className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5 flex flex-col md:flex-row items-center justify-between gap-4 text-xs"
         >
           <div
             data-testid="footer-copyright-text"
-            className="text-[#E0EEEE] text-center md:text-left leading-relaxed"
+            className="text-brand-foreground/90 text-center md:text-left leading-relaxed"
           >
             {renderCopyrightWithTealHeart(resolvedCopyrightText)}
           </div>
@@ -795,11 +789,11 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
             aria-label="Accepted Payment Methods"
             className="flex flex-wrap items-center justify-center md:justify-end gap-4 sm:gap-5"
           >
-            <span className="hidden md:inline-block h-5 w-px bg-[#18777A]" aria-hidden="true" />
+            <span className="hidden md:inline-block h-5 w-px bg-primary" aria-hidden="true" />
 
             {/* bKash */}
             <div className="inline-flex items-center gap-1.5 select-none" aria-label="bKash">
-              <span className="text-[13px] font-bold tracking-tight text-white">
+              <span className="text-[13px] font-bold tracking-tight text-brand-foreground">
                 bKash
               </span>
               <svg viewBox="0 0 24 20" className="w-5 h-4 shrink-0" aria-hidden="true">
@@ -818,7 +812,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                   fill="#FFF200"
                 />
               </svg>
-              <span className="text-[13px] font-bold tracking-tight text-white">
+              <span className="text-[13px] font-bold tracking-tight text-brand-foreground">
                 Nagad
               </span>
             </div>
@@ -832,25 +826,25 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                 />
                 <circle cx="14" cy="9" r="1.6" fill="#FFFFFF" />
               </svg>
-              <span className="text-[13px] font-bold tracking-tight text-white">
+              <span className="text-[13px] font-bold tracking-tight text-brand-foreground">
                 Rocket
               </span>
             </div>
 
             {/* Bank Transfer */}
-            <div className="inline-flex items-center gap-1.5 select-none text-[#E0EEEE]" aria-label="Bank Transfer">
-              <Landmark className="w-4 h-4 text-[#00C6B7] shrink-0" aria-hidden="true" />
-              <span className="text-[12px] font-semibold tracking-tight text-white">
+            <div className="inline-flex items-center gap-1.5 select-none text-brand-foreground/90" aria-label="Bank Transfer">
+              <Landmark className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+              <span className="text-[12px] font-semibold tracking-tight text-brand-foreground">
                 Bank Transfer
               </span>
             </div>
 
             {/* SSLCommerz */}
             <div className="inline-flex items-center gap-1 select-none" aria-label="ssl commerce">
-              <span className="text-[12px] font-extrabold tracking-tight text-[#00D6C7] uppercase">
+              <span className="text-[12px] font-extrabold tracking-tight text-primary uppercase">
                 SSL
               </span>
-              <span className="text-[12px] font-semibold tracking-tight text-white">
+              <span className="text-[12px] font-semibold tracking-tight text-brand-foreground">
                 Commerce
               </span>
             </div>

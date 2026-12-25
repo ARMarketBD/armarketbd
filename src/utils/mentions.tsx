@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { OptimizedImage } from '../components/OptimizedImage';
+import { Button } from '../components/ui/button';
 
 export interface MentionUser {
   id: string;
@@ -103,17 +104,17 @@ export function renderTextWithMentions(
     const resolvedId = nameToIdMap[mentionName.toLowerCase()] || mentionName;
 
     parts.push(
-      <button
+      <Button
         key={`mention-${startIndex}-${mentionName}`}
         type="button"
         onClick={(e) => {
           e.stopPropagation();
           onSelectProfile(resolvedId);
         }}
-        className="text-[#008080] font-bold hover:underline bg-teal-50/80 px-1 py-0.5 rounded transition-colors cursor-pointer inline-block"
+        variant="secondary" size="sm"
       >
         {fullMatch}
-      </button>
+      </Button>
     );
 
     lastIndex = startIndex + fullMatch.length;
@@ -141,7 +142,7 @@ export const MentionInput: React.FC<MentionInputProps> = ({
   value,
   onChange,
   placeholder = 'What are you thinking? Type @ to mention...',
-  className = 'w-full p-3 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]/30',
+  className = 'w-full p-3 text-xs sm:text-sm bg-card border border-border rounded-xl focus:outline-none focus:border-primary focus:ring-1 focus:ring-ring/30',
   rows = 3,
   isSingleLine = false,
   onKeyDown,
@@ -292,14 +293,14 @@ export const MentionInput: React.FC<MentionInputProps> = ({
           data-position={dropdownPosition}
           role="listbox"
           aria-label="User mention suggestions"
-          className={`absolute ${positionClasses} bg-white border border-slate-200 rounded-xl shadow-2xl max-h-56 overflow-y-auto z-[90]`}
+          className={`absolute ${positionClasses} bg-card border border-border rounded-xl shadow-2xl max-h-56 overflow-y-auto z-[90]`}
         >
-          <div className="p-2.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between bg-slate-50/90 rounded-t-xl sticky top-0 backdrop-blur-xs">
-            <span className="flex items-center gap-1.5 text-[#008080]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#008080] animate-pulse" />
+          <div className="p-2.5 text-[10px] font-bold text-muted-foreground uppercase tracking-wider border-b border-border flex items-center justify-between bg-muted rounded-t-xl sticky top-0 backdrop-blur-xs">
+            <span className="flex items-center gap-1.5 text-primary">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
               Mention User or Merchant
             </span>
-            <span className="text-[9px] text-slate-400 font-normal">Press Enter or click to choose</span>
+            <span className="text-[9px] text-muted-foreground font-normal">Press Enter or click to choose</span>
           </div>
           {filteredUsers.slice(0, 6).map((u, idx) => (
             <button
@@ -313,10 +314,10 @@ export const MentionInput: React.FC<MentionInputProps> = ({
               }}
               onClick={() => handleSelectUser(u)}
               className={`w-full text-left px-3 py-2.5 transition-colors flex items-center gap-2.5 cursor-pointer ${
-                idx === selectedIndex ? 'bg-teal-50 text-[#008080]' : 'hover:bg-slate-50 text-slate-900'
+                idx === selectedIndex ? 'bg-primary/8 text-primary' : 'hover:bg-muted text-foreground'
               }`}
             >
-              <div className="w-7 h-7 rounded-full bg-teal-100 text-[#008080] font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
+              <div className="w-7 h-7 rounded-full bg-primary/14 text-primary font-bold text-xs flex items-center justify-center overflow-hidden shrink-0">
                 {u.avatar ? (
                   <OptimizedImage src={u.avatar} alt={u.name} className="w-full h-full object-cover" />
                 ) : (
@@ -325,7 +326,7 @@ export const MentionInput: React.FC<MentionInputProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold truncate">{u.store_name || u.name}</div>
-                <div className="text-[10px] text-slate-500 capitalize">{u.role}</div>
+                <div className="text-[10px] text-muted-foreground capitalize">{u.role}</div>
               </div>
             </button>
           ))}

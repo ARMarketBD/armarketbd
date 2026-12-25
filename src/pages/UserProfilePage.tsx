@@ -43,6 +43,12 @@ import { SellerLevelBadge } from '../components/SellerLevelBadge';
 import { renderTextWithMentions, MentionInput } from '../utils/mentions';
 import { PostImageLightbox } from '../components/PostImageLightbox';
 import { getGuestSessionId } from '../services/marketFeedApi';
+import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
+import { Input } from '../components/ui/input';
+import { NativeSelect, NativeSelectOption } from '../components/ui/native-select';
+import { Textarea } from '../components/ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
 
 interface ProfileSummary {
   id: string;
@@ -925,17 +931,17 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
   if (loading) {
     return (
-      <div className="min-h-[70vh] bg-[#F8FAFA] py-8 px-4">
+      <div className="min-h-[70vh] bg-muted/40 py-8 px-4">
         <div className="max-w-5xl mx-auto space-y-6 animate-pulse">
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
-            <div className="h-48 sm:h-64 bg-slate-200" />
+          <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
+            <div className="h-48 sm:h-64 bg-accent" />
             <div className="px-6 pb-6">
-              <div className="-mt-14 w-28 h-28 rounded-2xl bg-slate-300 border-4 border-white" />
-              <div className="mt-4 h-6 w-56 bg-slate-200 rounded" />
-              <div className="mt-2 h-4 w-40 bg-slate-100 rounded" />
+              <div className="-mt-14 w-28 h-28 rounded-2xl bg-muted-foreground/30 border-4 border-card" />
+              <div className="mt-4 h-6 w-56 bg-accent rounded" />
+              <div className="mt-2 h-4 w-40 bg-muted rounded" />
             </div>
           </div>
-          <div className="h-48 bg-white rounded-2xl border border-slate-200" />
+          <div className="h-48 bg-card rounded-2xl border border-border" />
         </div>
       </div>
     );
@@ -943,32 +949,31 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
   if (errorMsg || !profile) {
     return (
-      <div className="min-h-[70vh] bg-[#F8FAFA] py-12 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-xs space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
+      <div className="min-h-[70vh] bg-muted/40 py-12 px-4 flex items-center justify-center">
+        <div className="max-w-md w-full bg-card rounded-2xl border border-border p-8 text-center shadow-xs space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
             <Users className="w-7 h-7" />
           </div>
-          <h1 className="text-lg font-bold text-slate-900 font-display">Profile Unavailable</h1>
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <h1 className="text-lg font-bold text-foreground font-display">Profile Unavailable</h1>
+          <p className="text-xs text-muted-foreground leading-relaxed">
             {errorMsg || 'This profile could not be loaded.'}
           </p>
           <div className="flex items-center justify-center gap-3 pt-2">
             {!user && (
-              <button
+              <Button
                 type="button"
                 onClick={() => onOpenAuth('signin')}
-                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
               >
                 Sign In
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="button"
               onClick={() => onNavigatePage('home', '/')}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              variant="secondary"
             >
               Back to Marketplace
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -979,45 +984,45 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
     connectionModalTab === 'followers' ? followers : connectionModalTab === 'following' ? following : [];
 
   return (
-    <div className="min-h-[calc(100vh-160px)] bg-[#F8FAFA] py-6 sm:py-8">
+    <div className="min-h-[calc(100vh-160px)] bg-muted/40 py-6 sm:py-8">
       <div className="max-w-5xl mx-auto px-3 sm:px-6 space-y-6">
         {/* Top Utility Navigation Strip */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <button
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Button
               type="button"
               onClick={() => onNavigatePage('home', '/')}
-              className="hover:text-[#008080] transition-colors cursor-pointer font-medium"
+              variant="ghost" size="sm"
             >
               Marketplace
-            </button>
+            </Button>
             <span>/</span>
-            <span className="text-slate-900 font-semibold truncate max-w-[200px] sm:max-w-xs">
+            <span className="text-foreground font-semibold truncate max-w-[200px] sm:max-w-xs">
               {displayName}
             </span>
           </div>
 
           {user && (
-            <button
+            <Button
               type="button"
               onClick={handleNavigateBackToDashboard}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#008080] bg-white hover:bg-teal-50 border border-slate-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+              variant="outline" size="sm"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft data-icon="inline-start" />
               <span>Back to Dashboard</span>
-            </button>
+            </Button>
           )}
         </div>
 
         {/* Facebook-Style Profile Header Card */}
         <section
           aria-label="Profile header"
-          className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden"
+          className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden"
         >
           {/* Cover Photo Banner (Clean visual banner with no overlapping profile text) */}
           <div
             data-testid="profile-cover-banner"
-            className="relative w-full h-40 sm:h-56 md:h-64 bg-gradient-to-r from-[#004d4d] via-[#008080] to-[#0f766e] overflow-hidden"
+            className="relative w-full h-40 sm:h-56 md:h-64 bg-gradient-to-r from-brand via-brand-accent to-brand-accent overflow-hidden"
           >
             {profile.cover_photo && profile.cover_photo.trim() ? (
               <OptimizedImage
@@ -1035,11 +1040,11 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
           </div>
 
           {/* Identity & Follow Summary Section (Positioned cleanly below the cover photo) */}
-          <div className="px-4 sm:px-6 lg:px-8 pb-5 bg-white">
+          <div className="px-4 sm:px-6 lg:px-8 pb-5 bg-card">
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
               <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5 min-w-0">
                 {/* Only the Avatar overlaps the bottom-left edge of the cover photo */}
-                <div className="relative z-10 -mt-12 sm:-mt-14 w-24 h-24 sm:w-32 sm:h-32 rounded-2xl border-4 border-white shadow-lg bg-[#008080] text-white flex items-center justify-center overflow-hidden shrink-0">
+                <div className="relative z-10 -mt-12 sm:-mt-14 w-24 h-24 sm:w-32 sm:h-32 rounded-2xl border-4 border-primary-foreground shadow-lg bg-primary text-primary-foreground flex items-center justify-center overflow-hidden shrink-0">
                   {profile.avatar && profile.avatar.trim() ? (
                     <OptimizedImage
                       src={profile.avatar}
@@ -1060,7 +1065,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                   className="pt-1 sm:pt-4 min-w-0"
                 >
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 font-display tracking-tight truncate">
+                    <h1 className="text-xl sm:text-2xl font-extrabold text-foreground font-display tracking-tight truncate">
                       {displayName}
                     </h1>
                     {profile.role === 'seller' && (
@@ -1075,13 +1080,13 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                   </div>
 
                   {/* Clean Inline Typography Metadata (Zero-pill discipline) */}
-                  <div className="mt-1 flex items-center gap-2 flex-wrap text-xs text-slate-500 font-medium">
-                    <span className="text-[#008080] font-semibold">{roleLabel}</span>
+                  <div className="mt-1 flex items-center gap-2 flex-wrap text-xs text-muted-foreground font-medium">
+                    <span className="text-primary font-semibold">{roleLabel}</span>
                     {profile.address && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <MapPin className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                           <span>{profile.address}</span>
                         </span>
                       </>
@@ -1089,7 +1094,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     {(profile.shop_id || profile.customer_id) && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[11px] text-slate-500">
+                        <span className="font-mono text-[11px] text-muted-foreground">
                           {profile.shop_id || profile.customer_id}
                         </span>
                       </>
@@ -1097,34 +1102,34 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                   </div>
 
                   {/* Real Database Followers & Following Counts */}
-                  <div className="mt-2.5 flex items-center gap-3 text-xs sm:text-sm text-slate-600">
-                    <button
+                  <div className="mt-2.5 flex items-center gap-3 text-xs sm:text-sm text-muted-foreground">
+                    <Button
                       type="button"
                       onClick={() => setConnectionModalTab('followers')}
                       data-testid="profile-followers-trigger"
-                      className="inline-flex items-center gap-1.5 hover:text-[#008080] transition-colors cursor-pointer"
+                      variant="ghost" size="sm"
                     >
-                      <strong className="font-extrabold text-slate-900 tabular-nums">
+                      <strong className="font-extrabold text-foreground tabular-nums">
                         {followers.length}
                       </strong>
                       <span>Followers</span>
-                    </button>
+                    </Button>
 
-                    <span className="text-slate-300" aria-hidden="true">
+                    <span className="text-muted-foreground" aria-hidden="true">
                       ·
                     </span>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setConnectionModalTab('following')}
                       data-testid="profile-following-trigger"
-                      className="inline-flex items-center gap-1.5 hover:text-[#008080] transition-colors cursor-pointer"
+                      variant="ghost" size="sm"
                     >
-                      <strong className="font-extrabold text-slate-900 tabular-nums">
+                      <strong className="font-extrabold text-foreground tabular-nums">
                         {following.length}
                       </strong>
                       <span>Following</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -1133,36 +1138,31 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
               <div className="pt-1 sm:pt-4 flex items-center gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
                 {isOwnProfile ? (
                   <>
-                    <button
+                    <Button
                       type="button"
                       onClick={handleNavigateToProfileSettings}
-                      className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <Settings className="w-3.5 h-3.5" />
+                      <Settings data-icon="inline-start" />
                       <span>
                         {profile.role === 'seller' ? 'Shop Profile Settings' : 'Edit Profile'}
                       </span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       onClick={handleNavigateBackToDashboard}
-                      className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      variant="secondary"
                     >
-                      <LayoutDashboard className="w-3.5 h-3.5" />
+                      <LayoutDashboard data-icon="inline-start" />
                       <span>Dashboard</span>
-                    </button>
+                    </Button>
                   </>
                 ) : (
-                  <button
+                  <Button
                     type="button"
                     disabled={isFollowLoading}
                     onClick={handleToggleFollow}
                     data-testid="profile-follow-btn"
-                    className={`px-5 py-2.5 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60 ${
-                      isFollowingByViewer
-                        ? 'bg-teal-50 text-[#008080] border border-[#008080]/30 hover:bg-teal-100'
-                        : 'bg-[#008080] text-white hover:bg-[#006666] shadow-xs'
-                    }`}
+                    variant={isFollowingByViewer ? 'outline' : 'default'} size="lg"
                   >
                     {isFollowingByViewer ? (
                       <>
@@ -1175,14 +1175,14 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                         <span>Follow</span>
                       </>
                     )}
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
 
             {/* Bio / Store Description */}
             {bioText && (
-              <p className="mt-4 pt-4 border-t border-slate-100 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl">
+              <p className="mt-4 pt-4 border-t border-border text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-3xl">
                 {bioText}
               </p>
             )}
@@ -1192,60 +1192,52 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
           <div
             role="tablist"
             aria-label="Profile sections"
-            className="border-t border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center gap-6 bg-white"
+            className="border-t border-border px-4 sm:px-6 lg:px-8 flex items-center gap-6 bg-card"
           >
             {profile.role === 'seller' ? (
               <>
-                <button
+                <Button
                   type="button"
                   role="tab"
                   aria-selected={activeTab === 'store'}
                   onClick={() => setActiveTab('store')}
-                  className={`py-3.5 px-1 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                    activeTab === 'store'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                  variant={activeTab === 'store' ? 'outline' : 'ghost'} size="lg"
                 >
-                  <Store className="w-4 h-4" />
+                  <Store data-icon="inline-start" />
                   <span>Store</span>
                   <span className="text-xs font-semibold opacity-80 tabular-nums">
                     ({mappedProducts.length})
                   </span>
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
                   role="tab"
                   aria-selected={activeTab === 'post'}
                   onClick={() => setActiveTab('post')}
-                  className={`py-3.5 px-1 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                    activeTab === 'post'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                  variant={activeTab === 'post' ? 'outline' : 'ghost'} size="lg"
                 >
-                  <FileText className="w-4 h-4" />
+                  <FileText data-icon="inline-start" />
                   <span>Post</span>
                   <span className="text-xs font-semibold opacity-80 tabular-nums">
                     ({posts.length})
                   </span>
-                </button>
+                </Button>
               </>
             ) : (
-              <button
+              <Button
                 type="button"
                 role="tab"
                 aria-selected={true}
                 onClick={() => setActiveTab('post')}
-                className="py-3.5 px-1 text-xs sm:text-sm font-bold border-b-2 border-[#008080] text-[#008080] transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+                variant="outline" size="lg"
               >
-                <FileText className="w-4 h-4" />
+                <FileText data-icon="inline-start" />
                 <span>Post</span>
                 <span className="text-xs font-semibold opacity-80 tabular-nums">
                   ({posts.length})
                 </span>
-              </button>
+              </Button>
             )}
           </div>
         </section>
@@ -1257,13 +1249,13 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
             {isOwnProfile && user && (
               <div
                 data-testid="profile-post-composer"
-                className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5"
+                className="bg-card rounded-2xl border border-border shadow-2xs p-4 sm:p-5"
               >
                 {isPostingRestricted && (
-                  <div className="mb-3.5 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-xs text-amber-900">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="mb-3.5 p-3.5 bg-warning/8 border border-warning/30 rounded-xl flex items-start gap-3 text-xs text-warning">
+                    <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
                     <div className="flex-1">
-                      <p className="font-bold text-amber-950">
+                      <p className="font-bold text-warning">
                         {user?.is_banned
                           ? 'Account Banned'
                           : user?.is_suspended
@@ -1274,11 +1266,11 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                           ? 'Seller Account Locked'
                           : 'Merchant Approval Required'}
                       </p>
-                      <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                      <p className="text-[11px] text-warning mt-0.5 leading-relaxed">
                         {postRestrictionMessage}
                       </p>
                       {!user?.feed_restricted && !user?.is_suspended && !user?.is_banned && (
-                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-amber-700">
+                        <div className="flex items-center gap-2 mt-1.5 text-[10px] text-warning">
                           <span>
                             Status: <strong className="uppercase font-extrabold">{sellerStatus}</strong>
                           </span>
@@ -1291,7 +1283,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                 )}
 
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-sm border border-slate-200 overflow-hidden shrink-0">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-primary/14 text-primary flex items-center justify-center font-bold text-sm border border-border overflow-hidden shrink-0">
                     {profile.avatar && profile.avatar.trim() ? (
                       <OptimizedImage
                         src={profile.avatar}
@@ -1303,67 +1295,59 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       displayName.charAt(0).toUpperCase()
                     )}
                   </div>
-                  <button
+                  <Button
                     type="button"
                     disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('text')}
-                    className={`w-full text-left px-4 py-2.5 text-xs sm:text-sm rounded-full border transition-all shadow-2xs ${
-                      isPostingRestricted
-                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-75'
-                        : 'text-slate-500 bg-slate-50 hover:bg-slate-100/80 border-slate-200/80 cursor-pointer hover:border-[#008080]/40'
-                    }`}
+                    variant="outline" size="lg" className="w-full justify-start"
                     title={isPostingRestricted ? postRestrictionMessage : 'Create a post'}
                   >
                     {isPostingRestricted
                       ? postRestrictionMessage || 'Post creation disabled...'
                       : 'Start a post, share bulk inquiry, or review a seller...'}
-                  </button>
+                  </Button>
                 </div>
 
                 {/* Creator Shortcut Action Buttons */}
-                <div className="grid grid-cols-2 gap-2 mt-3.5 pt-3 border-t border-slate-100">
+                <div className="grid grid-cols-2 gap-2 mt-3.5 pt-3 border-t border-border">
                   <button
                     type="button"
                     disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('photo')}
                     className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap ${
                       isPostingRestricted
-                        ? 'text-slate-400 opacity-50 cursor-not-allowed'
-                        : 'text-slate-700 hover:bg-teal-50 hover:text-[#008080] cursor-pointer'
+                        ? 'text-muted-foreground opacity-50 cursor-not-allowed'
+                        : 'text-foreground hover:bg-primary/8 hover:text-primary cursor-pointer'
                     }`}
                     title={isPostingRestricted ? postRestrictionMessage : 'Add Photo'}
                   >
-                    <ImageIcon className="w-4 h-4 text-[#008080]" />
+                    <ImageIcon className="w-4 h-4 text-primary" />
                     <span>Photo</span>
                   </button>
 
-                  <button
+                  <Button
                     type="button"
                     disabled={isPostingRestricted}
                     onClick={() => handleOpenCreateModal('article')}
-                    className={`flex items-center justify-center gap-2 py-2 px-2 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap ${
-                      isPostingRestricted
-                        ? 'text-slate-400 opacity-50 cursor-not-allowed'
-                        : 'text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'
-                    }`}
+                    variant="ghost"
                     title={isPostingRestricted ? postRestrictionMessage : 'Write Article'}
                   >
-                    <FileText className="w-4 h-4 text-indigo-600" />
+                    <FileText data-icon="inline-start" />
                     <span>Write article</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
 
             {posts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200/90 p-10 text-center shadow-2xs space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
+              <div className="bg-card rounded-2xl border border-border p-10 text-center shadow-2xs space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
                   <MessageSquare className="w-6 h-6" />
                 </div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                <h2 className="text-sm sm:text-base font-bold text-foreground">
                   No Market Feed posts yet
                 </h2>
-                <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
                   {isOwnProfile
                     ? 'You have not published any Market Feed posts yet. Use the post composer above to share product updates, wholesale offers, or trade discussions.'
                     : `${displayName} has not published any posts in the Market Feed yet.`}
@@ -1395,12 +1379,12 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                   return (
                     <article
                       key={post.id}
-                      className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs"
+                      className="bg-card rounded-2xl border border-border shadow-2xs"
                     >
                       {/* Post Header */}
                       <div className="p-4 sm:p-5 pb-3 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="w-11 h-11 rounded-full bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-sm border border-slate-200 overflow-hidden shrink-0">
+                          <div className="w-11 h-11 rounded-full bg-primary/14 text-primary flex items-center justify-center font-bold text-sm border border-border overflow-hidden shrink-0">
                             {profile.avatar && profile.avatar.trim() ? (
                               <OptimizedImage
                                 src={profile.avatar}
@@ -1414,7 +1398,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-sm font-bold text-slate-900 truncate">
+                              <span className="text-sm font-bold text-foreground truncate">
                                 {displayName}
                               </span>
                               {profile.role === 'seller' && (
@@ -1427,14 +1411,14 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                 />
                               )}
                             </div>
-                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 flex-wrap">
+                            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5 flex-wrap">
                               <span>{formatPostTimeAgo(post.created_at)}</span>
                               <span aria-hidden="true">·</span>
-                              <Globe className="w-3 h-3 text-slate-400" aria-label="Public" />
+                              <Globe className="w-3 h-3 text-muted-foreground" aria-label="Public" />
                               {post.group && post.group !== 'General Discussion' && (
                                 <>
                                   <span aria-hidden="true">·</span>
-                                  <span className="font-semibold text-[#008080]">{post.group}</span>
+                                  <span className="font-semibold text-primary">{post.group}</span>
                                 </>
                               )}
                             </div>
@@ -1443,7 +1427,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
                         {/* Header Right Action: 3-Dot Menu */}
                         <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <button
+                          <Button
                             type="button"
                             aria-label="Post actions"
                             aria-expanded={actionMenuPostId === post.id}
@@ -1451,54 +1435,50 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                             onClick={() =>
                               setActionMenuPostId(actionMenuPostId === post.id ? null : post.id)
                             }
-                            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                              actionMenuPostId === post.id
-                                ? 'bg-slate-100 text-slate-900'
-                                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-50'
-                            }`}
+                            variant={actionMenuPostId === post.id ? 'secondary' : 'ghost'} size="icon-sm"
                           >
-                            <MoreHorizontal className="w-5 h-5" />
-                          </button>
+                            <MoreHorizontal />
+                          </Button>
 
                           {actionMenuPostId === post.id && (
                             <div
                               role="menu"
-                              className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-30 overflow-hidden"
+                              className="absolute right-0 mt-2 w-48 bg-card rounded-xl shadow-xl border border-border z-30 overflow-hidden"
                             >
                               {canManagePost ? (
                                 <>
-                                  <button
+                                  <Button
                                     type="button"
                                     role="menuitem"
                                     onClick={() => handleOpenEditModal(post)}
-                                    className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer border-b border-slate-50"
+                                    variant="outline" size="lg" className="w-full justify-start"
                                   >
-                                    <Pencil className="w-4 h-4 text-[#008080]" />
+                                    <Pencil data-icon="inline-start" />
                                     <span>Edit Post</span>
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button
                                     type="button"
                                     role="menuitem"
                                     onClick={() => {
                                       setActionMenuPostId(null);
                                       setDeletingPostId(post.id);
                                     }}
-                                    className="w-full text-left px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                    variant="destructive" size="lg" className="w-full justify-start"
                                   >
-                                    <Trash2 className="w-4 h-4 text-rose-600" />
+                                    <Trash2 data-icon="inline-start" />
                                     <span>Delete Post</span>
-                                  </button>
+                                  </Button>
                                 </>
                               ) : (
-                                <button
+                                <Button
                                   type="button"
                                   role="menuitem"
                                   onClick={() => handleOpenReportPostModal(post)}
-                                  className="w-full text-left px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                  variant="ghost" size="lg" className="w-full justify-start"
                                 >
-                                  <Flag className="w-4 h-4 text-rose-500" />
+                                  <Flag data-icon="inline-start" />
                                   <span>Report Post</span>
-                                </button>
+                                </Button>
                               )}
                             </div>
                           )}
@@ -1508,17 +1488,17 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       {/* Post Body */}
                       <div className="px-4 sm:px-5 pb-3 space-y-2">
                         {post.article_title && (
-                          <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                          <h3 className="text-sm sm:text-base font-bold text-foreground leading-snug">
                             {post.article_title}
                           </h3>
                         )}
                         {fullText && (
-                          <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                          <div className="text-xs sm:text-sm text-foreground leading-relaxed whitespace-pre-line">
                             {shouldTruncate && !isExpanded
                               ? renderTextWithMentions(`${fullText.slice(0, 240)}... `, (id) => onNavigatePage('user-profile', `/profile/${encodeURIComponent(id)}`))
                               : renderTextWithMentions(fullText, (id) => onNavigatePage('user-profile', `/profile/${encodeURIComponent(id)}`))}
                             {shouldTruncate && (
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() =>
                                   setExpandedPosts((prev) => ({
@@ -1526,10 +1506,10 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                     [post.id]: !isExpanded,
                                   }))
                                 }
-                                className="font-bold text-[#008080] hover:underline cursor-pointer ml-1 inline-block"
+                                variant="link" size="sm" className="ml-1"
                               >
                                 {isExpanded ? 'show less' : '...see more'}
-                              </button>
+                              </Button>
                             )}
                           </div>
                         )}
@@ -1537,7 +1517,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
                       {/* Attached Post Images */}
                       {gallery.length > 1 ? (
-                        <div className="grid grid-cols-2 gap-1 bg-slate-100 border-y border-slate-100">
+                        <div className="grid grid-cols-2 gap-1 bg-muted border-y border-border">
                           {gallery.slice(0, 4).map((imgSrc, imgIdx) => {
                             const extraCount = gallery.length - 4;
                             return (
@@ -1552,7 +1532,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                   })
                                 }
                                 aria-label={`View post photo ${imgIdx + 1} in full view`}
-                                className={`relative overflow-hidden bg-slate-900 cursor-zoom-in text-left block w-full ${
+                                className={`relative overflow-hidden bg-black cursor-zoom-in text-left block w-full ${
                                   gallery.length === 3 && imgIdx === 0
                                     ? 'col-span-2 max-h-72'
                                     : 'h-56'
@@ -1565,7 +1545,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                   className="w-full h-full object-cover"
                                 />
                                 {imgIdx === 3 && extraCount > 0 && (
-                                  <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-white text-lg font-extrabold tabular-nums">
+                                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-lg font-extrabold tabular-nums">
                                     +{extraCount}
                                   </div>
                                 )}
@@ -1584,7 +1564,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                             })
                           }
                           aria-label="View post photo in full view"
-                          className="block w-full relative bg-slate-950 overflow-hidden max-h-[460px] border-y border-slate-100 cursor-zoom-in"
+                          className="block w-full relative bg-black overflow-hidden max-h-[460px] border-y border-border cursor-zoom-in"
                         >
                           <OptimizedImage
                             src={gallery[0]}
@@ -1596,11 +1576,11 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       ) : null}
 
                       {/* Engagement Summary & Action Row */}
-                      <div className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-xs text-slate-500 border-b border-slate-100">
-                        <span className="tabular-nums font-medium text-slate-600">
+                      <div className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-xs text-muted-foreground border-b border-border">
+                        <span className="tabular-nums font-medium text-muted-foreground">
                           {isLiked ? 1 : 0} likes
                         </span>
-                        <button
+                        <Button
                           type="button"
                           onClick={() =>
                             setOpenCommentsPostId((prev) => ({
@@ -1608,27 +1588,23 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                               [post.id]: !prev[post.id],
                             }))
                           }
-                          className="hover:text-[#008080] transition-colors cursor-pointer tabular-nums"
+                          variant="ghost" size="sm"
                         >
                           {commentsList.length} comments
-                        </button>
+                        </Button>
                       </div>
 
                       <div className="px-2 sm:px-4 py-1.5 grid grid-cols-3 gap-1">
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleToggleLikePost(post.id)}
-                          className={`py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                            isLiked
-                              ? 'text-[#008080] bg-teal-50/70'
-                              : 'text-slate-600 hover:bg-slate-50'
-                          }`}
+                          variant={isLiked ? 'secondary' : 'ghost'}
                         >
-                          <ThumbsUp className={`w-4 h-4 ${isLiked ? 'fill-[#008080]' : ''}`} />
+                          <ThumbsUp data-icon="inline-start" className={cn(isLiked ? 'fill-primary' : '')} />
                           <span>Like</span>
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() =>
                             setOpenCommentsPostId((prev) => ({
@@ -1636,30 +1612,30 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                               [post.id]: !prev[post.id],
                             }))
                           }
-                          className="py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                          variant="ghost"
                         >
-                          <MessageSquare className="w-4 h-4" />
+                          <MessageSquare data-icon="inline-start" />
                           <span>Comment</span>
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleSharePost(post.id)}
-                          className="py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                          variant="ghost"
                         >
-                          <Share2 className="w-4 h-4" />
+                          <Share2 data-icon="inline-start" />
                           <span>Share</span>
-                        </button>
+                        </Button>
                       </div>
 
                       {/* Expandable Comments Section */}
                       {isCommentsOpen && (
-                        <div className="px-4 sm:px-5 py-3 bg-slate-50/70 border-t border-slate-100 space-y-3 rounded-b-2xl">
+                        <div className="px-4 sm:px-5 py-3 bg-muted border-t border-border space-y-3 rounded-b-2xl">
                           {commentsList.map((comment) => {
                             const canDelete = Boolean(user && comment.user_id === user.id);
                             return (
                               <div key={comment.id} className="flex items-start gap-2.5">
-                                <div className="w-7 h-7 rounded-full bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-[11px] overflow-hidden shrink-0">
+                                <div className="w-7 h-7 rounded-full bg-primary/14 text-primary flex items-center justify-center font-bold text-[11px] overflow-hidden shrink-0">
                                   {comment.author_avatar && comment.author_avatar.trim() ? (
                                     <OptimizedImage
                                       src={comment.author_avatar}
@@ -1671,9 +1647,9 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                     (comment.author_name || 'M').charAt(0).toUpperCase()
                                   )}
                                 </div>
-                                <div className="flex-1 min-w-0 bg-white border border-slate-200/80 rounded-xl px-3 py-2">
+                                <div className="flex-1 min-w-0 bg-card border border-border rounded-xl px-3 py-2">
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className="text-xs font-bold text-slate-900 truncate inline-flex items-center gap-1">
+                                    <span className="text-xs font-bold text-foreground truncate inline-flex items-center gap-1">
                                       <span className="truncate">{comment.author_name}</span>
                                       <SellerLevelBadge
                                         sellerId={comment.user_id}
@@ -1684,22 +1660,22 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                                       />
                                     </span>
                                     <div className="flex items-center gap-2 shrink-0">
-                                      <span className="text-[10px] text-slate-400">
+                                      <span className="text-[10px] text-muted-foreground">
                                         {formatPostTimeAgo(comment.created_at)}
                                       </span>
                                       {canDelete && (
-                                        <button
+                                        <Button
                                           type="button"
                                           onClick={() => handleDeleteComment(post.id, comment.id)}
-                                          className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                                          variant="ghost" size="icon" aria-label="Delete comment"
                                           title="Delete comment"
                                         >
-                                          <Trash2 className="w-3 h-3" />
-                                        </button>
+                                          <Trash2 />
+                                        </Button>
                                       )}
                                     </div>
                                   </div>
-                                  <div className="text-xs text-slate-700 mt-0.5 break-words">
+                                  <div className="text-xs text-foreground mt-0.5 break-words">
                                     {renderTextWithMentions(comment.content, (id) => onNavigatePage('user-profile', `/profile/${encodeURIComponent(id)}`))}
                                   </div>
                                 </div>
@@ -1727,16 +1703,16 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                               placeholder={
                                 user ? 'Write a comment...' : 'Sign in to write a comment...'
                               }
-                              className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#008080]"
+                              className="flex-1 px-3 py-2 text-xs rounded-xl border border-border bg-card focus:outline-none focus:border-primary"
                             />
-                            <button
+                            <Button
                               type="button"
                               disabled={submittingCommentPostId === post.id}
                               onClick={() => handleAddComment(post.id)}
-                              className="px-3 py-2 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 shrink-0"
+                              size="icon"
                             >
-                              <Send className="w-3.5 h-3.5" />
-                            </button>
+                              <Send />
+                            </Button>
                           </div>
                         </div>
                       )}
@@ -1752,14 +1728,14 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
         {activeTab === 'store' && (
           <section aria-label="User Store products" className="space-y-4">
             {mappedProducts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200/90 p-10 text-center shadow-2xs space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
+              <div className="bg-card rounded-2xl border border-border p-10 text-center shadow-2xs space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
                   <Store className="w-6 h-6" />
                 </div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                <h2 className="text-sm sm:text-base font-bold text-foreground">
                   No products listed in Store yet
                 </h2>
-                <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
+                <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
                   {profile.role === 'seller'
                     ? isOwnProfile
                       ? 'You have not listed any active products for sale yet. Add products from your Seller Dashboard to showcase them in your Store tab.'
@@ -1767,14 +1743,13 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     : `${displayName} is a marketplace member and has not added any products for sale.`}
                 </p>
                 {isOwnProfile && profile.role === 'seller' && (
-                  <button
+                  <Button
                     type="button"
                     onClick={handleNavigateBackToDashboard}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <LayoutDashboard className="w-3.5 h-3.5" />
+                    <LayoutDashboard data-icon="inline-start" />
                     <span>Manage Store Products</span>
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : (
@@ -1796,56 +1771,47 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
       {/* ================= FOLLOWERS / FOLLOWING MODAL ================= */}
       {connectionModalTab && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-2xs flex items-center justify-center p-4"
-          onClick={() => setConnectionModalTab(null)}
-        >
-          <div
-            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
-            onClick={(e) => e.stopPropagation()}
+        <Dialog open onOpenChange={(open) => !open && setConnectionModalTab(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="p-0 sm:max-w-md overflow-hidden flex flex-col max-h-[80vh] gap-0"
           >
+            <DialogTitle className="sr-only">Followers and following</DialogTitle>
             {/* Modal Header with Tab Switch */}
-            <div className="px-5 pt-4 pb-0 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div className="px-5 pt-4 pb-0 border-b border-border flex items-center justify-between gap-2">
               <div className="flex items-center gap-5">
-                <button
+                <Button
                   type="button"
                   onClick={() => setConnectionModalTab('followers')}
-                  className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-                    connectionModalTab === 'followers'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                  variant={connectionModalTab === 'followers' ? 'outline' : 'ghost'} size="sm"
                 >
                   Followers ({followers.length})
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => setConnectionModalTab('following')}
-                  className={`pb-3 text-xs sm:text-sm font-bold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-                    connectionModalTab === 'following'
-                      ? 'border-[#008080] text-[#008080]'
-                      : 'border-transparent text-slate-500 hover:text-slate-800'
-                  }`}
+                  variant={connectionModalTab === 'following' ? 'outline' : 'ghost'} size="sm"
                 >
                   Following ({following.length})
-                </button>
+                </Button>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setConnectionModalTab(null)}
-                className="p-1.5 mb-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
+                variant="ghost" size="icon-sm" className="mb-2"
                 aria-label="Close modal"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             {/* Modal List Body */}
-            <div className="p-4 overflow-y-auto divide-y divide-slate-100">
+            <div className="p-4 overflow-y-auto divide-y divide-border">
               {connectionList.length === 0 ? (
                 <div className="py-10 text-center space-y-2">
-                  <Users className="w-8 h-8 text-slate-300 mx-auto" />
-                  <p className="text-xs font-semibold text-slate-600">
+                  <Users className="w-8 h-8 text-muted-foreground mx-auto" />
+                  <p className="text-xs font-semibold text-muted-foreground">
                     {connectionModalTab === 'followers'
                       ? 'No followers yet.'
                       : 'Not following anyone yet.'}
@@ -1865,7 +1831,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       }}
                       className="flex items-center gap-3 min-w-0 text-left group cursor-pointer flex-1"
                     >
-                      <div className="w-10 h-10 rounded-full bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-slate-200">
+                      <div className="w-10 h-10 rounded-full bg-primary/14 text-primary flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-border">
                         {item.avatar && item.avatar.trim() ? (
                           <OptimizedImage
                             src={item.avatar}
@@ -1879,7 +1845,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1">
-                          <span className="text-xs font-bold text-slate-900 group-hover:text-[#008080] truncate transition-colors">
+                          <span className="text-xs font-bold text-foreground group-hover:text-primary truncate transition-colors">
                             {item.name}
                           </span>
                           {item.role === 'seller' && (
@@ -1892,7 +1858,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                             />
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-[11px] text-muted-foreground truncate">
                           {item.role === 'seller'
                             ? item.business_type || 'Merchant'
                             : 'Marketplace Member'}
@@ -1901,42 +1867,39 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     </button>
 
                     {isOwnProfile && connectionModalTab === 'following' && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleUnfollowFromModal(item.id, item.name)}
-                        className="px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        variant="secondary" size="sm"
                       >
                         Unfollow
-                      </button>
+                      </Button>
                     )}
                   </div>
                 ))
               )}
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
       {/* ================= CREATE / EDIT MARKET FEED POST MODAL ================= */}
       {isCreateModalOpen && (isOwnProfile || Boolean(editingPostId)) && user && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={editingPostId ? 'Edit Market Feed post' : 'Create Market Feed post'}
-        >
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => {
+        <Dialog open onOpenChange={(open) => {
+            if (!open) {
               setIsCreateModalOpen(false);
               setEditingPostId(null);
-            }}
-          />
-
-          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden z-10 p-6">
+            }
+          }}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-lg p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <DialogTitle className="sr-only">{editingPostId ? 'Edit Market Feed post' : 'Create Market Feed post'}</DialogTitle>
             {/* Header */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-teal-100 text-[#008080] flex items-center justify-center font-bold text-xs border border-slate-200 overflow-hidden shrink-0">
+                <div className="w-10 h-10 rounded-full bg-primary/14 text-primary flex items-center justify-center font-bold text-xs border border-border overflow-hidden shrink-0">
                   {profile.avatar && profile.avatar.trim() ? (
                     <OptimizedImage
                       src={profile.avatar}
@@ -1949,32 +1912,32 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                   )}
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">{displayName}</h3>
-                  <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                    <Globe className="w-3 h-3 text-slate-400" />
+                  <p className="text-sm font-bold text-foreground">{displayName}</p>
+                  <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <Globe className="w-3 h-3 text-muted-foreground" />
                     <span>{editingPostId ? 'Edit Market Feed post' : 'Post to Market Feed'}</span>
                   </div>
                 </div>
               </div>
 
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   setIsCreateModalOpen(false);
                   setEditingPostId(null);
                 }}
                 aria-label="Close create post modal"
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             {/* Form */}
             <form onSubmit={handleCreatePostSubmit} className="space-y-4 pt-4">
               {showArticleTitleField ? (
                 <div>
-                  <input
+                  <Input
                     type="text"
                     value={newArticleTitle}
                     onChange={(e) => {
@@ -1982,18 +1945,17 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       if (postValidationError) setPostValidationError(null);
                     }}
                     placeholder="Headline / Article title (optional)"
-                    className="w-full text-sm font-semibold text-slate-900 placeholder-slate-400 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15"
                   />
                 </div>
               ) : (
                 <div className="flex justify-end -mb-2">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setShowArticleTitleField(true)}
-                    className="text-[11px] font-semibold text-[#008080] hover:underline cursor-pointer"
+                    variant="link" size="sm"
                   >
                     + Add headline
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -2006,16 +1968,16 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     if (postValidationError) setPostValidationError(null);
                   }}
                   placeholder="What do you want to talk about? Share trade updates or sourcing requests..."
-                  className="w-full text-sm text-slate-800 placeholder-slate-400 border border-slate-200 rounded-xl p-3.5 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15 resize-y bg-white"
+                  className="w-full text-sm text-foreground placeholder:text-muted-foreground border border-border rounded-xl p-3.5 focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/15 resize-y bg-card"
                 />
               </div>
 
               {postValidationError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2"
+                  className="p-3 rounded-xl bg-destructive/8 border border-destructive/30 text-destructive text-xs font-semibold flex items-start gap-2"
                 >
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
                   <span>{postValidationError}</span>
                 </div>
               )}
@@ -2023,11 +1985,11 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
               {/* Multiple Images Upload (Images Only, Auto AVIF/WebP) */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                    <ImageIcon className="w-4 h-4 text-[#008080]" />
+                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4 text-primary" />
                     <span>Upload Photos ({newImageUrls.length}/8)</span>
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-muted-foreground">
                     All image formats · Auto AVIF/WebP
                   </span>
                 </div>
@@ -2035,8 +1997,8 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                 <label
                   className={`flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border border-dashed transition-colors text-xs font-semibold ${
                     newImageUrls.length >= 8 || isUploadingFeedImages
-                      ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
-                      : 'border-teal-300 bg-teal-50/40 hover:bg-teal-50 text-[#008080] cursor-pointer'
+                      ? 'border-border bg-muted text-muted-foreground cursor-not-allowed'
+                      : 'border-primary/30 bg-primary/4 hover:bg-primary/8 text-primary cursor-pointer'
                   }`}
                 >
                   <Upload className="w-4 h-4" />
@@ -2062,7 +2024,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     {newImageUrls.map((url, idx) => (
                       <div
                         key={`${url}-${idx}`}
-                        className="relative group h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100"
+                        className="relative group h-20 rounded-xl overflow-hidden border border-border bg-muted"
                       >
                         <OptimizedImage
                           src={url}
@@ -2070,14 +2032,14 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                           sizes="120px"
                           className="w-full h-full object-cover"
                         />
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleRemoveUploadedImage(idx)}
                           aria-label={`Remove image ${idx + 1}`}
-                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                          variant="ghost" size="icon-xs" className="absolute top-1 right-1 rounded-full"
                         >
-                          <X className="w-3 h-3" />
-                        </button>
+                          <X />
+                        </Button>
                       </div>
                     ))}
                   </div>
@@ -2085,31 +2047,30 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
               </div>
 
               {/* Submit Row */}
-              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <ShieldCheck className="w-4 h-4 text-[#008080]" />
+              <div className="flex items-center justify-between pt-3 border-t border-border">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <ShieldCheck className="w-4 h-4 text-primary" />
                   <span>Verified Market Feed Post</span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => {
                       setIsCreateModalOpen(false);
                       setEditingPostId(null);
                     }}
-                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                    variant="ghost"
                   >
                     Cancel
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="submit"
                     disabled={
                       (!editingPostId && isPostingRestricted) ||
                       isUploadingFeedImages ||
                       isSubmittingPost
                     }
-                    className="px-5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl shadow-md shadow-[#008080]/20 transition-all cursor-pointer whitespace-nowrap"
                   >
                     {isSubmittingPost
                       ? editingPostId
@@ -2118,139 +2079,128 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                       : editingPostId
                       ? 'Save Changes'
                       : 'Post to Feed'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* ================= DELETE POST CONFIRMATION MODAL ================= */}
       {deletingPostId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Delete post confirmation"
-        >
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => !isDeletingPost && setDeletingPostId(null)}
-          />
-          <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 z-10 space-y-4">
+        <Dialog open onOpenChange={(open) => !open && !isDeletingPost && setDeletingPostId(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-sm p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-destructive/8 text-destructive flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-bold text-slate-900">Delete Post?</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                <DialogTitle className="text-sm font-bold text-foreground">Delete Post?</DialogTitle>
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                   Are you sure you want to delete this post? It will be permanently removed from your profile and the Market Feed.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 disabled={isDeletingPost}
                 onClick={() => setDeletingPostId(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={isDeletingPost}
                 onClick={handleConfirmDeletePost}
-                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+                variant="destructive"
               >
                 {isDeletingPost ? 'Deleting...' : 'Confirm Delete'}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* ================= REPORT POST MODAL ================= */}
       {reportingPost && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Report post"
-        >
-          <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => !isSubmittingPostReport && setReportingPost(null)}
-          />
-          <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 z-10">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <Dialog open onOpenChange={(open) => !open && !isSubmittingPostReport && setReportingPost(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2">
-                <Flag className="w-4 h-4 text-rose-500" />
-                <h3 className="text-sm font-bold text-slate-900">Report Post</h3>
+                <Flag className="w-4 h-4 text-destructive" />
+                <DialogTitle className="text-sm font-bold text-foreground">Report Post</DialogTitle>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setReportingPost(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                variant="ghost" size="icon-sm"
                 aria-label="Close report modal"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <form onSubmit={handleSubmitPostReport} className="space-y-4 pt-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 block">
+                <label className="text-xs font-semibold text-foreground block">
                   Reason
                 </label>
-                <select
+                <NativeSelect
                   value={postReportReason}
                   onChange={(e) => setPostReportReason(e.target.value)}
-                  className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl px-3 py-2.5 bg-white focus:outline-none focus:border-[#008080]"
+                  className="w-full"
                 >
                   {MARKET_FEED_REPORT_REASONS.map((reason) => (
-                    <option key={reason} value={reason}>
+                    <NativeSelectOption key={reason} value={reason}>
                       {reason}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 block">
+                <label className="text-xs font-semibold text-foreground block">
                   Additional Details (optional)
                 </label>
-                <textarea
+                <Textarea
                   rows={3}
                   value={postReportDetails}
                   onChange={(e) => setPostReportDetails(e.target.value)}
                   placeholder="Provide any context for Super Admin moderation..."
-                  className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-[#008080] resize-y"
                 />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">
-                <button
+                <Button
                   type="button"
                   onClick={() => setReportingPost(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                  variant="ghost"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={isSubmittingPostReport}
-                  className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl cursor-pointer disabled:opacity-60"
+                  variant="destructive"
                 >
                   {isSubmittingPostReport ? 'Submitting...' : 'Submit Report'}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {lightboxState && (

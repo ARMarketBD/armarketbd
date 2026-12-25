@@ -17,6 +17,10 @@ import {
 import { adminApi, PlatformSettings } from '../../../services/adminApi';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { cn } from '../../../lib/utils';
+import { Textarea } from '../../ui/textarea';
 
 interface WebsiteSeoViewProps {
   initialSubTab?: 'general-identity' | 'xml-sitemap' | 'robots-txt';
@@ -158,82 +162,69 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
               Platform & System Settings
             </span>
           </div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Globe className="w-5 h-5 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+            <Globe className="w-5 h-5 text-primary" />
             Website & SEO Configuration
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Configure site branding identity, automated XML sitemap generation, and search engine crawler instructions.
           </p>
         </div>
 
         {/* 3 Sub-Setting Buttons as requested in prompt */}
-        <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200">
-          <button
+        <div className="flex items-center p-1 bg-muted rounded-xl border border-border">
+          <Button
             type="button"
             onClick={() => setActiveSubTab('general-identity')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeSubTab === 'general-identity'
-                ? 'bg-white text-[#008080] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            variant={activeSubTab === 'general-identity' ? 'outline' : 'ghost'} size="sm"
           >
-            <Compass className="w-3.5 h-3.5" />
+            <Compass data-icon="inline-start" />
             <span>General Identity</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
             onClick={() => setActiveSubTab('xml-sitemap')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeSubTab === 'xml-sitemap'
-                ? 'bg-white text-[#008080] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            variant={activeSubTab === 'xml-sitemap' ? 'outline' : 'ghost'} size="sm"
           >
-            <FileCode className="w-3.5 h-3.5" />
+            <FileCode data-icon="inline-start" />
             <span>XML Sitemap</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
             onClick={() => setActiveSubTab('robots-txt')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeSubTab === 'robots-txt'
-                ? 'bg-white text-[#008080] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            variant={activeSubTab === 'robots-txt' ? 'outline' : 'ghost'} size="sm"
           >
-            <ScrollText className="w-3.5 h-3.5" />
+            <ScrollText data-icon="inline-start" />
             <span>Robots.txt Protocol</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Sub-Setting 1: General Identity */}
       {activeSubTab === 'general-identity' && (
-        <form onSubmit={handleSaveGeneralIdentity} className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <form onSubmit={handleSaveGeneralIdentity} className="bg-card rounded-2xl border border-border shadow-xs p-6 space-y-5">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">General Platform Identity</h3>
-              <p className="text-xs text-slate-500">Configure marketplace title, branding names, contact coordinates, and footer metadata.</p>
+              <h3 className="font-bold text-foreground text-sm">General Platform Identity</h3>
+              <p className="text-xs text-muted-foreground">Configure marketplace title, branding names, contact coordinates, and footer metadata.</p>
             </div>
             {canEdit && (
-              <button
+              <Button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <Save className="w-3.5 h-3.5" />
+                <Save data-icon="inline-start" />
                 <span>{saving ? 'Saving...' : 'Save Identity'}</span>
-              </button>
+              </Button>
             )}
           </div>
 
@@ -241,28 +232,26 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-foreground mb-1">
                 Website Brand Title
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={siteTitle}
                 onChange={(e) => setSiteTitle(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 placeholder="AR Market BD"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-foreground mb-1">
                 Marketplace Tagline
               </label>
-              <input
+              <Input
                 type="text"
                 value={siteTagline}
                 onChange={(e) => setSiteTagline(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 placeholder="Wholesale, Retail & Import"
               />
             </div>
@@ -270,28 +259,26 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-foreground mb-1">
                 Official Support Email
               </label>
-              <input
+              <Input
                 type="email"
                 required
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 placeholder="support@armarket.com"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-foreground mb-1">
                 Emergency Support Hotline
               </label>
-              <input
+              <Input
                 type="text"
                 value={supportHotline}
                 onChange={(e) => setSupportHotline(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 placeholder="+880 1711-000000"
               />
             </div>
@@ -299,27 +286,25 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-foreground mb-1">
                 Headquarters Address
               </label>
-              <input
+              <Input
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 placeholder="Dhaka, Bangladesh"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-foreground mb-1">
                 Copyright Notice
               </label>
-              <input
+              <Input
                 type="text"
                 value={copyright}
                 onChange={(e) => setCopyright(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080]"
                 placeholder="© 2026 AR Market BD"
               />
             </div>
@@ -330,81 +315,80 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
       {/* Sub-Setting 2: XML Sitemap */}
       {activeSubTab === 'xml-sitemap' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div className="bg-card rounded-2xl border border-border shadow-xs p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">XML Sitemap Protocol</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="font-bold text-foreground text-sm">XML Sitemap Protocol</h3>
+              <p className="text-xs text-muted-foreground">
                 Automated XML sitemap structure conforming to sitemaps.org schema for Google, Bing, and Yandex.
               </p>
             </div>
             {canEdit && (
-              <button
+              <Button
                 type="button"
                 onClick={handleRegenerateSitemap}
                 disabled={generatingSitemap}
-                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${generatingSitemap ? 'animate-spin' : ''}`} />
+                <RefreshCw data-icon="inline-start" className={cn(generatingSitemap ? 'animate-spin' : '')} />
                 <span>{generatingSitemap ? 'Generating XML...' : 'Regenerate Sitemap'}</span>
-              </button>
+              </Button>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80">
-              <span className="text-[11px] font-semibold text-slate-500">Sitemap Status</span>
+            <div className="p-4 bg-muted rounded-xl border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Sitemap Status</span>
               <div className="mt-1 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                <span className="text-xs font-bold text-slate-800">Active & Indexing</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-success" />
+                <span className="text-xs font-bold text-foreground">Active & Indexing</span>
               </div>
             </div>
 
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80">
-              <span className="text-[11px] font-semibold text-slate-500">Indexed URLs Count</span>
-              <div className="mt-1 text-sm font-bold text-slate-900">
+            <div className="p-4 bg-muted rounded-xl border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Indexed URLs Count</span>
+              <div className="mt-1 text-sm font-bold text-foreground">
                 148 URLs
               </div>
             </div>
 
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80">
-              <span className="text-[11px] font-semibold text-slate-500">Last Generated</span>
-              <div className="mt-1 text-xs font-medium text-slate-700 truncate">
+            <div className="p-4 bg-muted rounded-xl border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Last Generated</span>
+              <div className="mt-1 text-xs font-medium text-foreground truncate">
                 {new Date(lastGenerated).toLocaleString()}
               </div>
             </div>
           </div>
 
           {/* Sitemap Public URL Box */}
-          <div className="p-3.5 bg-teal-50/60 rounded-xl border border-teal-200/70 flex items-center justify-between gap-3">
+          <div className="p-3.5 bg-primary/5 rounded-xl border border-primary/30 flex items-center justify-between gap-3">
             <div className="truncate">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800 block">Sitemap Live URL</span>
-              <span className="font-mono text-xs text-teal-900 font-semibold truncate block">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-primary block">Sitemap Live URL</span>
+              <span className="font-mono text-xs text-primary font-semibold truncate block">
                 https://armarket.com/sitemap.xml
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button
+              <Button
                 type="button"
                 onClick={handleCopySitemap}
-                className="px-2.5 py-1 text-xs bg-white text-teal-800 font-semibold rounded-lg border border-teal-200 hover:bg-teal-100/50 transition-colors flex items-center gap-1 cursor-pointer"
+                variant="outline" size="sm"
               >
-                {copiedSitemapUrl ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedSitemapUrl ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
                 <span>{copiedSitemapUrl ? 'Copied' : 'Copy URL'}</span>
-              </button>
+              </Button>
             </div>
           </div>
 
           {/* XML Code Preview */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                <Code className="w-3.5 h-3.5 text-slate-500" />
+              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <Code className="w-3.5 h-3.5 text-muted-foreground" />
                 Live XML Sitemap Preview
               </span>
-              <span className="text-[11px] text-slate-400 font-mono">UTF-8 / XML 1.0</span>
+              <span className="text-[11px] text-muted-foreground font-mono">UTF-8 / XML 1.0</span>
             </div>
-            <pre className="p-4 rounded-xl bg-slate-900 text-teal-300 font-mono text-[11px] overflow-x-auto leading-relaxed border border-slate-800 max-h-56">
+            <pre className="p-4 rounded-xl bg-foreground text-background/85 font-mono text-[11px] overflow-x-auto leading-relaxed border border-background/20 max-h-56">
 {`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
@@ -442,41 +426,40 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
 
       {/* Sub-Setting 3: Robots.txt Protocol */}
       {activeSubTab === 'robots-txt' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div className="bg-card rounded-2xl border border-border shadow-xs p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Robots.txt Protocol Directives</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="font-bold text-foreground text-sm">Robots.txt Protocol Directives</h3>
+              <p className="text-xs text-muted-foreground">
                 Control crawl behavior for web crawlers (Googlebot, Bingbot, YandexBot) to protect administrative routes.
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
                 onClick={handleCopyRobots}
-                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                variant="secondary"
               >
-                {copiedRobots ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedRobots ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
                 <span>{copiedRobots ? 'Copied' : 'Copy'}</span>
-              </button>
+              </Button>
               {canEdit && (
-                <button
+                <Button
                   type="button"
                   onClick={handleSaveRobotsTxt}
                   disabled={saving}
-                  className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  <Save className="w-3.5 h-3.5" />
+                  <Save data-icon="inline-start" />
                   <span>{saving ? 'Saving...' : 'Deploy Robots.txt'}</span>
-                </button>
+                </Button>
               )}
             </div>
           </div>
 
           {canEdit && (
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-600">Quick Directives:</span>
-              <button
+              <span className="text-xs font-semibold text-muted-foreground">Quick Directives:</span>
+              <Button
                 type="button"
                 onClick={() => {
                   setRobotsTxtContent(
@@ -484,11 +467,11 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
                   );
                   onShowToast('Applied Strict E-commerce template');
                 }}
-                className="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-100 cursor-pointer"
+                variant="secondary" size="xs"
               >
                 Strict E-commerce Preset
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => {
                   setRobotsTxtContent(
@@ -496,26 +479,26 @@ export const WebsiteSeoView: React.FC<WebsiteSeoViewProps> = ({
                   );
                   onShowToast('Applied Crawl Delay template');
                 }}
-                className="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                variant="secondary" size="xs"
               >
                 Crawl-Delay 2s Preset
-              </button>
+              </Button>
             </div>
           )}
 
           <div>
-            <textarea
+            <Textarea
               rows={9}
               readOnly={!canEdit}
               value={robotsTxtContent}
               onChange={(e) => setRobotsTxtContent(e.target.value)}
-              className="w-full p-4 rounded-xl bg-slate-900 text-teal-300 font-mono text-xs leading-relaxed border border-slate-800 focus:outline-none focus:border-[#008080] resize-y read-only:opacity-80"
+              className="font-mono"
               placeholder="# Robots.txt directives..."
             />
           </div>
 
-          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="p-3 bg-success/8 border border-success/30 rounded-xl text-xs text-success flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-success shrink-0" />
             <span>
               <strong>Syntax Valid:</strong> Compliant with RFC 9309 (Robots Exclusion Protocol). Sensitive paths (<code className="font-mono text-[11px]">/admin</code>, <code className="font-mono text-[11px]">/api/</code>) are properly hidden from crawler indices.
             </span>

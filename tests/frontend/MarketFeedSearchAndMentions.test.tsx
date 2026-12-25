@@ -192,7 +192,7 @@ describe('Market Feed Search, Profile Clicks & Real-time @ Mentions', () => {
 
     const mentionBtn = screen.getByRole('button', { name: '@Tariqul Islam' });
     expect(mentionBtn).toBeTruthy();
-    expect(mentionBtn.className).toContain('text-[#008080]');
+    expect(mentionBtn.getAttribute('data-slot')).toBe('button');
 
     fireEvent.click(mentionBtn);
     expect(onSelectProfile).toHaveBeenCalledWith('usr_tariqul');

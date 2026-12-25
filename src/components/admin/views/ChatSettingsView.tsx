@@ -25,6 +25,11 @@ import {
 import { uploadOptimizedImage, isSupportedImageFile } from '../../../services/imageUploadService';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Textarea } from '../../ui/textarea';
+import { Checkbox } from '../../ui/checkbox';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface ChatSettingsViewProps {
   onShowToast: (msg: string) => void;
@@ -213,9 +218,9 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
 
   if (loading) {
     return (
-      <div className="bg-white rounded-3xl border border-slate-200 p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
-        <Loader2 className="w-7 h-7 text-[#008080] animate-spin" />
-        <p className="text-xs font-bold text-slate-500">Loading Chat Settings...</p>
+      <div className="bg-card rounded-3xl border border-border p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
+        <Loader2 className="w-7 h-7 text-primary animate-spin" />
+        <p className="text-xs font-bold text-muted-foreground">Loading Chat Settings...</p>
       </div>
     );
   }
@@ -223,15 +228,15 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex items-center gap-3">
-        <div className="w-11 h-11 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center shrink-0">
+      <div className="bg-card rounded-2xl p-5 sm:p-6 border border-border shadow-xs flex items-center gap-3">
+        <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
           <MessagesSquare className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 font-display">
+          <h1 className="text-lg sm:text-xl font-extrabold text-foreground font-display">
             Live Chat Settings & FAQ Manager
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Customize Live Chat name, colour theme, logo, welcome prompt, and manage customer FAQs.
           </p>
         </div>
@@ -241,84 +246,82 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
           onSubmit={handleSaveSettings}
-          className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4"
+          className="lg:col-span-7 bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-              <Palette className="w-4 h-4 text-[#008080]" />
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <h2 className="text-sm font-extrabold text-foreground flex items-center gap-2">
+              <Palette className="w-4 h-4 text-primary" />
               <span>Chat Branding & Appearance</span>
             </h2>
             {canEdit && (
-              <button
+              <Button
                 type="button"
                 onClick={() => setThemeColor('#008080')}
-                className="text-[11px] font-bold text-[#008080] hover:underline flex items-center gap-1 cursor-pointer"
+                variant="link" size="sm"
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw data-icon="inline-start" />
                 Reset Colour (#008080)
-              </button>
+              </Button>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <label className="space-y-1.5">
-              <span className="font-bold text-slate-700">Chat Name</span>
-              <input
+              <span className="font-bold text-foreground">Chat Name</span>
+              <Input
                 type="text"
                 required
                 disabled={!canEdit}
                 value={assistantName}
                 onChange={(e) => setAssistantName(e.target.value)}
                 placeholder="e.g., Sobai AI"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080] disabled:opacity-65"
               />
             </label>
 
             <label className="space-y-1.5">
-              <span className="font-bold text-slate-700">Subtitle</span>
-              <input
+              <span className="font-bold text-foreground">Subtitle</span>
+              <Input
                 type="text"
                 disabled={!canEdit}
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="Your Smart Shopping Assistant"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080] disabled:opacity-65"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="space-y-1.5">
-              <span className="font-bold text-slate-700 block">Theme Colour</span>
+              <span className="font-bold text-foreground block">Theme Colour</span>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
                   disabled={!canEdit}
                   value={/^#[0-9a-fA-F]{6}$/.test(themeColor) ? themeColor : '#008080'}
                   onChange={(e) => setThemeColor(e.target.value)}
-                  className="w-11 h-10 rounded-xl border border-slate-200 p-0.5 cursor-pointer bg-white disabled:opacity-65"
+                  className="w-11 h-10 rounded-xl border border-border p-0.5 cursor-pointer bg-card disabled:opacity-65"
                 />
-                <input
+                <Input
                   type="text"
                   disabled={!canEdit}
                   value={themeColor}
                   onChange={(e) => setThemeColor(e.target.value)}
                   placeholder="#008080"
-                  className="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono uppercase focus:bg-white focus:outline-none focus:border-[#008080] disabled:opacity-65"
+                  className="flex-1 font-mono uppercase"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <span className="font-bold text-slate-700 block">Chat Logo</span>
+              <span className="font-bold text-foreground block">Chat Logo</span>
               <div className="flex items-center gap-2">
                 <img
                   src={logoUrl || sobaiAvatarImg}
                   alt="Chat Logo"
-                  className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
+                  className="w-10 h-10 rounded-xl object-cover border border-border shrink-0"
                 />
                 {canEdit && (
-                  <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-[#008080]/60 bg-teal-50/40 hover:bg-teal-50 text-[#008080] font-bold cursor-pointer">
+                  <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-primary/60 bg-primary/4 hover:bg-primary/8 text-primary font-bold cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{uploadingLogo ? 'Uploading...' : 'Upload Logo'}</span>
                     <input
@@ -330,50 +333,50 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
                   </label>
                 )}
                 {canEdit && logoUrl && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setLogoUrl(null)}
-                    className="px-2.5 py-2 rounded-xl border border-slate-200 text-slate-500 hover:text-rose-600 cursor-pointer"
+                    variant="outline" size="icon" aria-label="Reset to default avatar"
                     title="Reset to default avatar"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
+                    <RotateCcw />
+                  </Button>
                 )}
               </div>
             </div>
           </div>
 
           <label className="block space-y-1.5 text-xs">
-            <span className="font-bold text-slate-700">Welcome Message</span>
-            <textarea
+            <span className="font-bold text-foreground">Welcome Message</span>
+            <Textarea
               rows={3}
               required
               disabled={!canEdit}
               value={welcomeMessage}
               onChange={(e) => setWelcomeMessage(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080] resize-none disabled:opacity-65"
+              className="resize-none"
             />
           </label>
 
           {canEdit && (
             <div className="flex justify-end pt-2">
-              <button
+              <Button
                 type="submit"
                 disabled={savingSettings}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+                size="lg"
               >
-                <Save className="w-4 h-4" />
+                <Save data-icon="inline-start" />
                 <span>{savingSettings ? 'Saving...' : 'Save Chat Settings'}</span>
-              </button>
+              </Button>
             </div>
           )}
         </form>
 
         {/* Live Preview Panel */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+        <div className="lg:col-span-5 bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
           <div className="space-y-3">
-            <h2 className="text-sm font-extrabold text-slate-900">Live Chat Widget Preview</h2>
-            <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-md bg-slate-50">
+            <h2 className="text-sm font-extrabold text-foreground">Live Chat Widget Preview</h2>
+            <div className="rounded-2xl border border-border overflow-hidden shadow-md bg-muted">
               <div
                 className="p-4 text-white flex items-center gap-3"
                 style={{
@@ -385,7 +388,7 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
                 <img
                   src={logoUrl || sobaiAvatarImg}
                   alt="Preview Avatar"
-                  className="w-10 h-10 rounded-xl object-cover ring-2 ring-white/40 bg-white"
+                  className="w-10 h-10 rounded-xl object-cover ring-2 ring-card/40 bg-card"
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
@@ -403,7 +406,7 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
               </div>
 
               <div className="p-4 space-y-2.5">
-                <div className="max-w-[88%] rounded-2xl rounded-bl-xs bg-white border border-slate-200 p-3 text-xs text-slate-800 shadow-2xs">
+                <div className="max-w-[88%] rounded-2xl rounded-bl-xs bg-card border border-border p-3 text-xs text-foreground shadow-2xs">
                   {welcomeMessage || DEFAULT_CHAT_SETTINGS.welcome_message}
                 </div>
                 <div className="flex justify-end">
@@ -422,7 +425,7 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200/70 flex items-center gap-2.5 text-[11px] text-slate-700">
+          <div className="p-3 rounded-xl bg-primary/6 border border-primary/30 flex items-center gap-2.5 text-[11px] text-foreground">
             <Bot
               className="w-4 h-4 shrink-0"
               style={{
@@ -437,34 +440,34 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
       </div>
 
       {/* FAQ Management Section */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex items-center gap-2">
-            <HelpCircle className="w-5 h-5 text-[#008080]" />
+            <HelpCircle className="w-5 h-5 text-primary" />
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">
+              <h2 className="text-sm font-extrabold text-foreground">
                 Customer FAQs ({faqs.length})
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Manage questions & answers shown in the customer Live Chat FAQ tab.
               </p>
             </div>
           </div>
 
           {canCreate && (
-            <button
+            <Button
               type="button"
               onClick={openAddFaq}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs cursor-pointer self-start sm:self-auto"
+              className="self-start sm:self-auto"
             >
-              <Plus className="w-4 h-4" />
+              <Plus data-icon="inline-start" />
               <span>Add FAQ</span>
-            </button>
+            </Button>
           )}
         </div>
 
         {faqs.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-400">
+          <div className="p-8 text-center text-xs text-muted-foreground">
             No FAQs configured yet. Click &quot;Add FAQ&quot; to publish helpful answers for customers.
           </div>
         ) : (
@@ -474,58 +477,58 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
                 key={faq.id}
                 className={`p-4 rounded-2xl border transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
                   faq.is_active
-                    ? 'bg-slate-50/70 border-slate-200'
-                    : 'bg-slate-100/70 border-slate-200 opacity-70'
+                    ? 'bg-muted border-border'
+                    : 'bg-muted border-border opacity-70'
                 }`}
               >
                 <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-bold text-slate-500">
+                    <span className="px-2 py-0.5 rounded-md bg-card border border-border text-[10px] font-bold text-muted-foreground">
                       #{faq.sort_order}
                     </span>
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900">{faq.question}</h3>
+                    <h3 className="text-xs sm:text-sm font-bold text-foreground">{faq.question}</h3>
                     {!faq.is_active && (
-                      <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-accent text-muted-foreground text-[10px] font-bold">
                         Hidden
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">{faq.answer}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{faq.answer}</p>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {canEdit && (
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handleToggleFaqActive(faq)}
-                      className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-[#008080] cursor-pointer"
+                      variant="outline" size="icon"
                       title={faq.is_active ? 'Hide FAQ' : 'Publish FAQ'}
                     >
-                      {faq.is_active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                    </button>
+                      {faq.is_active ? <Eye /> : <EyeOff />}
+                    </Button>
                   )}
                   {canEdit && (
-                    <button
+                    <Button
                       type="button"
                       onClick={() => openEditFaq(faq)}
-                      className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-[#008080] cursor-pointer"
+                      variant="outline" size="icon" aria-label="Edit FAQ"
                       title="Edit FAQ"
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
+                      <Edit2 />
+                    </Button>
                   )}
                   {canDelete && (
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handleDeleteFaq(faq)}
-                      className="p-2 rounded-xl bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                      variant="outline" size="icon" aria-label="Delete FAQ"
                       title="Delete FAQ"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      <Trash2 />
+                    </Button>
                   )}
                   {!canEdit && !canDelete && (
-                    <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
                   )}
                 </div>
               </div>
@@ -536,91 +539,90 @@ export const ChatSettingsView: React.FC<ChatSettingsViewProps> = ({ onShowToast 
 
       {/* Add / Edit FAQ Modal */}
       {faqModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveFaq}
-            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden"
+        <Dialog open onOpenChange={(open) => !open && setFaqModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-900">
+            <form onSubmit={handleSaveFaq}>
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+              <DialogTitle className="text-sm font-extrabold text-foreground">
                 {editingFaq ? 'Edit FAQ Item' : 'Add New FAQ Item'}
-              </h3>
-              <button
+              </DialogTitle>
+              <Button
                 type="button"
                 onClick={() => setFaqModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="p-5 space-y-4 text-xs">
               <label className="block space-y-1.5">
-                <span className="font-bold text-slate-700">Question</span>
-                <input
+                <span className="font-bold text-foreground">Question</span>
+                <Input
                   type="text"
                   required
                   value={faqQuestion}
                   onChange={(e) => setFaqQuestion(e.target.value)}
                   placeholder="e.g., How long does delivery take?"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080]"
                 />
               </label>
 
               <label className="block space-y-1.5">
-                <span className="font-bold text-slate-700">Answer</span>
-                <textarea
+                <span className="font-bold text-foreground">Answer</span>
+                <Textarea
                   rows={4}
                   required
                   value={faqAnswer}
                   onChange={(e) => setFaqAnswer(e.target.value)}
                   placeholder="Enter a clear, helpful answer..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080] resize-none"
+                  className="resize-none"
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-4">
                 <label className="block space-y-1.5">
-                  <span className="font-bold text-slate-700">Display Order</span>
-                  <input
+                  <span className="font-bold text-foreground">Display Order</span>
+                  <Input
                     type="number"
                     min={0}
                     value={faqOrder}
                     onChange={(e) => setFaqOrder(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-[#008080]"
                   />
                 </label>
 
                 <label className="flex items-center gap-2 pt-6 cursor-pointer">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={faqActive}
-                    onChange={(e) => setFaqActive(e.target.checked)}
-                    className="w-4 h-4 accent-[#008080]"
+                    onCheckedChange={(checked) => setFaqActive(checked === true)}
                   />
-                  <span className="font-bold text-slate-700">Published / Active</span>
+                  <span className="font-bold text-foreground">Published / Active</span>
                 </label>
               </div>
             </div>
 
-            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
-              <button
+            <div className="px-5 py-3.5 bg-muted border-t border-border flex justify-end gap-2">
+              <Button
                 type="button"
                 onClick={() => setFaqModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
+                variant="outline"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={savingFaq}
-                className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {savingFaq ? 'Saving...' : editingFaq ? 'Update FAQ' : 'Save FAQ'}
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

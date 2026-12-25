@@ -46,6 +46,9 @@ import {
   hasOverviewCardPermission,
   mapViewKeyToModule,
 } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { cn } from '../../../lib/utils';
 
 interface DashboardOverviewViewProps {
   onNavigateView: (view: AdminViewKey) => void;
@@ -114,19 +117,19 @@ const SimpleLineChart: React.FC<LineChartProps> = ({
   const areaD = `${pathD} L ${points[points.length - 1].x},${height - paddingBottom} L ${points[0].x},${height - paddingBottom} Z`;
 
   return (
-    <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:border-[#008080]/30 transition-all flex flex-col justify-between">
+    <div className="bg-card rounded-2xl p-5 border border-border shadow-xs hover:border-primary/30 transition-all flex flex-col justify-between">
       <div className="flex items-start justify-between mb-2">
         <div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+          <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
             {badgeText}
           </span>
-          <h4 className="text-sm font-bold text-slate-800 font-display mt-0.5">{title}</h4>
+          <h4 className="text-sm font-bold text-foreground font-display mt-0.5">{title}</h4>
         </div>
         <div className="text-right">
-          <div className="text-base font-extrabold text-slate-900">{metricValue}</div>
+          <div className="text-base font-extrabold text-foreground">{metricValue}</div>
           <span
             className={`text-[10px] font-bold inline-flex items-center gap-0.5 ${
-              changePositive ? 'text-emerald-600' : 'text-rose-600'
+              changePositive ? 'text-success' : 'text-destructive'
             }`}
           >
             {changePositive ? '↑' : '↓'} {changeText}
@@ -150,7 +153,7 @@ const SimpleLineChart: React.FC<LineChartProps> = ({
             y1={paddingTop}
             x2={width - paddingX}
             y2={paddingTop}
-            stroke="#F1F5F9"
+            stroke="var(--border)"
             strokeDasharray="3 3"
           />
           <line
@@ -158,7 +161,7 @@ const SimpleLineChart: React.FC<LineChartProps> = ({
             y1={height - paddingBottom}
             x2={width - paddingX}
             y2={height - paddingBottom}
-            stroke="#E2E8F0"
+            stroke="var(--border)"
           />
 
           {/* Area under curve */}
@@ -205,7 +208,7 @@ const SimpleLineChart: React.FC<LineChartProps> = ({
         {/* Hover Tooltip Value */}
         {hoverIndex !== null && (
           <div
-            className="absolute -top-1 bg-slate-900 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-md pointer-events-none transform -translate-x-1/2"
+            className="absolute -top-1 bg-foreground text-background text-[10px] font-bold px-2 py-0.5 rounded shadow-md pointer-events-none transform -translate-x-1/2"
             style={{
               left: `${(points[hoverIndex].x / width) * 100}%`,
             }}
@@ -317,8 +320,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center p-20 text-center">
-        <RefreshCw className="w-8 h-8 text-[#008080] animate-spin mb-3" />
-        <p className="text-xs text-slate-500 font-semibold">Loading Dashboard Overview...</p>
+        <RefreshCw className="w-8 h-8 text-primary animate-spin mb-3" />
+        <p className="text-xs text-muted-foreground font-semibold">Loading Dashboard Overview...</p>
       </div>
     );
   }
@@ -364,8 +367,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: buyerCountVal.toLocaleString(),
       subtext: isFiltered ? `New in ${daysCount} Days` : '+12.4% this month',
       icon: Users,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-50 border-blue-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-customers' as AdminViewKey,
     },
     {
@@ -374,8 +377,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: sellerCountVal.toLocaleString(),
       subtext: isFiltered ? `Active in Period` : '+8 new onboarded',
       icon: Store,
-      color: 'text-[#008080]',
-      bgColor: 'bg-teal-50 border-teal-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
@@ -384,8 +387,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: Math.round(sellerCountVal * 0.61).toLocaleString(),
       subtext: 'B2C Storefronts',
       icon: ShoppingBag,
-      color: 'text-emerald-600',
-      bgColor: 'bg-emerald-50 border-emerald-100',
+      color: 'text-success',
+      bgColor: 'bg-success/8 border-success/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
@@ -394,8 +397,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: Math.round(sellerCountVal * 0.26).toLocaleString(),
       subtext: 'B2B Bulk & Factory',
       icon: Building2,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50 border-indigo-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
@@ -404,8 +407,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: Math.round(sellerCountVal * 0.13).toLocaleString(),
       subtext: 'Cross-Border Imports',
       icon: Globe,
-      color: 'text-violet-600',
-      bgColor: 'bg-violet-50 border-violet-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
@@ -414,8 +417,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: Math.round(sellerCountVal * 0.89).toLocaleString(),
       subtext: 'Currently Active',
       icon: UserCheck,
-      color: 'text-teal-600',
-      bgColor: 'bg-teal-50 border-teal-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'manage-sellers' as AdminViewKey,
     },
     {
@@ -424,8 +427,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: Math.round(sellerCountVal * 0.82).toLocaleString(),
       subtext: 'KYC Approved',
       icon: BadgeCheck,
-      color: 'text-[#008080]',
-      bgColor: 'bg-teal-50 border-teal-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'seller-verification' as AdminViewKey,
     },
     {
@@ -434,8 +437,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: isFiltered ? Math.max(1, Math.round(38 * Math.min(1, daysCount / 180))).toString() : '38',
       subtext: '4.8★ & Above Rating',
       icon: Star,
-      color: 'text-amber-500',
-      bgColor: 'bg-amber-50 border-amber-100',
+      color: 'text-warning',
+      bgColor: 'bg-warning/8 border-warning/20',
       actionView: 'review-rating' as AdminViewKey,
     },
     {
@@ -444,8 +447,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: isFiltered ? Math.max(12, Math.round(3840 * Math.min(1, daysCount / 90))).toLocaleString() : '3,840',
       subtext: 'Across 18 Categories',
       icon: Package,
-      color: 'text-cyan-600',
-      bgColor: 'bg-cyan-50 border-cyan-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'manage-product' as AdminViewKey,
     },
     {
@@ -454,8 +457,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: orderCountVal,
       subtext: isFiltered ? `In Selected ${daysCount} Days` : 'Lifetime Processed',
       icon: ShoppingCart,
-      color: 'text-slate-800',
-      bgColor: 'bg-slate-50 border-slate-200',
+      color: 'text-foreground',
+      bgColor: 'bg-muted border-border',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -464,8 +467,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: isFiltered ? Math.max(1, Math.round(14 * Math.min(1, daysCount / 60))).toString() : '14',
       subtext: 'Requires Restocking',
       icon: AlertTriangle,
-      color: 'text-rose-600',
-      bgColor: 'bg-rose-50 border-rose-100',
+      color: 'text-destructive',
+      bgColor: 'bg-destructive/8 border-destructive/20',
       actionView: 'manage-product' as AdminViewKey,
     },
     {
@@ -474,8 +477,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: wholesaleOrderVal,
       subtext: 'High-Volume Orders',
       icon: Boxes,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50 border-indigo-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -484,8 +487,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: importerOrderVal,
       subtext: 'Port Cleared Cargo',
       icon: Truck,
-      color: 'text-violet-600',
-      bgColor: 'bg-violet-50 border-violet-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -494,8 +497,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: `৳${(totalSalesVal).toLocaleString('en-US')}`,
       subtext: isFiltered ? `Period Revenue (${daysCount} Days)` : 'Gross Platform Inflow',
       icon: DollarSign,
-      color: 'text-emerald-700',
-      bgColor: 'bg-emerald-50 border-emerald-100',
+      color: 'text-success',
+      bgColor: 'bg-success/8 border-success/20',
       actionView: 'payment-requests' as AdminViewKey,
     },
     {
@@ -504,8 +507,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: directSalesVal,
       subtext: 'Retail Storefront Orders',
       icon: TrendingUp,
-      color: 'text-[#008080]',
-      bgColor: 'bg-teal-50 border-teal-100',
+      color: 'text-primary',
+      bgColor: 'bg-primary/8 border-primary/20',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -514,8 +517,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: isFiltered ? Math.max(2, Math.round(32 * Math.min(1, daysCount / 120))).toString() : '32',
       subtext: 'Active Communities',
       icon: Users2,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-50 border-blue-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-market-feed' as AdminViewKey,
     },
     {
@@ -524,8 +527,8 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       value: isFiltered ? Math.max(5, Math.round(418 * (daysCount / 365) * 2.5)).toString() : '418',
       subtext: 'Discussion Threads',
       icon: MessageSquareShare,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50 border-indigo-100',
+      color: 'text-info',
+      bgColor: 'bg-info/8 border-info/20',
       actionView: 'manage-feed-post' as AdminViewKey,
     },
   ];
@@ -539,9 +542,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: `৳ ${isFiltered ? Math.max(2000, Math.round(42000 * (daysCount / 60))).toLocaleString() : '42,000'}`,
       statusNote: 'Awaiting customer escrow advance',
       icon: Clock,
-      color: 'text-amber-600',
-      badgeBg: 'bg-amber-100 text-amber-800',
-      cardBg: 'bg-amber-50/40 border-amber-200/70',
+      color: 'text-warning',
+      badgeBg: 'bg-warning/14 text-warning',
+      cardBg: 'bg-warning/4 border-warning/30',
       actionView: 'advance-payment-orders' as AdminViewKey,
     },
     {
@@ -551,9 +554,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: `৳ ${isFiltered ? Math.max(5000, Math.round(118500 * (daysCount / 60))).toLocaleString() : '118,500'}`,
       statusNote: 'Advance verified & locked in Escrow',
       icon: CreditCard,
-      color: 'text-[#008080]',
-      badgeBg: 'bg-teal-100 text-teal-800',
-      cardBg: 'bg-teal-50/40 border-teal-200/70',
+      color: 'text-primary',
+      badgeBg: 'bg-primary/14 text-primary',
+      cardBg: 'bg-primary/4 border-primary/30',
       actionView: 'advance-payment-orders' as AdminViewKey,
     },
     {
@@ -563,9 +566,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: 'Action Needed',
       statusNote: 'Merchant stock replenishment pending',
       icon: AlertTriangle,
-      color: 'text-rose-600',
-      badgeBg: 'bg-rose-100 text-rose-800',
-      cardBg: 'bg-rose-50/40 border-rose-200/70',
+      color: 'text-destructive',
+      badgeBg: 'bg-destructive/14 text-destructive',
+      cardBg: 'bg-destructive/4 border-destructive/30',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -575,9 +578,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: 'In Warehouse Packing',
       statusNote: 'Packaging and invoice preparation',
       icon: Layers,
-      color: 'text-blue-600',
-      badgeBg: 'bg-blue-100 text-blue-800',
-      cardBg: 'bg-blue-50/40 border-blue-200/70',
+      color: 'text-info',
+      badgeBg: 'bg-info/14 text-info',
+      cardBg: 'bg-info/4 border-info/30',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -587,9 +590,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: 'In Transit',
       statusNote: 'Handed over to courier logistics',
       icon: Truck,
-      color: 'text-indigo-600',
-      badgeBg: 'bg-indigo-100 text-indigo-800',
-      cardBg: 'bg-indigo-50/40 border-indigo-200/70',
+      color: 'text-info',
+      badgeBg: 'bg-info/14 text-info',
+      cardBg: 'bg-info/4 border-info/30',
       actionView: 'delivery-settings' as AdminViewKey,
     },
     {
@@ -599,9 +602,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: `৳ ${isFiltered ? Math.max(25000, Math.round(4120000 * (daysCount / 365) * 2.0)).toLocaleString() : '4,120,000'} Cleared`,
       statusNote: 'Successfully received by customers',
       icon: CheckCircle2,
-      color: 'text-emerald-600',
-      badgeBg: 'bg-emerald-100 text-emerald-800',
-      cardBg: 'bg-emerald-50/40 border-emerald-200/70',
+      color: 'text-success',
+      badgeBg: 'bg-success/14 text-success',
+      cardBg: 'bg-success/4 border-success/30',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -611,9 +614,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: 'Voided',
       statusNote: 'Cancelled prior to shipment dispatch',
       icon: XCircle,
-      color: 'text-slate-600',
-      badgeBg: 'bg-slate-100 text-slate-700',
-      cardBg: 'bg-slate-50 border-slate-200',
+      color: 'text-muted-foreground',
+      badgeBg: 'bg-muted text-foreground',
+      cardBg: 'bg-muted border-border',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -623,9 +626,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: 'Under QC Inspection',
       statusNote: 'Refund dispute verification active',
       icon: RotateCcw,
-      color: 'text-amber-700',
-      badgeBg: 'bg-amber-100 text-amber-800',
-      cardBg: 'bg-amber-50/40 border-amber-200/70',
+      color: 'text-warning',
+      badgeBg: 'bg-warning/14 text-warning',
+      cardBg: 'bg-warning/4 border-warning/30',
       actionView: 'order-management' as AdminViewKey,
     },
     {
@@ -635,9 +638,9 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       amount: 'Replacement Processing',
       statusNote: 'Replacement item dispatched to buyer',
       icon: RefreshCw,
-      color: 'text-purple-600',
-      badgeBg: 'bg-purple-100 text-purple-800',
-      cardBg: 'bg-purple-50/40 border-purple-200/70',
+      color: 'text-info',
+      badgeBg: 'bg-info/14 text-info',
+      cardBg: 'bg-info/4 border-info/30',
       actionView: 'order-management' as AdminViewKey,
     },
   ];
@@ -738,16 +741,16 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
     <div className="space-y-8 animate-in fade-in duration-150">
       
       {/* Top Header Row with Date Range Filter, Export CSV & Refresh */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200/70">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-border">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#008080]/10 text-[#008080] border border-[#008080]/20 mb-1">
-            <Activity className="w-3 h-3 text-[#008080]" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1">
+            <Activity className="w-3 h-3 text-primary" />
             <span>Executive Command Center</span>
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight font-display">
+          <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
             Dashboard Overview
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Real-time performance metrics, order fulfillment pipeline, and automated analytics.
           </p>
         </div>
@@ -756,56 +759,52 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
           
           {/* Custom Date Range Calendar Filter Dropdown Button */}
           <div className="relative">
-            <button
+            <Button
               type="button"
               onClick={() => setShowDatePicker(!showDatePicker)}
-              className={`px-3.5 py-2 text-xs font-bold rounded-xl border shadow-2xs transition-all flex items-center gap-2 cursor-pointer ${
-                isFiltered
-                  ? 'bg-teal-50 border-[#008080] text-[#008080] ring-2 ring-[#008080]/20'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
+              variant="outline"
             >
-              <CalendarDays className={`w-4 h-4 ${isFiltered ? 'text-[#008080]' : 'text-slate-400'}`} />
+              <CalendarDays data-icon="inline-start" />
               <span>
                 {isFiltered
                   ? `${startDate || 'Start'} → ${endDate || 'End'}`
                   : 'Lifetime Stats (All Time)'}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
+              <ChevronDown data-icon="inline-end" />
+            </Button>
 
             {/* Date Filter Badge Clear Button if active */}
             {isFiltered && (
-              <button
+              <Button
                 type="button"
                 onClick={handleClearFilter}
-                className="absolute -top-1.5 -right-1.5 bg-rose-500 hover:bg-rose-600 text-white rounded-full p-0.5 shadow-xs cursor-pointer z-10"
+                variant="destructive" size="icon-xs" aria-label="Reset Calendar Filter" className="absolute -top-1.5 -right-1.5 z-10 rounded-full"
                 title="Reset Calendar Filter"
               >
-                <X className="w-3 h-3" />
-              </button>
+                <X />
+              </Button>
             )}
 
             {/* Popover Calendar Picker Modal / Menu */}
             {showDatePicker && (
-              <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-3">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                    <Calendar className="w-4 h-4 text-[#008080]" />
+              <div className="absolute right-0 mt-2 w-80 bg-card rounded-2xl shadow-xl border border-border p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between pb-2.5 border-b border-border mb-3">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Calendar className="w-4 h-4 text-primary" />
                     <span>Filter Overview by Date Range</span>
                   </div>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setShowDatePicker(false)}
-                    className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
+                    variant="ghost" size="icon-xs"
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                    <X />
+                  </Button>
                 </div>
 
                 {/* Quick Preset Buttons */}
                 <div className="mb-3">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                  <label className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
                     Quick Filter Presets
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -816,58 +815,54 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                       { key: 'last30', label: 'Last 30 Days' },
                       { key: 'thisMonth', label: 'This Month' },
                     ].map((p) => (
-                      <button
+                      <Button
                         key={p.key}
                         type="button"
                         onClick={() => handleSelectPreset(p.key as any)}
-                        className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all cursor-pointer ${
-                          datePreset === p.key
-                            ? 'bg-[#008080] text-white shadow-2xs font-bold'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
+                        variant={datePreset === p.key ? 'default' : 'secondary'} size="xs"
                       >
                         {p.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
 
                 {/* Custom Start & End Date Inputs */}
-                <div className="space-y-2.5 pt-2 border-t border-slate-100">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="space-y-2.5 pt-2 border-t border-border">
+                  <label className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                     Custom Date Pickers
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 mb-1">Start Date</label>
-                      <input
+                      <label className="block text-[10px] font-semibold text-muted-foreground mb-1">Start Date</label>
+                      <Input
                         type="date"
                         value={startDate}
                         onChange={(e) => {
                           setStartDate(e.target.value);
                           setDatePreset('custom');
                         }}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080] bg-slate-50 font-mono text-slate-800"
+                        className="font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 mb-1">End Date</label>
-                      <input
+                      <label className="block text-[10px] font-semibold text-muted-foreground mb-1">End Date</label>
+                      <Input
                         type="date"
                         value={endDate}
                         onChange={(e) => {
                           setEndDate(e.target.value);
                           setDatePreset('custom');
                         }}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#008080] bg-slate-50 font-mono text-slate-800"
+                        className="font-mono"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Action Footer */}
-                <div className="flex items-center gap-2 pt-3 mt-3 border-t border-slate-100">
-                  <button
+                <div className="flex items-center gap-2 pt-3 mt-3 border-t border-border">
+                  <Button
                     type="button"
                     onClick={() => {
                       setShowDatePicker(false);
@@ -875,20 +870,20 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                         onShowToast(`Applied Date Filter (${startDate || 'Start'} to ${endDate || 'End'})`);
                       }
                     }}
-                    className="flex-1 py-1.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
+                    size="sm" className="flex-1"
                   >
                     Apply Filter
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => {
                       handleClearFilter();
                       setShowDatePicker(false);
                     }}
-                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                    variant="secondary" size="sm"
                   >
                     Reset
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -896,46 +891,45 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
 
           {/* Export CSV Button */}
           {canExportOverviewCsv && (
-            <button
+            <Button
               type="button"
               onClick={handleExportCSV}
-              className="px-3.5 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
               title={isFiltered ? 'Export Filtered Date Range Data to CSV' : 'Export Lifetime Overview Data to CSV'}
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download data-icon="inline-start" />
               <span>Export CSV</span>
-            </button>
+            </Button>
           )}
 
           {/* Refresh Button */}
-          <button
+          <Button
             type="button"
             onClick={handleRefresh}
-            className="px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-[#008080] bg-white hover:bg-slate-50 rounded-xl border border-slate-200 shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
+            variant="outline"
             title="Refresh All Metrics"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-[#008080]' : ''}`} />
+            <RefreshCw data-icon="inline-start" className={cn(refreshing ? 'animate-spin' : '')} />
             <span>Refresh</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Active Date Range Filter Banner */}
       {isFiltered && (
-        <div className="p-3 bg-teal-50/90 border border-teal-200/90 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#008080] font-bold shadow-2xs">
+        <div className="p-3 bg-primary/7 border border-primary/30 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-primary font-bold shadow-2xs">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#008080] shrink-0" />
+            <Calendar className="w-4 h-4 text-primary shrink-0" />
             <span>
               Showing Filtered Analytics Overview ({startDate || 'Start Date'} to {endDate || 'End Date'}) — {daysCount} Days Period
             </span>
           </div>
-          <button
+          <Button
             type="button"
             onClick={handleClearFilter}
-            className="text-xs font-extrabold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer self-end sm:self-auto"
+            variant="destructive" size="sm" className="self-end sm:self-auto"
           >
             Reset to Lifetime Data
-          </button>
+          </Button>
         </div>
       )}
 
@@ -946,12 +940,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       <section className="space-y-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#008080]" />
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary" />
+            <h2 className="text-xs font-black uppercase tracking-wider text-foreground">
               Primary Performance Metrics ({visiblePrimaryMetrics.length} Key Indicators)
             </h2>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400">
+          <span className="text-[11px] font-semibold text-muted-foreground">
             Live Synchronized
           </span>
         </div>
@@ -963,7 +957,7 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
               <div
                 key={metric.cardId}
                 onClick={() => handleCardNavigate(metric.actionView)}
-                className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-[#008080]/50 transition-all cursor-pointer group flex flex-col justify-between"
+                className="bg-card rounded-2xl p-4 border border-border shadow-2xs hover:shadow-md hover:border-primary/50 transition-all cursor-pointer group flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between mb-2.5">
                   <div
@@ -971,17 +965,17 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                   >
                     <IconComp className="w-4 h-4" />
                   </div>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#008080] group-hover:translate-x-0.5 transition-all" />
+                  <ArrowRight className="w-3.5 h-3.5 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                 </div>
 
                 <div>
-                  <div className="text-lg font-black text-slate-900 tracking-tight leading-none mb-1">
+                  <div className="text-lg font-black text-foreground tracking-tight leading-none mb-1">
                     {metric.value}
                   </div>
-                  <h3 className="text-xs font-bold text-slate-700 leading-tight">
+                  <h3 className="text-xs font-bold text-foreground leading-tight">
                     {metric.label}
                   </h3>
-                  <p className="text-[10px] text-slate-400 mt-1 font-medium truncate">
+                  <p className="text-[10px] text-muted-foreground mt-1 font-medium truncate">
                     {metric.subtext}
                   </p>
                 </div>
@@ -999,12 +993,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       <section className="space-y-3.5 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary" />
+            <h2 className="text-xs font-black uppercase tracking-wider text-foreground">
               Order Fulfillment Tracking ({visibleFulfillmentStages.length} Operational Stages)
             </h2>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400">
+          <span className="text-[11px] font-semibold text-muted-foreground">
             Escrow & Delivery Pipelines
           </span>
         </div>
@@ -1016,19 +1010,19 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
               <div
                 key={stage.cardId}
                 onClick={() => handleCardNavigate(stage.actionView)}
-                className={`rounded-2xl p-4.5 border ${stage.cardBg} bg-white shadow-2xs hover:shadow-md hover:border-[#008080] transition-all cursor-pointer group flex flex-col justify-between`}
+                className={`rounded-2xl p-4.5 border ${stage.cardBg} bg-card shadow-2xs hover:shadow-md hover:border-primary transition-all cursor-pointer group flex flex-col justify-between`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2.5">
-                      <div className={`w-8 h-8 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center ${stage.color}`}>
+                      <div className={`w-8 h-8 rounded-xl bg-muted border border-border flex items-center justify-center ${stage.color}`}>
                         <IconComp className="w-4 h-4" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-extrabold text-slate-900 leading-tight">
+                        <h4 className="text-xs font-extrabold text-foreground leading-tight">
                           {stage.label}
                         </h4>
-                        <span className="text-[11px] font-bold text-slate-600 block mt-0.5">
+                        <span className="text-[11px] font-bold text-muted-foreground block mt-0.5">
                           {stage.amount}
                         </span>
                       </div>
@@ -1039,12 +1033,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
                     </span>
                   </div>
 
-                  <p className="text-[11px] text-slate-500 leading-snug">
+                  <p className="text-[11px] text-muted-foreground leading-snug">
                     {stage.statusNote}
                   </p>
                 </div>
 
-                <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] font-bold text-[#008080] group-hover:underline">
+                <div className="pt-3 mt-3 border-t border-border flex items-center justify-between text-[11px] font-bold text-primary group-hover:underline">
                   <span>Manage Stage Orders</span>
                   <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </div>
@@ -1062,12 +1056,12 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
       <section className="space-y-3.5 pt-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-            <h2 className="text-xs font-black uppercase tracking-wider text-slate-800">
+            <span className="w-2.5 h-2.5 rounded-full bg-info" />
+            <h2 className="text-xs font-black uppercase tracking-wider text-foreground">
               Charts & Real-Time Alerts
             </h2>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400">
+          <span className="text-[11px] font-semibold text-muted-foreground">
             Interactive Visual Analytics
           </span>
         </div>
@@ -1135,84 +1129,84 @@ export const DashboardOverviewView: React.FC<DashboardOverviewViewProps> = ({
 
         {/* Real-Time Alerts Box */}
         {canRealtimeAlerts && (
-        <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-teal-950 text-white rounded-2xl p-5 border border-slate-800 shadow-md">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+        <div className="bg-gradient-to-r from-brand via-brand to-brand text-brand-foreground rounded-2xl p-5 border border-border shadow-md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-brand-foreground/10">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-300">
-                <BellRing className="w-5 h-5 text-teal-400 animate-pulse" />
+              <div className="w-10 h-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center text-brand-foreground/80">
+                <BellRing className="w-5 h-5 text-brand-foreground/80 animate-pulse" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-extrabold text-white font-display">
+                  <h3 className="text-sm font-extrabold text-brand-foreground font-display">
                     Real-Time System Alerts
                   </h3>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-ping" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-primary/20 text-brand-foreground/80 border border-primary/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
                     Live Monitoring
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-[11px] text-brand-foreground/65 mt-0.5">
                   Critical operational events requiring admin attention.
                 </p>
               </div>
             </div>
 
             {canSeeSidebarModule(user, 'activity-logs') && (
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   handleCardNavigate('activity-logs');
                   onShowToast('Navigating to Activity & Alert Logs');
                 }}
-                className="px-4 py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 self-start sm:self-auto"
+                className="self-start sm:self-auto"
               >
                 <span>View Log History</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-4">
             <div
               onClick={() => handleCardNavigate('seller-verification')}
-              className="p-3.5 rounded-xl bg-white/5 border border-white/10 hover:border-amber-400/50 hover:bg-white/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
+              className="p-3.5 rounded-xl bg-brand-foreground/5 border border-brand-foreground/10 hover:border-brand-foreground/30 hover:bg-brand-foreground/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
             >
               <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-lg bg-warning/20 border border-warning/30 text-rating flex items-center justify-center shrink-0 mt-0.5">
                   <ShieldAlert className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-100 group-hover:text-amber-300 transition-colors">
+                  <h4 className="text-xs font-bold text-brand-foreground/90 group-hover:text-rating transition-colors">
                     New seller verification request pending
                   </h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-brand-foreground/65 mt-0.5">
                     3 new merchant KYC submissions (NID & Trade Licenses) require review and approval.
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30 shrink-0">
+              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-warning/20 text-rating border border-brand-foreground/30 shrink-0">
                 Pending Review
               </span>
             </div>
 
             <div
               onClick={() => handleCardNavigate('manage-product')}
-              className="p-3.5 rounded-xl bg-white/5 border border-white/10 hover:border-rose-400/50 hover:bg-white/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
+              className="p-3.5 rounded-xl bg-brand-foreground/5 border border-brand-foreground/10 hover:border-brand-foreground/30 hover:bg-brand-foreground/10 transition-all cursor-pointer flex items-start justify-between gap-3 group"
             >
               <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-lg bg-destructive/20 border border-destructive/30 text-brand-foreground/80 flex items-center justify-center shrink-0 mt-0.5">
                   <AlertTriangle className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-100 group-hover:text-rose-300 transition-colors">
+                  <h4 className="text-xs font-bold text-brand-foreground/90 group-hover:text-brand-foreground/80 transition-colors">
                     Inventory low alerts
                   </h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-brand-foreground/65 mt-0.5">
                     14 wholesale & retail products have dropped below safety thresholds (&lt; 5 units).
                   </p>
                 </div>
               </div>
-              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-rose-400/20 text-rose-300 border border-rose-400/30 shrink-0">
+              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-destructive/20 text-brand-foreground/80 border border-brand-foreground/30 shrink-0">
                 Action Required
               </span>
             </div>

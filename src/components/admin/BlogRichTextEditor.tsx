@@ -227,9 +227,9 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden focus-within:border-[#008080] focus-within:ring-2 focus-within:ring-[#008080]/15 transition-all">
+    <div className="rounded-xl border border-border bg-card overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/15 transition-all">
       {/* Interactive Visual WYSIWYG Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 px-3 py-2 bg-slate-50 border-b border-slate-200">
+      <div className="flex flex-wrap items-center gap-1 px-3 py-2 bg-muted border-b border-border">
         <button
           type="button"
           onMouseDown={(e) => {
@@ -238,8 +238,8 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           }}
           className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
             activeFormats.block === 'h2'
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
+              ? 'bg-primary text-primary-foreground'
+              : 'text-foreground hover:bg-card hover:text-primary'
           }`}
           title="Heading 2"
         >
@@ -255,8 +255,8 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           }}
           className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
             activeFormats.block === 'h3'
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
+              ? 'bg-primary text-primary-foreground'
+              : 'text-foreground hover:bg-card hover:text-primary'
           }`}
           title="Heading 3"
         >
@@ -272,8 +272,8 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           }}
           className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
             activeFormats.block === 'p' || activeFormats.block === 'div'
-              ? 'bg-[#008080]/15 text-[#008080]'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
+              ? 'bg-primary/15 text-primary'
+              : 'text-foreground hover:bg-card hover:text-primary'
           }`}
           title="Paragraph"
         >
@@ -281,7 +281,7 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           <span className="hidden sm:inline">Paragraph</span>
         </button>
 
-        <div className="w-px h-5 bg-slate-200 mx-1" />
+        <div className="w-px h-5 bg-accent mx-1" />
 
         <button
           type="button"
@@ -291,8 +291,8 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           }}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             activeFormats.bold
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
+              ? 'bg-primary text-primary-foreground'
+              : 'text-foreground hover:bg-card hover:text-primary'
           }`}
           title="Bold"
           aria-label="Bold"
@@ -308,8 +308,8 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           }}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             activeFormats.italic
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
+              ? 'bg-primary text-primary-foreground'
+              : 'text-foreground hover:bg-card hover:text-primary'
           }`}
           title="Italic"
           aria-label="Italic"
@@ -317,7 +317,7 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           <Italic className="w-4 h-4" />
         </button>
 
-        <div className="w-px h-5 bg-slate-200 mx-1" />
+        <div className="w-px h-5 bg-accent mx-1" />
 
         <button
           type="button"
@@ -327,8 +327,8 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           }}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             activeFormats.ul
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
+              ? 'bg-primary text-primary-foreground'
+              : 'text-foreground hover:bg-card hover:text-primary'
           }`}
           title="Bullet List"
           aria-label="Bullet List"
@@ -344,8 +344,8 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           }}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             activeFormats.ol
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
+              ? 'bg-primary text-primary-foreground'
+              : 'text-foreground hover:bg-card hover:text-primary'
           }`}
           title="Numbered List"
           aria-label="Numbered List"
@@ -353,7 +353,7 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           <ListOrdered className="w-4 h-4" />
         </button>
 
-        <div className="w-px h-5 bg-slate-200 mx-1" />
+        <div className="w-px h-5 bg-accent mx-1" />
 
         <button
           type="button"
@@ -363,8 +363,8 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           }}
           className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
             linkPopoverOpen
-              ? 'bg-[#008080] text-white'
-              : 'text-slate-700 hover:bg-white hover:text-[#008080]'
+              ? 'bg-primary text-primary-foreground'
+              : 'text-foreground hover:bg-card hover:text-primary'
           }`}
           title="Insert Link"
         >
@@ -378,7 +378,7 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
             e.preventDefault();
             runExec('unlink');
           }}
-          className="p-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-rose-600 transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg text-muted-foreground hover:bg-card hover:text-destructive transition-colors cursor-pointer"
           title="Remove Link"
           aria-label="Remove Link"
         >
@@ -393,13 +393,13 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
             fileInputRef.current?.click();
           }}
           disabled={uploadingImage}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-white hover:text-[#008080] transition-colors cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-foreground hover:bg-card hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
           title="Upload Image into Content"
         >
           {uploadingImage ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#008080]" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
           ) : (
-            <ImagePlus className="w-3.5 h-3.5 text-[#008080]" />
+            <ImagePlus className="w-3.5 h-3.5 text-primary" />
           )}
           <span>{uploadingImage ? 'Uploading...' : 'Image'}</span>
         </button>
@@ -417,14 +417,14 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
       {linkPopoverOpen && (
         <form
           onSubmit={handleApplyLink}
-          className="flex flex-wrap items-center gap-2 px-3 py-2.5 bg-teal-50/70 border-b border-teal-100"
+          className="flex flex-wrap items-center gap-2 px-3 py-2.5 bg-primary/6 border-b border-primary/20"
         >
           <input
             type="text"
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="https://example.com or /shop"
-            className="flex-1 min-w-[200px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
+            className="flex-1 min-w-[200px] px-3 py-1.5 text-xs bg-card border border-border rounded-lg focus:outline-none focus:border-primary"
             autoFocus
           />
           <input
@@ -432,11 +432,11 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
             value={linkText}
             onChange={(e) => setLinkText(e.target.value)}
             placeholder="Anchor text (optional)"
-            className="w-48 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
+            className="w-48 px-3 py-1.5 text-xs bg-card border border-border rounded-lg focus:outline-none focus:border-primary"
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
             <span>Apply</span>
@@ -444,7 +444,7 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           <button
             type="button"
             onClick={() => setLinkPopoverOpen(false)}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-white hover:text-slate-700 cursor-pointer"
+            className="p-1.5 rounded-lg text-muted-foreground hover:bg-card hover:text-foreground cursor-pointer"
             aria-label="Cancel link"
           >
             <X className="w-3.5 h-3.5" />
@@ -470,7 +470,7 @@ export const BlogRichTextEditor: React.FC<BlogRichTextEditorProps> = ({
           onBlur={saveCurrentRange}
           onPaste={handlePaste}
           data-placeholder="Write your blog article here using headings, paragraphs, lists, links, and images..."
-          className="min-h-[340px] max-h-[600px] overflow-y-auto px-5 py-4 text-sm leading-7 text-slate-800 focus:outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400 empty:before:pointer-events-none [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h3]:font-display [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:mt-5 [&_h3]:mb-2 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3 [&_li]:my-1 [&_a]:text-[#008080] [&_a]:underline [&_a]:font-semibold [&_img]:w-full [&_img]:max-w-2xl [&_img]:rounded-xl [&_img]:my-4 [&_img]:border [&_img]:border-slate-200"
+          className="min-h-[340px] max-h-[600px] overflow-y-auto px-5 py-4 text-sm leading-7 text-foreground focus:outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground empty:before:pointer-events-none [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-foreground [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h3]:font-display [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-foreground [&_h3]:mt-5 [&_h3]:mb-2 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3 [&_li]:my-1 [&_a]:text-primary [&_a]:underline [&_a]:font-semibold [&_img]:w-full [&_img]:max-w-2xl [&_img]:rounded-xl [&_img]:my-4 [&_img]:border [&_img]:border-border"
         />
       </div>
     </div>

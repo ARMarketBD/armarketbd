@@ -28,6 +28,12 @@ import {
 import { AdminViewKey } from '../AdminSidebar';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Checkbox } from '../../ui/checkbox';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 export type LocationSectionMode =
   | 'countries'
@@ -552,9 +558,9 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-3xl border border-slate-200 p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
-        <RefreshCw className="w-7 h-7 text-[#008080] animate-spin" />
-        <p className="text-xs font-bold text-slate-500">Loading Central Location Database...</p>
+      <div className="bg-card rounded-3xl border border-border p-12 flex flex-col items-center justify-center gap-3 shadow-xs">
+        <RefreshCw className="w-7 h-7 text-primary animate-spin" />
+        <p className="text-xs font-bold text-muted-foreground">Loading Central Location Database...</p>
       </div>
     );
   }
@@ -562,65 +568,61 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
       {/* Header & Section Tabs */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-5">
+      <div className="bg-card rounded-3xl border border-border p-6 shadow-2xs space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-[#008080]/10 text-[#008080] border border-[#008080]/20 mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-2">
               <MapPin className="w-3.5 h-3.5" />
               <span>Central Location Management</span>
             </div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight font-display">
+            <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
               Location Database & Storefront Display Control
             </h1>
-            <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+            <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
               Manage all active Countries, Districts, Thanas, and per-page location filters from one single source of truth synced with Delivery Settings and Checkout.
             </p>
           </div>
 
           {canViewDeliverySettings && (
             <div className="flex items-center gap-2 shrink-0">
-              <button
+              <Button
                 type="button"
                 onClick={() => onNavigateView('delivery-settings')}
-                className="px-3.5 py-2.5 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-[#008080] text-xs font-bold transition-colors cursor-pointer"
+                variant="outline" size="lg"
               >
                 Open Delivery Settings →
-              </button>
+              </Button>
             </div>
           )}
         </div>
 
         {/* 4 Navigation Tabs */}
-        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
           {sectionTabs
             .filter((t) => t.allowed)
             .map((tab) => {
               const Icon = tab.icon;
               const isActive = mode === tab.key;
               return (
-                <button
+                <Button
                   key={tab.key}
                   type="button"
                   onClick={() => onNavigateView(tab.viewKey)}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-[#008080] text-white shadow-sm'
-                      : 'bg-slate-50 text-slate-600 hover:bg-teal-50 hover:text-[#008080] border border-slate-200'
-                  }`}
+                  variant={isActive ? 'default' : 'outline'} size="lg"
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon data-icon="inline-start" />
                   <span>{tab.label}</span>
-                </button>
+                </Button>
               );
             })}
         </div>
       </div>
 
       {!activeTabAllowed && (
-        <div className="bg-white rounded-3xl border border-rose-200 p-8 text-center shadow-xs">
-          <Lock className="w-8 h-8 text-rose-500 mx-auto mb-2" />
-          <h3 className="font-extrabold text-sm text-slate-900">Permission Restricted</h3>
-          <p className="text-xs text-slate-500 mt-1">
+        <div className="bg-card rounded-3xl border border-destructive/30 p-8 text-center shadow-xs">
+          <Lock className="w-8 h-8 text-destructive mx-auto mb-2" />
+          <h3 className="font-extrabold text-sm text-foreground">Permission Restricted</h3>
+          <p className="text-xs text-muted-foreground mt-1">
             You do not have permission to access this Location Management section. Contact a Super Admin.
           </p>
         </div>
@@ -630,139 +632,134 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
       {/* SECTION 1: COUNTRY MANAGEMENT                                         */}
       {/* ===================================================================== */}
       {mode === 'countries' && canCountries && (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="p-5 border-b border-slate-200 bg-slate-50/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-card rounded-3xl border border-border shadow-2xs overflow-hidden">
+          <div className="p-5 border-b border-border bg-muted flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                <Globe className="w-4 h-4 text-[#008080]" />
+              <h2 className="font-extrabold text-base text-foreground flex items-center gap-2">
+                <Globe className="w-4 h-4 text-primary" />
                 <span>Country Management ({countries.length} Countries)</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Countries marked Inactive are hidden from product/seller filters and Importer origin forms. Used countries cannot be deleted.
               </p>
             </div>
             {canCreate && (
-              <button
+              <Button
                 type="button"
                 onClick={openAddCountry}
-                className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto"
+                size="lg" className="self-start md:self-auto"
               >
-                <Plus className="w-4 h-4" />
+                <Plus data-icon="inline-start" />
                 <span>Add Country</span>
-              </button>
+              </Button>
             )}
           </div>
 
-          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
+          <div className="p-4 border-b border-border flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
+              <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search country name or ISO code..."
-                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
+                className="pl-10"
               />
             </div>
-            <select
+            <NativeSelect
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:border-[#008080]"
             >
-              <option value="all">All Status</option>
-              <option value="active">Active Only</option>
-              <option value="inactive">Inactive Only</option>
-            </select>
+              <NativeSelectOption value="all">All Status</NativeSelectOption>
+              <NativeSelectOption value="active">Active Only</NativeSelectOption>
+              <NativeSelectOption value="inactive">Inactive Only</NativeSelectOption>
+            </NativeSelect>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase text-slate-500 tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Country Name</th>
-                  <th className="py-3 px-4">ISO Code</th>
-                  <th className="py-3 px-4">Districts</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Country Name</TableHead>
+                  <TableHead>ISO Code</TableHead>
+                  <TableHead>Districts</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {filteredCountries.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400 font-semibold">
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground font-semibold whitespace-normal">
                       No matching countries found.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   filteredCountries.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-extrabold text-slate-900">{c.name}</td>
-                      <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono font-bold text-slate-700 text-[11px]">
+                    <TableRow key={c.id}>
+                      <TableCell className="font-extrabold text-foreground whitespace-normal">{c.name}</TableCell>
+                      <TableCell className="whitespace-normal">
+                        <span className="px-2 py-0.5 rounded-md bg-muted border border-border font-mono font-bold text-foreground text-[11px]">
                           {c.code}
                         </span>
-                      </td>
-                      <td className="py-3 px-4 font-bold text-slate-600 tabular-nums">
+                      </TableCell>
+                      <TableCell className="font-bold text-muted-foreground tabular-nums whitespace-normal">
                         {c.active_districts_count ?? 0} / {c.districts_count ?? 0} active
-                      </td>
-                      <td className="py-3 px-4">
-                        <button
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <Button
                           type="button"
                           disabled={!canEdit}
                           onClick={() => handleToggleCountry(c)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-                            c.is_active
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
-                          }`}
+                          variant="outline" size="xs"
                         >
                           {c.is_active ? (
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <CheckCircle2 data-icon="inline-start" />
                           ) : (
-                            <XCircle className="w-3.5 h-3.5" />
+                            <XCircle data-icon="inline-start" />
                           )}
                           <span>{c.is_active ? 'Active' : 'Inactive'}</span>
-                        </button>
-                      </td>
-                      <td className="py-3 px-4 text-right">
+                        </Button>
+                      </TableCell>
+                      <TableCell className="text-right whitespace-normal">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
+                          <Button
                             type="button"
                             onClick={() => {
                               setSelectedCountryId(c.id);
                               onNavigateView('location-management-districts');
                             }}
-                            className="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#008080] font-bold text-[11px] cursor-pointer"
+                            variant="secondary" size="sm"
                           >
                             Districts
-                          </button>
+                          </Button>
                           {canEdit && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => openEditCountry(c)}
                               title="Edit Country"
-                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
+                              variant="outline" size="icon-sm" aria-label="Edit Country"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
+                              <Edit3 />
+                            </Button>
                           )}
                           {canDelete && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleDeleteCountry(c)}
                               title="Delete Country"
-                              className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                              variant="destructive" size="icon-sm" aria-label="Delete Country"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <Trash2 />
+                            </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -771,198 +768,194 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
       {/* SECTION 2: DISTRICT MANAGEMENT                                        */}
       {/* ===================================================================== */}
       {mode === 'districts' && canDistricts && (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="p-5 border-b border-slate-200 bg-slate-50/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-card rounded-3xl border border-border shadow-2xs overflow-hidden">
+          <div className="p-5 border-b border-border bg-muted flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-[#008080]" />
+              <h2 className="font-extrabold text-base text-foreground flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-primary" />
                 <span>
                   District Management ({filteredDistricts.length} Districts
                   {selectedCountry ? ` in ${selectedCountry.name}` : ''})
                 </span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Select a Country to view or add districts. Duplicate district names within the same Country are blocked.
               </p>
             </div>
             {canCreate && (
-              <button
+              <Button
                 type="button"
                 onClick={openAddDistrict}
                 disabled={!selectedCountryId}
-                className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto disabled:opacity-50"
+                size="lg" className="self-start md:self-auto"
               >
-                <Plus className="w-4 h-4" />
+                <Plus data-icon="inline-start" />
                 <span>Add District</span>
-              </button>
+              </Button>
             )}
           </div>
 
           {selectedCountry?.code === 'BD' && (
-            <div className="mx-5 mt-4 p-3 rounded-xl bg-teal-50/80 border border-teal-200 text-xs text-teal-900 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+            <div className="mx-5 mt-4 p-3 rounded-xl bg-primary/6 border border-primary/30 text-xs text-primary flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <span>
                 <strong>Bangladesh Delivery Sync:</strong> Newly added Bangladesh districts automatically appear in <strong>Delivery Settings</strong> and stay hidden from Checkout until their Base Delivery Charge is configured.
               </span>
             </div>
           )}
 
-          <div className="p-4 border-b border-slate-100 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="p-4 border-b border-border grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Country
               </label>
-              <select
+              <NativeSelect
                 aria-label="Select Country for District Management"
                 value={selectedCountryId}
                 onChange={(e) => setSelectedCountryId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-teal-300 bg-teal-50/30 text-xs font-extrabold text-slate-900 focus:outline-none focus:border-[#008080]"
+                className="w-full"
               >
                 {countries.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <NativeSelectOption key={c.id} value={c.id}>
                     {c.name} ({c.code}){!c.is_active ? ' [Inactive]' : ''}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Search District
               </label>
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search district name..."
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
+                  className="pl-10"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Status
               </label>
-              <select
+              <NativeSelect
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:border-[#008080]"
+                className="w-full"
               >
-                <option value="all">All Status</option>
-                <option value="active">Active Only</option>
-                <option value="inactive">Inactive Only</option>
-              </select>
+                <NativeSelectOption value="all">All Status</NativeSelectOption>
+                <NativeSelectOption value="active">Active Only</NativeSelectOption>
+                <NativeSelectOption value="inactive">Inactive Only</NativeSelectOption>
+              </NativeSelect>
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase text-slate-500 tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">District Name</th>
-                  <th className="py-3 px-4">Region / Division</th>
-                  <th className="py-3 px-4">Thanas</th>
-                  {selectedCountry?.code === 'BD' && <th className="py-3 px-4">Delivery Charge</th>}
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>District Name</TableHead>
+                  <TableHead>Region / Division</TableHead>
+                  <TableHead>Thanas</TableHead>
+                  {selectedCountry?.code === 'BD' && <TableHead>Delivery Charge</TableHead>}
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {filteredDistricts.length === 0 ? (
-                  <tr>
-                    <td
+                  <TableRow>
+                    <TableCell
                       colSpan={selectedCountry?.code === 'BD' ? 6 : 5}
-                      className="py-8 text-center text-slate-400 font-semibold"
+                      className="text-center text-muted-foreground font-semibold whitespace-normal"
                     >
                       No districts found under this country.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   filteredDistricts.map((d) => (
-                    <tr key={d.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-extrabold text-slate-900">
+                    <TableRow key={d.id}>
+                      <TableCell className="font-extrabold text-foreground whitespace-normal">
                         <span>{d.name}</span>
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-slate-600">
+                      </TableCell>
+                      <TableCell className="font-semibold text-muted-foreground whitespace-normal">
                         {d.division || selectedCountry?.name || '—'}
-                      </td>
-                      <td className="py-3 px-4 font-bold text-slate-600 tabular-nums">
+                      </TableCell>
+                      <TableCell className="font-bold text-muted-foreground tabular-nums whitespace-normal">
                         {d.active_thanas_count ?? 0} / {d.thanas_count ?? 0}
-                      </td>
+                      </TableCell>
                       {selectedCountry?.code === 'BD' && (
-                        <td className="py-3 px-4">
+                        <TableCell className="whitespace-normal">
                           {d.is_charge_configured ? (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-teal-50 text-[#008080] border border-teal-200 tabular-nums">
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-primary/8 text-primary border border-primary/30 tabular-nums">
                               ৳{d.base_charge}
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-warning/8 text-warning border border-warning/30">
                               Not Configured
                             </span>
                           )}
-                        </td>
+                        </TableCell>
                       )}
-                      <td className="py-3 px-4">
-                        <button
+                      <TableCell className="whitespace-normal">
+                        <Button
                           type="button"
                           disabled={!canEdit}
                           onClick={() => handleToggleDistrict(d)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-                            d.is_active
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
-                          }`}
+                          variant="outline" size="xs"
                         >
                           {d.is_active ? (
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <CheckCircle2 data-icon="inline-start" />
                           ) : (
-                            <XCircle className="w-3.5 h-3.5" />
+                            <XCircle data-icon="inline-start" />
                           )}
                           <span>{d.is_active ? 'Active' : 'Inactive'}</span>
-                        </button>
-                      </td>
-                      <td className="py-3 px-4 text-right">
+                        </Button>
+                      </TableCell>
+                      <TableCell className="text-right whitespace-normal">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
+                          <Button
                             type="button"
                             onClick={() => {
                               setSelectedDistrictId(d.id);
                               onNavigateView('location-management-thanas');
                             }}
-                            className="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#008080] font-bold text-[11px] cursor-pointer"
+                            variant="secondary" size="sm"
                           >
                             Thanas
-                          </button>
+                          </Button>
                           {canEdit && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => openEditDistrict(d)}
                               title="Edit District"
-                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
+                              variant="outline" size="icon-sm" aria-label="Edit District"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
+                              <Edit3 />
+                            </Button>
                           )}
                           {canDelete && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleDeleteDistrict(d)}
                               title="Delete District"
-                              className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                              variant="destructive" size="icon-sm" aria-label="Delete District"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <Trash2 />
+                            </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -971,183 +964,179 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
       {/* SECTION 3: THANA MANAGEMENT                                           */}
       {/* ===================================================================== */}
       {mode === 'thanas' && canThanas && (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="p-5 border-b border-slate-200 bg-slate-50/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-card rounded-3xl border border-border shadow-2xs overflow-hidden">
+          <div className="p-5 border-b border-border bg-muted flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                <Navigation className="w-4 h-4 text-[#008080]" />
+              <h2 className="font-extrabold text-base text-foreground flex items-center gap-2">
+                <Navigation className="w-4 h-4 text-primary" />
                 <span>
                   Thana Management
                   {selectedDistrict ? ` — ${selectedDistrict.name}` : ''}
                 </span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Select a Country and District to view, add, edit, or deactivate Thanas under that District. Duplicate Thana names within the same District are blocked.
               </p>
             </div>
             {canCreate && (
-              <button
+              <Button
                 type="button"
                 onClick={openAddThana}
                 disabled={!selectedDistrictId}
-                className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer self-start md:self-auto disabled:opacity-50"
+                size="lg" className="self-start md:self-auto"
               >
-                <Plus className="w-4 h-4" />
+                <Plus data-icon="inline-start" />
                 <span>Add Thana</span>
-              </button>
+              </Button>
             )}
           </div>
 
-          <div className="p-4 border-b border-slate-100 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="p-4 border-b border-border grid grid-cols-1 md:grid-cols-4 gap-3">
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Country
               </label>
-              <select
+              <NativeSelect
                 aria-label="Select Country for Thana Management"
                 value={selectedCountryId}
                 onChange={(e) => setSelectedCountryId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-[#008080]"
+                className="w-full"
               >
                 {countries.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <NativeSelectOption key={c.id} value={c.id}>
                     {c.name} ({c.code})
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 District
               </label>
-              <select
+              <NativeSelect
                 aria-label="Select District for Thana Management"
                 value={selectedDistrictId}
                 onChange={(e) => setSelectedDistrictId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-teal-300 bg-teal-50/30 text-xs font-extrabold text-slate-900 focus:outline-none focus:border-[#008080]"
+                className="w-full"
               >
                 {districts.length === 0 ? (
-                  <option value="">No districts available</option>
+                  <NativeSelectOption value="">No districts available</NativeSelectOption>
                 ) : (
                   districts.map((d) => (
-                    <option key={d.id} value={d.id}>
+                    <NativeSelectOption key={d.id} value={d.id}>
                       {d.name}
                       {!d.is_active ? ' [Inactive]' : ''}
-                    </option>
+                    </NativeSelectOption>
                   ))
                 )}
-              </select>
+              </NativeSelect>
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Search Thana
               </label>
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search thana..."
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
+                  className="pl-10"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Status
               </label>
-              <select
+              <NativeSelect
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:border-[#008080]"
+                className="w-full"
               >
-                <option value="all">All Status</option>
-                <option value="active">Active Only</option>
-                <option value="inactive">Inactive Only</option>
-              </select>
+                <NativeSelectOption value="all">All Status</NativeSelectOption>
+                <NativeSelectOption value="active">Active Only</NativeSelectOption>
+                <NativeSelectOption value="inactive">Inactive Only</NativeSelectOption>
+              </NativeSelect>
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase text-slate-500 tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">#</th>
-                  <th className="py-3 px-4">Thana / Upazila Name</th>
-                  <th className="py-3 px-4">Parent District</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>#</TableHead>
+                  <TableHead>Thana / Upazila Name</TableHead>
+                  <TableHead>Parent District</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {filteredThanas.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400 font-semibold">
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground font-semibold whitespace-normal">
                       {selectedDistrictId
                         ? 'No thanas found for this district. Click "Add Thana" to create one.'
                         : 'Select a District first.'}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   filteredThanas.map((t, idx) => (
-                    <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-mono text-slate-400">{idx + 1}</td>
-                      <td className="py-3 px-4 font-extrabold text-slate-900">{t.name}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-600">
+                    <TableRow key={t.id}>
+                      <TableCell className="font-mono text-muted-foreground whitespace-normal">{idx + 1}</TableCell>
+                      <TableCell className="font-extrabold text-foreground whitespace-normal">{t.name}</TableCell>
+                      <TableCell className="font-semibold text-muted-foreground whitespace-normal">
                         {t.district_name || selectedDistrict?.name}
-                      </td>
-                      <td className="py-3 px-4">
-                        <button
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <Button
                           type="button"
                           disabled={!canEdit}
                           onClick={() => handleToggleThana(t)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-                            t.is_active
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
-                          }`}
+                          variant="outline" size="xs"
                         >
                           {t.is_active ? (
-                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <CheckCircle2 data-icon="inline-start" />
                           ) : (
-                            <XCircle className="w-3.5 h-3.5" />
+                            <XCircle data-icon="inline-start" />
                           )}
                           <span>{t.is_active ? 'Active' : 'Inactive'}</span>
-                        </button>
-                      </td>
-                      <td className="py-3 px-4 text-right">
+                        </Button>
+                      </TableCell>
+                      <TableCell className="text-right whitespace-normal">
                         <div className="inline-flex items-center gap-1.5">
                           {canEdit && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => openEditThana(t)}
                               title="Edit Thana"
-                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-[#008080] hover:border-[#008080] cursor-pointer"
+                              variant="outline" size="icon-sm" aria-label="Edit Thana"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
+                              <Edit3 />
+                            </Button>
                           )}
                           {canDelete && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleDeleteThana(t)}
                               title="Delete Thana"
-                              className="p-1.5 rounded-lg border border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer"
+                              variant="destructive" size="icon-sm" aria-label="Delete Thana"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                              <Trash2 />
+                            </Button>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -1156,114 +1145,102 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
       {/* SECTION 4: LOCATION DISPLAY SETTINGS                                  */}
       {/* ===================================================================== */}
       {mode === 'display-settings' && canDisplaySettings && (
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="p-5 border-b border-slate-200 bg-slate-50/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-card rounded-3xl border border-border shadow-2xs overflow-hidden">
+          <div className="p-5 border-b border-border bg-muted flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-[#008080]" />
+              <h2 className="font-extrabold text-base text-foreground flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-primary" />
                 <span>Location Display Settings</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Control which Location fields (Country, District, Thana) appear on each storefront page, Checkout, and Importer forms.
               </p>
             </div>
             {canEdit && (
-              <button
+              <Button
                 type="button"
                 onClick={handleSaveDisplaySettings}
                 disabled={submitting}
-                className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                size="lg"
               >
                 {submitting ? (
-                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <RefreshCw data-icon="inline-start" className="animate-spin" />
                 ) : (
-                  <Save className="w-4 h-4" />
+                  <Save data-icon="inline-start" />
                 )}
                 <span>Save Display Settings</span>
-              </button>
+              </Button>
             )}
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase text-slate-500 tracking-wider">
-                <tr>
-                  <th className="py-3.5 px-5">Page / Form Module</th>
-                  <th className="py-3.5 px-5 text-center">Show Country</th>
-                  <th className="py-3.5 px-5 text-center">Show District</th>
-                  <th className="py-3.5 px-5 text-center">Show Thana</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Page / Form Module</TableHead>
+                  <TableHead className="text-center">Show Country</TableHead>
+                  <TableHead className="text-center">Show District</TableHead>
+                  <TableHead className="text-center">Show Thana</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {displaySettings.map((row) => {
                   const isCheckout = row.page_key === 'checkout';
                   return (
-                    <tr key={row.page_key} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-4 px-5">
-                        <div className="font-extrabold text-slate-900">{row.label}</div>
+                    <TableRow key={row.page_key}>
+                      <TableCell className="whitespace-normal">
+                        <div className="font-extrabold text-foreground">{row.label}</div>
                         {isCheckout && (
-                          <span className="inline-block mt-0.5 text-[10px] font-bold text-[#008080]">
+                          <span className="inline-block mt-0.5 text-[10px] font-bold text-primary">
                             Country locked to Bangladesh automatically
                           </span>
                         )}
-                      </td>
-                      <td className="py-4 px-5 text-center">
+                      </TableCell>
+                      <TableCell className="text-center whitespace-normal">
                         {isCheckout ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
                             <Lock className="w-3 h-3" />
                             <span>Hidden (BD Only)</span>
                           </span>
                         ) : (
-                          <button
+                          <Button
                             type="button"
                             disabled={!canEdit}
                             aria-label={`${row.label} Show Country`}
                             onClick={() => handleToggleDisplayField(row.page_key, 'show_country')}
-                            className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-                              row.show_country
-                                ? 'bg-[#008080] text-white'
-                                : 'bg-slate-100 text-slate-500 border border-slate-200'
-                            }`}
+                            variant={row.show_country ? 'default' : 'outline'} size="xs"
                           >
                             {row.show_country ? 'ON' : 'OFF'}
-                          </button>
+                          </Button>
                         )}
-                      </td>
-                      <td className="py-4 px-5 text-center">
-                        <button
+                      </TableCell>
+                      <TableCell className="text-center whitespace-normal">
+                        <Button
                           type="button"
                           disabled={!canEdit}
                           aria-label={`${row.label} Show District`}
                           onClick={() => handleToggleDisplayField(row.page_key, 'show_district')}
-                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-                            row.show_district
-                              ? 'bg-[#008080] text-white'
-                              : 'bg-slate-100 text-slate-500 border border-slate-200'
-                          }`}
+                          variant={row.show_district ? 'default' : 'outline'} size="xs"
                         >
                           {row.show_district ? 'ON' : 'OFF'}
-                        </button>
-                      </td>
-                      <td className="py-4 px-5 text-center">
-                        <button
+                        </Button>
+                      </TableCell>
+                      <TableCell className="text-center whitespace-normal">
+                        <Button
                           type="button"
                           disabled={!canEdit}
                           aria-label={`${row.label} Show Thana`}
                           onClick={() => handleToggleDisplayField(row.page_key, 'show_thana')}
-                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-                            row.show_thana
-                              ? 'bg-[#008080] text-white'
-                              : 'bg-slate-100 text-slate-500 border border-slate-200'
-                          }`}
+                          variant={row.show_thana ? 'default' : 'outline'} size="xs"
                         >
                           {row.show_thana ? 'ON' : 'OFF'}
-                        </button>
-                      </td>
-                    </tr>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
@@ -1272,251 +1249,247 @@ export const LocationManagementView: React.FC<LocationManagementViewProps> = ({
       {/* MODALS: ADD/EDIT COUNTRY, DISTRICT, THANA                             */}
       {/* ===================================================================== */}
       {countryModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveCountry}
-            className="bg-white rounded-3xl border border-slate-200 w-full max-w-md p-6 shadow-2xl space-y-4"
+        <Dialog open onOpenChange={(open) => !open && setCountryModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-black text-base text-slate-900">
+            <form onSubmit={handleSaveCountry} className="space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-border">
+              <DialogTitle className="font-black text-base text-foreground">
                 {editingCountry ? 'Edit Country' : 'Add New Country'}
-              </h3>
-              <button
+              </DialogTitle>
+              <Button
                 type="button"
                 onClick={() => setCountryModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                variant="ghost" size="icon-xs"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Country Name <span className="text-rose-500">*</span>
+              <label className="block text-xs font-bold text-foreground mb-1">
+                Country Name <span className="text-destructive">*</span>
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={countryNameInput}
                 onChange={(e) => setCountryNameInput(e.target.value)}
                 placeholder="e.g. Bangladesh, China, Turkey"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#008080]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Country ISO Code <span className="text-rose-500">*</span>
+              <label className="block text-xs font-bold text-foreground mb-1">
+                Country ISO Code <span className="text-destructive">*</span>
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 maxLength={5}
                 value={countryCodeInput}
                 onChange={(e) => setCountryCodeInput(e.target.value.toUpperCase())}
                 placeholder="e.g. BD, CN, TR"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:border-[#008080]"
+                className="font-mono uppercase"
               />
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
+            <label className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+              <Checkbox
                 checked={countryActiveInput}
-                onChange={(e) => setCountryActiveInput(e.target.checked)}
-                className="w-4 h-4 accent-[#008080]"
+                onCheckedChange={(checked) => setCountryActiveInput(checked === true)}
               />
               <span>Active (visible in storefront & product forms)</span>
             </label>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setCountryModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {submitting ? 'Saving...' : editingCountry ? 'Save Changes' : 'Add Country'}
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {districtModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveDistrict}
-            className="bg-white rounded-3xl border border-slate-200 w-full max-w-md p-6 shadow-2xl space-y-4"
+        <Dialog open onOpenChange={(open) => !open && setDistrictModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-black text-base text-slate-900">
+            <form onSubmit={handleSaveDistrict} className="space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-border">
+              <DialogTitle className="font-black text-base text-foreground">
                 {editingDistrict
                   ? 'Edit District'
                   : `Add District under ${selectedCountry?.name || ''}`}
-              </h3>
-              <button
+              </DialogTitle>
+              <Button
                 type="button"
                 onClick={() => setDistrictModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                variant="ghost" size="icon-xs"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                District Name <span className="text-rose-500">*</span>
+              <label className="block text-xs font-bold text-foreground mb-1">
+                District Name <span className="text-destructive">*</span>
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={distNameInput}
                 onChange={(e) => setDistNameInput(e.target.value)}
                 placeholder="e.g. Dhaka, Shenzhen, Keraniganj"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#008080]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   Alternative Name
                 </label>
-                <input
+                <Input
                   type="text"
                   value={distBnNameInput}
                   onChange={(e) => setDistBnNameInput(e.target.value)}
                   placeholder="Optional"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-foreground mb-1">
                   Region / Division
                 </label>
-                <input
+                <Input
                   type="text"
                   value={distDivisionInput}
                   onChange={(e) => setDistDivisionInput(e.target.value)}
                   placeholder="e.g. Dhaka"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008080]"
                 />
               </div>
             </div>
 
             {selectedCountry?.code === 'BD' && (
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
+              <label className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+                <Checkbox
                   checked={distInsideDhakaInput}
-                  onChange={(e) => setDistInsideDhakaInput(e.target.checked)}
-                  className="w-4 h-4 accent-[#008080]"
+                  onCheckedChange={(checked) => setDistInsideDhakaInput(checked === true)}
                 />
                 <span>Inside Dhaka delivery zone</span>
               </label>
             )}
 
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
+            <label className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+              <Checkbox
                 checked={distActiveInput}
-                onChange={(e) => setDistActiveInput(e.target.checked)}
-                className="w-4 h-4 accent-[#008080]"
+                onCheckedChange={(checked) => setDistActiveInput(checked === true)}
               />
               <span>Active (visible when Country is selected)</span>
             </label>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setDistrictModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {submitting ? 'Saving...' : editingDistrict ? 'Save Changes' : 'Add District'}
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {thanaModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveThana}
-            className="bg-white rounded-3xl border border-slate-200 w-full max-w-md p-6 shadow-2xl space-y-4"
+        <Dialog open onOpenChange={(open) => !open && setThanaModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-black text-base text-slate-900">
+            <form onSubmit={handleSaveThana} className="space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-border">
+              <DialogTitle className="font-black text-base text-foreground">
                 {editingThana
                   ? 'Edit Thana'
                   : `Add Thana under ${selectedDistrict?.name || ''}`}
-              </h3>
-              <button
+              </DialogTitle>
+              <Button
                 type="button"
                 onClick={() => setThanaModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                variant="ghost" size="icon-xs"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Thana / Upazila Name <span className="text-rose-500">*</span>
+              <label className="block text-xs font-bold text-foreground mb-1">
+                Thana / Upazila Name <span className="text-destructive">*</span>
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={thanaNameInput}
                 onChange={(e) => setThanaNameInput(e.target.value)}
                 placeholder="e.g. Uttara East, Mirpur, Savar"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#008080]"
               />
             </div>
 
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
+            <label className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+              <Checkbox
                 checked={thanaActiveInput}
-                onChange={(e) => setThanaActiveInput(e.target.checked)}
-                className="w-4 h-4 accent-[#008080]"
+                onCheckedChange={(checked) => setThanaActiveInput(checked === true)}
               />
               <span>Active (visible at Checkout & Saved Addresses)</span>
             </label>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setThanaModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={submitting}
-                className="px-5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {submitting ? 'Saving...' : editingThana ? 'Save Changes' : 'Add Thana'}
-              </button>
+              </Button>
             </div>
           </form>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

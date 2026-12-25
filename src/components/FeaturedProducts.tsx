@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Sparkles, ArrowRight } from 'lucide-react';
 import { Product } from '../types/marketplace';
 import { ProductCard } from './ProductCard';
+import { Button } from './ui/button';
 
 interface FeaturedProductsProps {
   products: Product[];
@@ -28,32 +29,32 @@ export const FeaturedProducts: React.FC<FeaturedProductsProps> = ({
   }
 
   return (
-    <section id="featured-products" className="py-8 sm:py-10 bg-gradient-to-b from-[#008080]/5 to-transparent border-b border-slate-100 scroll-mt-24">
+    <section id="featured-products" className="py-8 sm:py-10 bg-gradient-to-b from-primary/5 to-transparent border-b border-border scroll-mt-24">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex items-center justify-between gap-2 mb-4 md:block md:text-center md:max-w-2xl md:mx-auto md:mb-10">
           <div>
-            <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 text-[#008080] text-xs font-bold uppercase tracking-wider mb-2 animate-bounce">
-              <Sparkles className="w-3.5 h-3.5 text-[#008080]" />
+            <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/8 text-primary text-xs font-bold uppercase tracking-wider mb-2 animate-bounce">
+              <Sparkles className="w-3.5 h-3.5 text-primary" />
               Promoted Highlights
             </div>
-            <h2 className="text-lg md:text-3xl lg:text-4xl font-black md:font-bold text-slate-900 tracking-tight font-display">
+            <h2 className="text-lg md:text-3xl lg:text-4xl font-black md:font-bold text-foreground tracking-tight font-display">
               Featured Products Section
             </h2>
-            <p className="hidden md:block text-sm text-slate-500 mt-2">
+            <p className="hidden md:block text-sm text-muted-foreground mt-2">
               Specially highlighted items verified by our quality assurance team for fast-tracked elite delivery.
             </p>
           </div>
 
           {featuredItems.length > 4 && !showAllMobile && (
-            <button
+            <Button
               type="button"
               onClick={() => setShowAllMobile(true)}
-              className="md:hidden inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#008080] hover:text-[#006666] bg-teal-50 hover:bg-teal-100 rounded-xl transition-colors cursor-pointer shrink-0"
+              variant="secondary" size="sm" className="md:hidden"
             >
               <span>See More</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+              <ArrowRight data-icon="inline-end" />
+            </Button>
           )}
         </div>
 

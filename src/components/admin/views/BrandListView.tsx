@@ -26,6 +26,10 @@ import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface BrandListViewProps {
   onNavigateToAdd: () => void;
@@ -116,192 +120,176 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-16">
       {/* 1. Top Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[#008080]/10 text-[#008080] border border-[#008080]/20 mb-1.5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1.5">
             <Tag className="w-3.5 h-3.5" />
             <span>Brand Settings & Registry</span>
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight font-display">
+          <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
             Brand Management
           </h1>
-          <p className="text-xs text-slate-500 max-w-2xl mt-1">
+          <p className="text-xs text-muted-foreground max-w-2xl mt-1">
             Manage official marketplace global brands, manufacturer identities, verified storefront slugs, and market-researched SEO metadata.
           </p>
         </div>
 
         {canCreate && (
-          <button
+          <Button
             onClick={onNavigateToAdd}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-sm font-bold shadow-lg shadow-teal-900/10 hover:shadow-teal-900/20 active:scale-[0.98] transition-all cursor-pointer shrink-0"
+            size="lg"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
+            <Plus data-icon="inline-start" />
             <span>Add New Brand</span>
-          </button>
+          </Button>
         )}
       </div>
 
       {/* 2. Quick Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-500">Total Brands</p>
-            <p className="text-2xl font-black text-slate-900 mt-0.5">{totalCount}</p>
+            <p className="text-xs font-semibold text-muted-foreground">Total Brands</p>
+            <p className="text-2xl font-black text-foreground mt-0.5">{totalCount}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600">
+          <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center text-muted-foreground">
             <Tag className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-emerald-600">Active Brands</p>
-            <p className="text-2xl font-black text-emerald-700 mt-0.5">{activeCount}</p>
+            <p className="text-xs font-semibold text-success">Active Brands</p>
+            <p className="text-2xl font-black text-success mt-0.5">{activeCount}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
+          <div className="w-10 h-10 rounded-xl bg-success/8 flex items-center justify-center text-success">
             <CheckCircle2 className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-amber-600">Featured Brands</p>
-            <p className="text-2xl font-black text-amber-700 mt-0.5">{featuredCount}</p>
+            <p className="text-xs font-semibold text-warning">Featured Brands</p>
+            <p className="text-2xl font-black text-warning mt-0.5">{featuredCount}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600">
-            <Star className="w-5 h-5 fill-amber-400 text-amber-500" />
+          <div className="w-10 h-10 rounded-xl bg-warning/8 flex items-center justify-center text-warning">
+            <Star className="w-5 h-5 fill-rating text-warning" />
           </div>
         </div>
 
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-[#008080]">Linked Catalog</p>
-            <p className="text-2xl font-black text-[#008080] mt-0.5">{totalProducts}</p>
+            <p className="text-xs font-semibold text-primary">Linked Catalog</p>
+            <p className="text-2xl font-black text-primary mt-0.5">{totalProducts}</p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center text-[#008080]">
+          <div className="w-10 h-10 rounded-xl bg-primary/8 flex items-center justify-center text-primary">
             <Package className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+      <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         {/* Search */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Input
             type="text"
             placeholder="Search brands by name, slug, category, origin or keyword..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-9 py-2 bg-slate-50 hover:bg-slate-100/70 focus:bg-white text-xs font-medium text-slate-800 placeholder-slate-400 rounded-xl border border-slate-200 focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/20 transition-all outline-hidden"
+            className="pl-10 pr-9"
           />
           {searchQuery && (
-            <button
+            <Button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              variant="ghost" size="icon" className="absolute right-3 top-1/2 -translate-y-1/2"
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
+              <X />
+            </Button>
           )}
         </div>
 
         {/* Filter Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
-          <button
+          <Button
             onClick={() => setStatusFilter('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              statusFilter === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+            variant={statusFilter === 'all' ? 'default' : 'secondary'} size="sm"
           >
             All ({brands.length})
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => setStatusFilter('active')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              statusFilter === 'active'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+            variant={statusFilter === 'active' ? 'default' : 'secondary'} size="sm"
           >
             Active ({activeCount})
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => setStatusFilter('featured')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              statusFilter === 'featured'
-                ? 'bg-amber-500 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+            variant={statusFilter === 'featured' ? 'default' : 'secondary'} size="sm"
           >
             Featured ({featuredCount})
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => setStatusFilter('inactive')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              statusFilter === 'inactive'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+            variant={statusFilter === 'inactive' ? 'destructive' : 'secondary'} size="sm"
           >
             Inactive ({brands.length - activeCount})
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* 4. Brands Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
         {filteredBrands.length === 0 ? (
           <div className="p-12 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto mb-4 border border-teal-100">
+            <div className="w-16 h-16 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto mb-4 border border-primary/20">
               <Tag className="w-8 h-8" />
             </div>
-            <h3 className="text-base font-bold text-slate-800">No brands found</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-5">
+            <h3 className="text-base font-bold text-foreground">No brands found</h3>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1 mb-5">
               {searchQuery
                 ? `No brands matched your search "${searchQuery}". Try a different keyword.`
                 : 'No brands currently registered in the database. Add your first official brand.'}
             </p>
             {searchQuery ? (
-              <button
+              <Button
                 onClick={() => setSearchQuery('')}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                variant="secondary"
               >
                 Clear Search
-              </button>
+              </Button>
             ) : canCreate ? (
-              <button
+              <Button
                 onClick={onNavigateToAdd}
-                className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-lg shadow-teal-900/10 transition-all cursor-pointer"
+                size="lg"
               >
                 + Register First Brand
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : (
           <>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600 border-collapse">
-              <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3.5 px-4">Brand Identity</th>
-                  <th className="py-3.5 px-4">Slug & URL</th>
-                  <th className="py-3.5 px-4">Category & Origin</th>
-                  <th className="py-3.5 px-4 text-center">Products</th>
-                  <th className="py-3.5 px-4 text-center">Featured</th>
-                  <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Brand Identity</TableHead>
+                  <TableHead>Slug & URL</TableHead>
+                  <TableHead>Category & Origin</TableHead>
+                  <TableHead className="text-center">Products</TableHead>
+                  <TableHead className="text-center">Featured</TableHead>
+                  <TableHead className="text-center">Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedBrands.map((brand) => (
-                  <tr key={brand.id} className="hover:bg-slate-50/60 transition-colors group">
+                  <TableRow key={brand.id} className="group">
                     {/* Brand Identity: Logo + Name */}
-                    <td className="py-3.5 px-4">
+                    <TableCell className="whitespace-normal">
                       <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200/80 overflow-hidden flex items-center justify-center shrink-0 p-0.5 shadow-2xs group-hover:border-[#008080]/30 transition-all">
+                        <div className="w-11 h-11 rounded-xl bg-muted border border-border overflow-hidden flex items-center justify-center shrink-0 p-0.5 shadow-2xs group-hover:border-primary/30 transition-all">
                           {brand.logo_url?.trim() ? (
                             <img
                               src={brand.logo_url.trim()}
@@ -312,7 +300,7 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                               }}
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center bg-teal-50 text-[#008080] font-black text-sm rounded-lg">
+                            <div className="w-full h-full flex items-center justify-center bg-primary/8 text-primary font-black text-sm rounded-lg">
                               {brand.name.substring(0, 2).toUpperCase()}
                             </div>
                           )}
@@ -320,59 +308,59 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
 
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-slate-900 text-sm group-hover:text-[#008080] transition-colors">
+                            <span className="font-bold text-foreground text-sm group-hover:text-primary transition-colors">
                               {brand.name}
                             </span>
                             {brand.wordmark && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold border border-slate-200">
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-semibold border border-border">
                                 {brand.wordmark}
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1 max-w-xs">
+                          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1 max-w-xs">
                             {brand.description || `Official ${brand.name} brand catalog`}
                           </p>
                         </div>
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Slug & URL */}
-                    <td className="py-3.5 px-4">
-                      <div className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-600 bg-slate-50 px-2 py-1 rounded-md border border-slate-200">
+                    <TableCell className="whitespace-normal">
+                      <div className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground bg-muted px-2 py-1 rounded-md border border-border">
                         <span>/brand/{brand.slug}</span>
                       </div>
                       {brand.seo_title && (
-                        <p className="text-[10px] text-slate-400 mt-1 line-clamp-1 max-w-[200px]" title={brand.seo_title}>
+                        <p className="text-[10px] text-muted-foreground mt-1 line-clamp-1 max-w-[200px]" title={brand.seo_title}>
                           SEO: {brand.seo_title}
                         </p>
                       )}
-                    </td>
+                    </TableCell>
 
                     {/* Category & Origin */}
-                    <td className="py-3.5 px-4">
+                    <TableCell className="whitespace-normal">
                       <div className="space-y-1">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200/50">
-                          <Layers className="w-2.5 h-2.5 text-[#008080]" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/8 text-primary border border-primary/30">
+                          <Layers className="w-2.5 h-2.5 text-primary" />
                           <span>{brand.category || 'General'}</span>
                         </span>
                         {brand.origin && (
-                          <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                            <Globe className="w-3 h-3 text-slate-400" />
+                          <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+                            <Globe className="w-3 h-3 text-muted-foreground" />
                             <span>{brand.origin}</span>
                           </div>
                         )}
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Catalog Products */}
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                    <TableCell className="text-center whitespace-normal">
+                      <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold bg-muted text-foreground">
                         {brand.productsCount || 0}
                       </span>
-                    </td>
+                    </TableCell>
 
                     {/* Featured Star Toggle */}
-                    <td className="py-3.5 px-4 text-center">
+                    <TableCell className="text-center whitespace-normal">
                       <button
                         disabled={!canEdit}
                         onClick={() => canEdit && handleToggleFeatured(brand)}
@@ -381,16 +369,16 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                           canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                         } ${
                           brand.is_featured
-                            ? 'text-amber-500 bg-amber-50 hover:bg-amber-100'
-                            : 'text-slate-300 hover:text-slate-500 hover:bg-slate-100'
+                            ? 'text-warning bg-warning/8 hover:bg-warning/14'
+                            : 'text-muted-foreground hover:text-muted-foreground hover:bg-muted'
                         }`}
                       >
-                        <Star className={`w-4 h-4 ${brand.is_featured ? 'fill-amber-400' : ''}`} />
+                        <Star className={`w-4 h-4 ${brand.is_featured ? 'fill-rating' : ''}`} />
                       </button>
-                    </td>
+                    </TableCell>
 
                     {/* Active/Inactive Status Toggle */}
-                    <td className="py-3.5 px-4 text-center">
+                    <TableCell className="text-center whitespace-normal">
                       <button
                         disabled={!canEdit}
                         onClick={() => canEdit && handleToggleActive(brand)}
@@ -398,49 +386,49 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
                           canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                         } ${
                           brand.is_active
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100'
-                            : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'
+                            ? 'bg-success/8 text-success border border-success/30 hover:bg-success/14'
+                            : 'bg-muted text-muted-foreground border border-border hover:bg-accent'
                         }`}
                       >
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            brand.is_active ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                            brand.is_active ? 'bg-success animate-pulse' : 'bg-muted-foreground/60'
                           }`}
                         />
                         <span>{brand.is_active ? 'Active' : 'Inactive'}</span>
                       </button>
-                    </td>
+                    </TableCell>
 
                     {/* Actions: Edit & Delete */}
-                    <td className="py-3.5 px-4 text-right">
+                    <TableCell className="text-right whitespace-normal">
                       <div className="flex items-center justify-end gap-1.5">
                         {canEdit && (
-                          <button
+                          <Button
                             onClick={() => onNavigateToEdit(brand.id)}
-                            className="p-1.5 text-slate-500 hover:text-[#008080] hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
+                            variant="ghost" size="icon-sm" aria-label="Edit Brand"
                             title="Edit Brand"
                           >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
+                            <Edit2 />
+                          </Button>
                         )}
                         {canDelete && (
-                          <button
+                          <Button
                             onClick={() => setDeletingBrand(brand)}
-                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                            variant="ghost" size="icon-sm" aria-label="Delete Brand"
                             title="Delete Brand"
                           >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                            <Trash2 />
+                          </Button>
                         )}
                         {!canEdit && !canDelete && (
-                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
           <PaginationControl
             page={brandsPagination.page}
@@ -457,40 +445,45 @@ export const BrandListView: React.FC<BrandListViewProps> = ({
 
       {/* 5. Delete Confirmation Modal */}
       {deletingBrand && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center gap-3 text-rose-600 mb-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center border border-rose-100">
-                <AlertTriangle className="w-5 h-5 text-rose-600" />
+        <Dialog open onOpenChange={(open) => !open && setDeletingBrand(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="flex items-center gap-3 text-destructive mb-3">
+              <div className="w-10 h-10 rounded-xl bg-destructive/8 flex items-center justify-center border border-destructive/20">
+                <AlertTriangle className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900">Delete Brand</h3>
-                <p className="text-xs text-slate-500">Irreversible Action</p>
+                <DialogTitle className="text-base font-bold text-foreground">Delete Brand</DialogTitle>
+                <p className="text-xs text-muted-foreground">Irreversible Action</p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 mb-4 leading-relaxed">
+            <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
               Are you sure you want to permanently delete the brand{' '}
-              <strong className="text-slate-900 font-bold">"{deletingBrand.name}"</strong> (slug:{' '}
-              <code className="text-[#008080] font-mono">{deletingBrand.slug}</code>)? Any products linked to this brand will lose their brand attribution.
+              <strong className="text-foreground font-bold">"{deletingBrand.name}"</strong> (slug:{' '}
+              <code className="text-primary font-mono">{deletingBrand.slug}</code>)? Any products linked to this brand will lose their brand attribution.
             </p>
 
             <div className="flex items-center justify-end gap-2.5">
-              <button
+              <Button
                 onClick={() => setDeletingBrand(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-md shadow-rose-900/10 transition-all cursor-pointer"
+                variant="destructive"
               >
                 Yes, Delete Brand
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

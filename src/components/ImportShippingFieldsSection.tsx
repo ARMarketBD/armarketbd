@@ -18,6 +18,9 @@ import {
   computeCbmFromDimensions,
 } from '../utils/importShipping';
 import { usePublicLocations, resolveOriginCountryOptions } from '../services/locationService';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { NativeSelect, NativeSelectOption } from './ui/native-select';
 
 export interface ImportShippingFormState {
   origin_country: string;
@@ -362,26 +365,26 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
         data-testid={`import-${mode}-shipping-card`}
         className={`rounded-2xl border p-4 transition-colors ${
           enabled
-            ? 'border-[#008080]/50 bg-[#F7FCFB]'
-            : 'border-slate-200 bg-slate-50/70'
+            ? 'border-primary/50 bg-muted'
+            : 'border-border bg-muted'
         }`}
       >
-        <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-border">
           <div className="flex items-center gap-2.5">
             <div
               className={`w-8 h-8 rounded-xl flex items-center justify-center ${
                 enabled
-                  ? 'bg-[#008080] text-white'
-                  : 'bg-slate-200 text-slate-500'
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-accent text-muted-foreground'
               }`}
             >
               {isAir ? <Plane className="w-4 h-4" /> : <Ship className="w-4 h-4" />}
             </div>
             <div>
-              <h4 className="text-xs font-extrabold text-slate-900">
+              <h4 className="text-xs font-extrabold text-foreground">
                 {isAir ? 'Air Shipping' : 'Sea Shipping'}
               </h4>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted-foreground">
                 {isAir ? 'Fast air cargo freight' : 'Economical sea freight'}
               </p>
             </div>
@@ -394,11 +397,11 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
             aria-label={`Enable ${isAir ? 'Air' : 'Sea'} Shipping`}
             onClick={() => handleToggleMode(mode)}
             className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-              enabled ? 'bg-[#008080]' : 'bg-slate-300'
+              enabled ? 'bg-primary' : 'bg-muted-foreground/30'
             }`}
           >
             <span
-              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition ${
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-card shadow-sm transition ${
                 enabled ? 'translate-x-5' : 'translate-x-0'
               }`}
             />
@@ -406,13 +409,13 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
         </div>
 
         {!enabled ? (
-          <p className="pt-3 text-[11px] text-slate-500">
+          <p className="pt-3 text-[11px] text-muted-foreground">
             Turn on to offer {isAir ? 'Air' : 'Sea'} Shipping for this import product.
           </p>
         ) : (
           <div className="pt-3.5 space-y-3">
             <div>
-              <span className="block text-[11px] font-bold text-slate-600 mb-1.5">
+              <span className="block text-[11px] font-bold text-muted-foreground mb-1.5">
                 Calculation Method (Select One)
               </span>
               <div className="grid grid-cols-3 gap-1.5">
@@ -425,18 +428,14 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                 ).map((opt) => {
                   const active = method === opt.id;
                   return (
-                    <button
+                    <Button
                       key={opt.id}
                       type="button"
                       onClick={() => handleSelectCalcMethod(mode, opt.id)}
-                      className={`px-2 py-2 min-h-[38px] rounded-xl border text-[11px] font-bold transition-colors cursor-pointer text-center whitespace-nowrap ${
-                        active
-                          ? 'bg-[#008080] border-[#008080] text-white'
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-[#008080]/50'
-                      }`}
+                      variant={active ? 'default' : 'outline'}
                     >
                       {opt.label}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -444,15 +443,15 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
 
             {method === 'kg' && (
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-foreground mb-1">
                   {isAir ? 'Air Rate Per KG (BDT)' : 'Sea Rate Per KG (BDT)'}{' '}
-                  <span className="text-rose-500">*</span>
+                  <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">
                     ৳
                   </span>
-                  <input
+                  <Input
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -464,9 +463,9 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                         e.target.value
                       )
                     }
-                    className="w-full pl-7 pr-14 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                    className="pl-7 pr-14 font-mono tabular-nums"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
                     / KG
                   </span>
                 </div>
@@ -475,15 +474,15 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
 
             {method === 'cbm' && (
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-foreground mb-1">
                   {isAir ? 'Air Rate Per CBM (BDT)' : 'Sea Rate Per CBM (BDT)'}{' '}
-                  <span className="text-rose-500">*</span>
+                  <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">
                     ৳
                   </span>
-                  <input
+                  <Input
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -495,21 +494,21 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                         e.target.value
                       )
                     }
-                    className="w-full pl-7 pr-16 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                    className="pl-7 pr-16 font-mono tabular-nums"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
                     / CBM
                   </span>
                 </div>
                 {effectiveCbm <= 0 ? (
-                  <p className="mt-1.5 text-[11px] font-semibold text-amber-700 flex items-center gap-1">
+                  <p className="mt-1.5 text-[11px] font-semibold text-warning flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     <span>Enter Unit Volume (CBM) dimensions below to calculate shipping.</span>
                   </p>
                 ) : (
-                  <p className="mt-1.5 text-[11px] text-slate-600 tabular-nums">
+                  <p className="mt-1.5 text-[11px] text-muted-foreground tabular-nums">
                     Uses shared {isCarton ? 'carton' : 'piece'} volume:{' '}
-                    <span className="font-mono font-bold text-[#008080]">
+                    <span className="font-mono font-bold text-primary">
                       {effectiveCbm.toFixed(6)} CBM
                     </span>
                   </p>
@@ -519,15 +518,15 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
 
             {method === 'fixed' && (
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label className="block text-[11px] font-bold text-foreground mb-1">
                   {isAir ? 'Air Fixed Shipping Cost (BDT)' : 'Sea Fixed Shipping Cost (BDT)'}{' '}
-                  <span className="text-rose-500">*</span>
+                  <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-xs">
                     ৳
                   </span>
-                  <input
+                  <Input
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -539,13 +538,13 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                         e.target.value
                       )
                     }
-                    className="w-full pl-7 pr-20 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                    className="pl-7 pr-20 font-mono tabular-nums"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
                     Flat / Line
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   Applied once per ordered product line regardless of weight or CBM.
                 </p>
               </div>
@@ -559,30 +558,30 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
   return (
     <div
       data-testid="import-smart-shipping-section"
-      className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 space-y-5"
+      className="bg-card border border-border rounded-2xl p-4 sm:p-6 space-y-5"
     >
-      <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="border-b border-border pb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-teal-50 text-[#008080] flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-primary/8 text-primary flex items-center justify-center shrink-0">
             <Globe className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-900 text-sm font-display">
+            <h3 className="font-extrabold text-foreground text-sm font-display">
               Import Packaging, MOQ & Smart Air / Sea Shipping
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-muted-foreground">
               Configure origin country, packaging type, weight, MOQ, and Air & Sea shipping calculation methods.
             </p>
           </div>
         </div>
-        <span className="text-[11px] font-bold text-[#008080]">
+        <span className="text-[11px] font-bold text-primary">
           Importer Exclusive
         </span>
       </div>
 
       {isLegacyUnconfigured && (
-        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-          <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-3 rounded-xl bg-warning/8 border border-warning/30 text-xs text-warning flex items-start gap-2">
+          <Info className="w-4 h-4 text-warning shrink-0 mt-0.5" />
           <span>
             This product currently uses legacy flat import cost (৳{legacyImportCost}/unit). Enable Air and/or Sea shipping below to upgrade it to Smart Import Shipping.
           </span>
@@ -593,104 +592,96 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
       <div className={`grid grid-cols-1 ${showOriginCountryField ? 'sm:grid-cols-2' : ''} gap-4`}>
         {showOriginCountryField && (
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
-              Origin Country <span className="text-rose-500">*</span>
+            <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+              Origin Country <span className="text-destructive">*</span>
             </label>
-            <select
+            <NativeSelect
               aria-label="Origin Country"
               value={value.origin_country}
               onChange={(e) => updateField('origin_country', e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-[#008080]"
+              className="w-full"
             >
               {countryList.map((country) => (
-                <option key={country} value={country}>
+                <NativeSelectOption key={country} value={country}>
                   {country}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         )}
 
         <div>
-          <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
-            Packaging Type <span className="text-rose-500">*</span>
+          <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+            Packaging Type <span className="text-destructive">*</span>
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <button
+            <Button
               type="button"
               onClick={() => updateField('packaging_type', 'per_piece')}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 min-h-[40px] rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                !isCarton
-                  ? 'bg-[#008080] border-[#008080] text-white'
-                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-[#008080]/40'
-              }`}
+              variant={!isCarton ? 'default' : 'outline'} size="lg"
             >
-              <Package className="w-3.5 h-3.5" />
+              <Package data-icon="inline-start" />
               <span>Per Piece</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => updateField('packaging_type', 'per_carton')}
-              className={`flex items-center justify-center gap-2 px-3 py-2.5 min-h-[40px] rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                isCarton
-                  ? 'bg-[#008080] border-[#008080] text-white'
-                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-[#008080]/40'
-              }`}
+              variant={isCarton ? 'default' : 'outline'} size="lg"
             >
-              <Boxes className="w-3.5 h-3.5" />
+              <Boxes data-icon="inline-start" />
               <span>Per Carton</span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>
 
       {/* Row 2: Weight, Carton Breakdown & MOQ */}
-      <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-4">
+      <div className="p-4 rounded-2xl bg-muted border border-border space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {!isCarton ? (
             <>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
-                  Weight Per Piece (KG) <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+                  Weight Per Piece (KG) <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
-                  <Scale className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Scale className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
                     type="number"
                     min="0.001"
                     step="0.001"
                     placeholder="e.g. 0.75"
                     value={value.unit_weight}
                     onChange={(e) => updateField('unit_weight', e.target.value)}
-                    className="w-full pl-8 pr-10 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                    className="pl-8 pr-10 font-mono tabular-nums"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
                     KG
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
-                  Minimum Order Qty (Pieces) <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+                  Minimum Order Qty (Pieces) <span className="text-destructive">*</span>
                 </label>
-                <input
+                <Input
                   type="number"
                   min="1"
                   step="1"
                   placeholder="e.g. 10"
                   value={value.minimum_order_quantity}
                   onChange={(e) => updateField('minimum_order_quantity', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                  className="font-mono tabular-nums"
                 />
               </div>
 
               <div className="flex items-end">
-                <div className="w-full px-3.5 py-2.5 rounded-xl bg-teal-50/80 border border-teal-200/80 text-xs">
-                  <span className="block text-[10px] font-bold text-teal-700">
+                <div className="w-full px-3.5 py-2.5 rounded-xl bg-primary/6 border border-primary/30 text-xs">
+                  <span className="block text-[10px] font-bold text-primary">
                     Order Unit Rule
                   </span>
-                  <span className="font-extrabold text-slate-900 tabular-nums">
+                  <span className="font-extrabold text-foreground tabular-nums">
                     Min {moqInt} {moqInt === 1 ? 'Piece' : 'Pieces'}
                   </span>
                 </div>
@@ -699,53 +690,53 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
           ) : (
             <>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
-                  Pieces Per Carton <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+                  Pieces Per Carton <span className="text-destructive">*</span>
                 </label>
-                <input
+                <Input
                   type="number"
                   min="1"
                   step="1"
                   placeholder="e.g. 24"
                   value={value.pieces_per_carton}
                   onChange={(e) => updateField('pieces_per_carton', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                  className="font-mono tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
-                  Weight Per Carton (KG) <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+                  Weight Per Carton (KG) <span className="text-destructive">*</span>
                 </label>
                 <div className="relative">
-                  <Scale className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
+                  <Scale className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
                     type="number"
                     min="0.001"
                     step="0.001"
                     placeholder="e.g. 14.5"
                     value={value.carton_weight}
                     onChange={(e) => updateField('carton_weight', e.target.value)}
-                    className="w-full pl-8 pr-10 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                    className="pl-8 pr-10 font-mono tabular-nums"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
                     KG
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1.5">
-                  MOQ (Cartons) <span className="text-rose-500">*</span>
+                <label className="block text-[11px] font-bold text-muted-foreground mb-1.5">
+                  MOQ (Cartons) <span className="text-destructive">*</span>
                 </label>
-                <input
+                <Input
                   type="number"
                   min="1"
                   step="1"
                   placeholder="e.g. 2"
                   value={value.minimum_order_quantity}
                   onChange={(e) => updateField('minimum_order_quantity', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                  className="font-mono tabular-nums"
                 />
               </div>
             </>
@@ -753,15 +744,15 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
         </div>
 
         {isCarton && (
-          <div className="px-3.5 py-2.5 rounded-xl bg-teal-50 border border-teal-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 font-bold text-teal-900">
-              <CheckCircle2 className="w-4 h-4 text-[#008080] shrink-0" />
+          <div className="px-3.5 py-2.5 rounded-xl bg-primary/8 border border-primary/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-bold text-primary">
+              <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
               <span>
                 Minimum Total Pieces = {moqInt} Cartons × {ppcInt} Pcs/Carton ={' '}
-                <strong className="font-mono tabular-nums text-[#008080]">{minimumTotalPieces} Pieces</strong>
+                <strong className="font-mono tabular-nums text-primary">{minimumTotalPieces} Pieces</strong>
               </span>
             </div>
-            <span className="text-[11px] font-semibold text-teal-800">
+            <span className="text-[11px] font-semibold text-primary">
               Product Price & Stock are tracked per whole Carton.
             </span>
           </div>
@@ -774,10 +765,10 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
         className="space-y-4 pt-1"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="text-xs font-extrabold text-slate-800">
-            Air & Sea Shipping Methods <span className="text-rose-500">*</span>
+          <label className="text-xs font-extrabold text-foreground">
+            Air & Sea Shipping Methods <span className="text-destructive">*</span>
           </label>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-muted-foreground">
             Enable one or both modes independently
           </span>
         </div>
@@ -791,54 +782,46 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
         {needsCbm && (
           <div
             data-testid="import-cbm-fields-block"
-            className="rounded-2xl border border-[#008080]/35 bg-[#F4FBF9] p-4 sm:p-5 space-y-3.5"
+            className="rounded-2xl border border-primary/35 bg-muted p-4 sm:p-5 space-y-3.5"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-2.5 border-b border-teal-200/70">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-2.5 border-b border-primary/30">
               <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#008080] text-white flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                   <Ruler className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
-                    Unit Volume (CBM) <span className="text-rose-500">*</span>
+                  <h4 className="text-xs sm:text-sm font-extrabold text-foreground">
+                    Unit Volume (CBM) <span className="text-destructive">*</span>
                   </h4>
-                  <p className="text-[11px] text-slate-600 mt-0.5">
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     <span>
                       {isCarton
                         ? 'Per Carton Outer Packaging (Length × Width × Height)'
                         : 'Per Piece Outer Packaging (Length × Width × Height)'}
                     </span>
-                    <span className="mx-1.5 text-slate-400">·</span>
-                    <span className="font-semibold text-[#008080]">
+                    <span className="mx-1.5 text-muted-foreground">·</span>
+                    <span className="font-semibold text-primary">
                       Shared for {cbmAppliedModes.join(' & ')}
                     </span>
                   </p>
                 </div>
               </div>
 
-              <div className="inline-flex rounded-xl bg-white border border-slate-200 p-0.5 shrink-0">
-                <button
+              <div className="inline-flex rounded-xl bg-card border border-border p-0.5 shrink-0">
+                <Button
                   type="button"
                   onClick={() => updateField('cbm_input_mode', 'dimensions')}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                    value.cbm_input_mode === 'dimensions'
-                      ? 'bg-[#008080] text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  variant={value.cbm_input_mode === 'dimensions' ? 'default' : 'ghost'} size="sm"
                 >
                   L × W × H (CM)
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => updateField('cbm_input_mode', 'direct')}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                    value.cbm_input_mode === 'direct'
-                      ? 'bg-[#008080] text-white'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+                  variant={value.cbm_input_mode === 'direct' ? 'default' : 'ghost'} size="sm"
                 >
                   Direct CBM
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -848,11 +831,11 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                   <div>
                     <label
                       htmlFor="import-dim-length-cm"
-                      className="block text-[11px] font-bold text-slate-700 mb-1"
+                      className="block text-[11px] font-bold text-foreground mb-1"
                     >
-                      Length (CM) <span className="text-rose-500">*</span>
+                      Length (CM) <span className="text-destructive">*</span>
                     </label>
-                    <input
+                    <Input
                       id="import-dim-length-cm"
                       aria-label="Length (CM)"
                       type="number"
@@ -861,17 +844,17 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                       placeholder="e.g. 50"
                       value={value.dim_length_cm}
                       onChange={(e) => updateField('dim_length_cm', e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                      className="font-mono tabular-nums"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="import-dim-width-cm"
-                      className="block text-[11px] font-bold text-slate-700 mb-1"
+                      className="block text-[11px] font-bold text-foreground mb-1"
                     >
-                      Width (CM) <span className="text-rose-500">*</span>
+                      Width (CM) <span className="text-destructive">*</span>
                     </label>
-                    <input
+                    <Input
                       id="import-dim-width-cm"
                       aria-label="Width (CM)"
                       type="number"
@@ -880,17 +863,17 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                       placeholder="e.g. 40"
                       value={value.dim_width_cm}
                       onChange={(e) => updateField('dim_width_cm', e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                      className="font-mono tabular-nums"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="import-dim-height-cm"
-                      className="block text-[11px] font-bold text-slate-700 mb-1"
+                      className="block text-[11px] font-bold text-foreground mb-1"
                     >
-                      Height (CM) <span className="text-rose-500">*</span>
+                      Height (CM) <span className="text-destructive">*</span>
                     </label>
-                    <input
+                    <Input
                       id="import-dim-height-cm"
                       aria-label="Height (CM)"
                       type="number"
@@ -899,23 +882,23 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                       placeholder="e.g. 30"
                       value={value.dim_height_cm}
                       onChange={(e) => updateField('dim_height_cm', e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                      className="font-mono tabular-nums"
                     />
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-white px-3.5 py-2.5 rounded-xl border border-teal-200 text-xs">
-                  <div className="text-slate-600">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-card px-3.5 py-2.5 rounded-xl border border-primary/30 text-xs">
+                  <div className="text-muted-foreground">
                     <span className="font-semibold">Formula:</span>{' '}
                     <span className="font-mono text-[11px]">(Length × Width × Height) / 1,000,000</span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 font-bold text-[#008080] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-3 font-bold text-primary tabular-nums">
                     <span data-testid="import-calculated-cbm" className="font-mono">
                       Calculated Volume (CBM) = {computedDimCbm > 0 ? computedDimCbm.toFixed(6) : '0.000000'} CBM /{' '}
                       {isCarton ? 'Carton' : 'Piece'}
                     </span>
                     {computedDimCbm > 0 && moqInt > 1 && (
-                      <span className="text-[11px] text-slate-600 font-mono">
+                      <span className="text-[11px] text-muted-foreground font-mono">
                         · MOQ Total: {(computedDimCbm * moqInt).toFixed(6)} CBM
                       </span>
                     )}
@@ -925,7 +908,7 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                 <div className="relative">
-                  <input
+                  <Input
                     aria-label={isCarton ? 'Direct Carton CBM' : 'Direct Unit CBM'}
                     type="number"
                     min="0.000001"
@@ -935,17 +918,17 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
                     onChange={(e) =>
                       updateField(isCarton ? 'carton_cbm' : 'unit_cbm', e.target.value)
                     }
-                    className="w-full px-3.5 pr-14 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-mono tabular-nums font-bold focus:outline-none focus:border-[#008080]"
+                    className="pr-14 font-mono tabular-nums"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground">
                     CBM
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 tabular-nums">
+                <p className="text-[11px] text-muted-foreground tabular-nums">
                   {effectiveCbm > 0 ? (
                     <>
                       Volume per {isCarton ? 'carton' : 'piece'}:{' '}
-                      <strong className="font-mono text-[#008080]">{effectiveCbm.toFixed(6)} CBM</strong>
+                      <strong className="font-mono text-primary">{effectiveCbm.toFixed(6)} CBM</strong>
                       {moqInt > 1 && ` · MOQ Total: ${(effectiveCbm * moqInt).toFixed(6)} CBM`}
                     </>
                   ) : (
@@ -958,7 +941,7 @@ export const ImportShippingFieldsSection: React.FC<ImportShippingFieldsSectionPr
         )}
 
         {!value.air_shipping_enabled && !value.sea_shipping_enabled && (
-          <p className="text-[11px] font-bold text-rose-600">
+          <p className="text-[11px] font-bold text-destructive">
             At least one shipping mode (Air Shipping or Sea Shipping) must be enabled for Importer products.
           </p>
         )}

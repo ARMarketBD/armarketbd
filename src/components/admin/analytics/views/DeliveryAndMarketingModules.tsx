@@ -38,6 +38,7 @@ import {
 } from '../AnalyticsShared';
 import { usePagination } from '../../../../hooks/usePagination';
 import PaginationControl from '../../../PaginationControl';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
 
 // ============================================================================
 // MODULE 9: DELIVERY & OPERATIONS ANALYTICS
@@ -72,21 +73,21 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
 
       {/* Operational Rates Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Delivery Success Rate</span>
-          <p className="text-xl font-bold text-[#16A34A] tabular-nums mt-1">{Number(m.deliverySuccessRate || 0).toFixed(1)}%</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Delivery Success Rate</span>
+          <p className="text-xl font-bold text-primary tabular-nums mt-1">{Number(m.deliverySuccessRate || 0).toFixed(1)}%</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Delivery Failure Rate</span>
-          <p className="text-xl font-bold text-rose-600 tabular-nums mt-1">{Number(m.deliveryFailureRate || 0).toFixed(1)}%</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Delivery Failure Rate</span>
+          <p className="text-xl font-bold text-destructive tabular-nums mt-1">{Number(m.deliveryFailureRate || 0).toFixed(1)}%</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Return-to-Origin (RTO) Rate</span>
-          <p className="text-xl font-bold text-amber-600 tabular-nums mt-1">{Number(m.rtoRate || 0).toFixed(1)}%</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Return-to-Origin (RTO) Rate</span>
+          <p className="text-xl font-bold text-warning tabular-nums mt-1">{Number(m.rtoRate || 0).toFixed(1)}%</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <span className="text-xs font-semibold text-slate-500">Delivery Charge Collected</span>
-          <p className="text-xl font-bold text-[#008080] tabular-nums mt-1">{formatBdt(m.deliveryChargeCollected)}</p>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <span className="text-xs font-semibold text-muted-foreground">Delivery Charge Collected</span>
+          <p className="text-xl font-bold text-primary tabular-nums mt-1">{formatBdt(m.deliveryChargeCollected)}</p>
         </div>
       </div>
 
@@ -109,7 +110,7 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
         <ChartCard title="Courier-wise Performance" subtitle="Total vs Delivered vs Failed shipments per courier" isEmpty={(charts.courierPerformance || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.courierPerformance || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip />
@@ -124,7 +125,7 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
         <ChartCard title="District-wise Sales & Orders" subtitle="Top Bangladesh delivery districts by GMV (৳)" isEmpty={(charts.districtSales || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.districtSales || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="district" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip formatter={(v: any, name: any) => (String(name).includes('Sales') ? formatBdt(Number(v)) : v)} />
@@ -136,7 +137,7 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
         <ChartCard title="Average Delivery Time Trend" subtitle="Average transit hours from dispatch to completion" isEmpty={(charts.deliveryTimeTrend || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.deliveryTimeTrend || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip />
@@ -147,50 +148,50 @@ export const DeliveryOperationsDetailView: React.FC<{ data: any }> = ({ data }) 
       </div>
 
       {/* Shipments Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#0F172A]">Delivery & Courier Shipment Ledger</h3>
-            <p className="text-xs text-[#64748B]">Courier tracking, district routing, timestamps & delivery fees</p>
+            <h3 className="text-sm font-bold text-foreground">Delivery & Courier Shipment Ledger</h3>
+            <p className="text-xs text-info">Courier tracking, district routing, timestamps & delivery fees</p>
           </div>
-          <span className="text-xs font-semibold text-slate-500 tabular-nums">{rows.length} Shipments</span>
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums">{rows.length} Shipments</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <th className="py-3 px-4 font-semibold">Order ID</th>
-                <th className="py-3 px-4 font-semibold">Courier Name</th>
-                <th className="py-3 px-4 font-semibold">District</th>
-                <th className="py-3 px-4 font-semibold">Shipment Date</th>
-                <th className="py-3 px-4 font-semibold">Delivery Date</th>
-                <th className="py-3 px-4 font-semibold">Delivery Status</th>
-                <th className="py-3 px-4 font-semibold text-right">Delivery Charge</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Order ID</TableHead>
+                <TableHead>Courier Name</TableHead>
+                <TableHead>District</TableHead>
+                <TableHead>Shipment Date</TableHead>
+                <TableHead>Delivery Date</TableHead>
+                <TableHead>Delivery Status</TableHead>
+                <TableHead className="text-right">Delivery Charge</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-500">
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                     No shipments match the selected criteria.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedRows.map((r, idx) => (
-                  <tr key={`ship-row-${r.orderId || 'ord'}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono font-bold text-[#008080]">#{r.orderId}</td>
-                    <td className="py-3 px-4 font-medium text-slate-800">{r.courierName}</td>
-                    <td className="py-3 px-4 text-slate-700">{r.district}</td>
-                    <td className="py-3 px-4 tabular-nums text-slate-600">{r.shipmentDate}</td>
-                    <td className="py-3 px-4 tabular-nums text-slate-600">{r.deliveryDate}</td>
-                    <td className="py-3 px-4 capitalize font-semibold text-slate-800">{r.deliveryStatus}</td>
-                    <td className="py-3 px-4 text-right font-bold tabular-nums text-slate-900">{formatBdt(r.deliveryCharge)}</td>
-                  </tr>
+                  <TableRow key={`ship-row-${r.orderId || 'ord'}-${idx}`}>
+                    <TableCell className="font-mono font-bold text-primary whitespace-normal">#{r.orderId}</TableCell>
+                    <TableCell className="font-medium text-foreground whitespace-normal">{r.courierName}</TableCell>
+                    <TableCell className="text-foreground whitespace-normal">{r.district}</TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{r.shipmentDate}</TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{r.deliveryDate}</TableCell>
+                    <TableCell className="capitalize font-semibold text-foreground whitespace-normal">{r.deliveryStatus}</TableCell>
+                    <TableCell className="text-right font-bold tabular-nums text-foreground whitespace-normal">{formatBdt(r.deliveryCharge)}</TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={deliveryPagination.page}
@@ -257,7 +258,7 @@ export const MarketingTrafficDetailView: React.FC<{ data: any }> = ({ data }) =>
         >
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.trafficTrend || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip />
@@ -314,7 +315,7 @@ export const MarketingTrafficDetailView: React.FC<{ data: any }> = ({ data }) =>
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.couponPerformance || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
@@ -327,54 +328,54 @@ export const MarketingTrafficDetailView: React.FC<{ data: any }> = ({ data }) =>
       </div>
 
       {/* Coupon ROI Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#0F172A]">Coupon & Campaign Performance</h3>
-            <p className="text-xs text-[#64748B]">Real-time coupon attribution from SQLite orders & vouchers</p>
+            <h3 className="text-sm font-bold text-foreground">Coupon & Campaign Performance</h3>
+            <p className="text-xs text-info">Real-time coupon attribution from SQLite orders & vouchers</p>
           </div>
-          <span className="text-xs font-semibold text-slate-500 tabular-nums">{rows.length} Coupons</span>
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums">{rows.length} Coupons</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <th className="py-3 px-4 font-semibold">Coupon Code</th>
-                <th className="py-3 px-4 font-semibold">Strategy</th>
-                <th className="py-3 px-4 font-semibold">Discount</th>
-                <th className="py-3 px-4 font-semibold">Funded By</th>
-                <th className="py-3 px-4 font-semibold text-right">Period Uses</th>
-                <th className="py-3 px-4 font-semibold text-right">Revenue Generated</th>
-                <th className="py-3 px-4 font-semibold text-right">Discount Cost</th>
-                <th className="py-3 px-4 font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Coupon Code</TableHead>
+                <TableHead>Strategy</TableHead>
+                <TableHead>Discount</TableHead>
+                <TableHead>Funded By</TableHead>
+                <TableHead className="text-right">Period Uses</TableHead>
+                <TableHead className="text-right">Revenue Generated</TableHead>
+                <TableHead className="text-right">Discount Cost</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-500">
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center text-muted-foreground whitespace-normal">
                     No coupons created yet.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedRows.map((r, idx) => (
-                  <tr key={`coupon-row-${r.code || 'coupon'}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono font-bold text-[#008080]">{r.code}</td>
-                    <td className="py-3 px-4 text-slate-700">{r.strategy}</td>
-                    <td className="py-3 px-4 tabular-nums font-semibold text-slate-800">
+                  <TableRow key={`coupon-row-${r.code || 'coupon'}-${idx}`}>
+                    <TableCell className="font-mono font-bold text-primary whitespace-normal">{r.code}</TableCell>
+                    <TableCell className="text-foreground whitespace-normal">{r.strategy}</TableCell>
+                    <TableCell className="tabular-nums font-semibold text-foreground whitespace-normal">
                       {r.discountType === 'percentage' ? `${r.value}%` : formatBdt(r.value)}
-                    </td>
-                    <td className="py-3 px-4 capitalize text-slate-700">{r.fundedBy}</td>
-                    <td className="py-3 px-4 text-right tabular-nums text-slate-700">{formatNumber(r.timesUsedInPeriod)}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-bold text-slate-900">{formatBdt(r.revenueGenerated)}</td>
-                    <td className="py-3 px-4 text-right tabular-nums font-semibold text-amber-700">{formatBdt(r.discountCost)}</td>
-                    <td className="py-3 px-4 capitalize font-semibold text-slate-700">{r.status}</td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="capitalize text-foreground whitespace-normal">{r.fundedBy}</TableCell>
+                    <TableCell className="text-right tabular-nums text-foreground whitespace-normal">{formatNumber(r.timesUsedInPeriod)}</TableCell>
+                    <TableCell className="text-right tabular-nums font-bold text-foreground whitespace-normal">{formatBdt(r.revenueGenerated)}</TableCell>
+                    <TableCell className="text-right tabular-nums font-semibold text-warning whitespace-normal">{formatBdt(r.discountCost)}</TableCell>
+                    <TableCell className="capitalize font-semibold text-foreground whitespace-normal">{r.status}</TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={marketingPagination.page}

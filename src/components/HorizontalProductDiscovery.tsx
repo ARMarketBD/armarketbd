@@ -11,6 +11,7 @@ import {
 import type { DiscoverProductItem } from '../types/marketplace';
 import { OptimizedImage } from './OptimizedImage';
 import { SellerLevelBadge } from './SellerLevelBadge';
+import { Button } from './ui/button';
 
 interface HorizontalProductDiscoveryProps {
   products: DiscoverProductItem[];
@@ -24,17 +25,17 @@ const SEGMENT_META: Record<
 > = {
   retail: {
     label: 'Retail',
-    badgeClass: 'bg-teal-50 text-[#008080] border-teal-200',
+    badgeClass: 'bg-primary/8 text-primary border-primary/30',
     Icon: ShoppingBag,
   },
   wholesale: {
     label: 'Wholesale',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    badgeClass: 'bg-warning/8 text-warning border-warning/30',
     Icon: Layers,
   },
   import: {
     label: 'Import',
-    badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+    badgeClass: 'bg-info/8 text-info border-info/30',
     Icon: Plane,
   },
 };
@@ -109,19 +110,19 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
   return (
     <section
       aria-label="Product Discovery"
-      className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs overflow-hidden"
+      className="bg-card rounded-2xl border border-border p-4 sm:p-5 shadow-2xs overflow-hidden"
     >
       {/* Header Row */}
       <div className="flex items-center justify-between gap-3 mb-3.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center border border-teal-200/70 shrink-0">
-            <ShoppingBag className="w-4 h-4 text-[#008080]" />
+          <div className="w-8 h-8 rounded-xl bg-primary/8 text-primary flex items-center justify-center border border-primary/30 shrink-0">
+            <ShoppingBag className="w-4 h-4 text-primary" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">
+            <h3 className="text-xs sm:text-sm font-black text-foreground tracking-tight truncate">
               Product Discovery
             </h3>
-            <p className="text-[11px] text-slate-500 font-medium truncate">
+            <p className="text-[11px] text-muted-foreground font-medium truncate">
               Verified Retail, Wholesale &amp; Import listings matched to your activity
             </p>
           </div>
@@ -129,34 +130,34 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
 
         <div className="flex items-center gap-2 shrink-0">
           {onSeeAllProducts && (
-            <button
+            <Button
               type="button"
               onClick={onSeeAllProducts}
-              className="text-[11px] font-bold text-[#008080] hover:text-[#006666] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-teal-50 transition-colors cursor-pointer whitespace-nowrap"
+              variant="ghost" size="xs"
             >
               <span>See All</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
+              <ArrowRight data-icon="inline-end" />
+            </Button>
           )}
           <div className="hidden sm:flex items-center gap-1">
-            <button
+            <Button
               type="button"
               disabled={!canScrollLeft}
               onClick={() => handleScroll('left')}
               aria-label="Scroll products left"
-              className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#008080] hover:border-[#008080]/40 flex items-center justify-center transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              variant="outline" size="icon-sm"
             >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
+              <ChevronLeft />
+            </Button>
+            <Button
               type="button"
               disabled={!canScrollRight}
               onClick={() => handleScroll('right')}
               aria-label="Scroll products right"
-              className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#008080] hover:border-[#008080]/40 flex items-center justify-center transition-all disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+              variant="outline" size="icon-sm"
             >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+              <ChevronRight />
+            </Button>
           </div>
         </div>
       </div>
@@ -195,10 +196,10 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
                 }
               }}
               style={{ scrollSnapAlign: 'start' }}
-              className="w-[205px] sm:w-[220px] shrink-0 bg-slate-50/50 hover:bg-white rounded-2xl border border-slate-200/90 hover:border-[#008080]/60 p-3 transition-all duration-200 flex flex-col justify-between cursor-pointer group hover:shadow-sm"
+              className="w-[205px] sm:w-[220px] shrink-0 bg-muted/50 hover:bg-card rounded-2xl border border-border hover:border-primary/60 p-3 transition-all duration-200 flex flex-col justify-between cursor-pointer group hover:shadow-sm"
             >
               <div>
-                <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-100 mb-2.5">
+                <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden bg-muted border border-border mb-2.5">
                   {product.image ? (
                     <OptimizedImage
                       src={product.image}
@@ -209,7 +210,7 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[#008080]/60 bg-teal-50/50">
+                    <div className="w-full h-full flex items-center justify-center text-primary/60 bg-primary/4">
                       <Package className="w-7 h-7" />
                     </div>
                   )}
@@ -222,18 +223,18 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
                   </span>
 
                   {discount > 0 && (
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-[#008080] text-white text-[10px] font-bold tabular-nums">
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-primary text-primary-foreground text-[10px] font-bold tabular-nums">
                       -{discount}%
                     </span>
                   )}
                 </div>
 
-                <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#008080] transition-colors line-clamp-2 leading-snug min-h-[2rem]">
+                <h4 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2 leading-snug min-h-[2rem]">
                   {product.title}
                 </h4>
 
-                <div className="mt-1.5 flex items-center gap-1 text-[10px] text-slate-500 truncate">
-                  <span className="truncate font-medium text-slate-600">{product.seller.name}</span>
+                <div className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground truncate">
+                  <span className="truncate font-medium text-muted-foreground">{product.seller.name}</span>
                   <SellerLevelBadge
                     sellerId={product.seller.id}
                     level={product.seller.level as any}
@@ -244,7 +245,7 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
                 </div>
 
                 {(product.moq && product.moq > 1) || product.originCountry ? (
-                  <p className="text-[10px] text-slate-400 mt-1 truncate font-medium">
+                  <p className="text-[10px] text-muted-foreground mt-1 truncate font-medium">
                     {product.moq && product.moq > 1
                       ? `MOQ: ${product.moq} pcs`
                       : product.originCountry
@@ -254,19 +255,19 @@ export const HorizontalProductDiscovery: React.FC<HorizontalProductDiscoveryProp
                 ) : null}
               </div>
 
-              <div className="mt-2.5 pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
+              <div className="mt-2.5 pt-2 border-t border-border flex items-center justify-between gap-2">
                 <div className="flex items-baseline gap-1 min-w-0">
-                  <span className="text-xs sm:text-sm font-extrabold text-[#008080] tabular-nums">
+                  <span className="text-xs sm:text-sm font-extrabold text-primary tabular-nums">
                     ৳{Number(product.price || 0).toLocaleString()}
                   </span>
                   {product.originalPrice && product.originalPrice > product.price && (
-                    <span className="text-[10px] text-slate-400 line-through tabular-nums">
+                    <span className="text-[10px] text-muted-foreground line-through tabular-nums">
                       ৳{product.originalPrice.toLocaleString()}
                     </span>
                   )}
                 </div>
 
-                <span className="px-2.5 py-1 rounded-lg bg-[#008080] group-hover:bg-[#006666] text-white text-[10px] font-bold whitespace-nowrap transition-colors">
+                <span className="px-2.5 py-1 rounded-lg bg-primary group-hover:bg-primary/90 text-primary-foreground text-[10px] font-bold whitespace-nowrap transition-colors">
                   View Product
                 </span>
               </div>

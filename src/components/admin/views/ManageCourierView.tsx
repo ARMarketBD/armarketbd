@@ -12,6 +12,9 @@ import {
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 import { EMPTY_PICKUP, PickupDetailsForm } from '../../PickupDetailsForm';
 import PaginationControl from '../../PaginationControl';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Checkbox } from '../../ui/checkbox';
+import { Button } from '../../ui/button';
 
 interface ViewProps {
   canEdit: boolean;
@@ -27,12 +30,12 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key'];
 
 const inputClass =
-  'w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#008080] disabled:opacity-60';
+  'w-full px-3.5 py-2.5 text-xs border border-border rounded-xl bg-card focus:outline-none focus:border-primary disabled:opacity-60';
 const primaryButton =
-  'px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold disabled:opacity-60 cursor-pointer';
+  'px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold disabled:opacity-60 cursor-pointer';
 const plainButton =
-  'px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-60 cursor-pointer';
-const cardClass = 'bg-white rounded-2xl border border-slate-200 p-5 space-y-4';
+  'px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-bold text-foreground disabled:opacity-60 cursor-pointer';
+const cardClass = 'bg-card rounded-2xl border border-border p-5 space-y-4';
 
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Waiting',
@@ -53,12 +56,12 @@ const STATUS_LABELS: Record<string, string> = {
 
 function Status({ value }: { value: string }) {
   const color = ['delivered', 'registered'].includes(value)
-    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    ? 'bg-success/8 text-success border-success/30'
     : ['failed', 'returned'].includes(value)
-      ? 'bg-rose-50 text-rose-700 border-rose-200'
+      ? 'bg-destructive/8 text-destructive border-destructive/30'
       : ['partial', 'needs_code', 'on_hold'].includes(value)
-        ? 'bg-amber-50 text-amber-800 border-amber-200'
-        : 'bg-slate-100 text-slate-700 border-slate-200';
+        ? 'bg-warning/8 text-warning border-warning/30'
+        : 'bg-muted text-foreground border-border';
   return (
     <span className={`inline-block px-2 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap ${color}`}>
       {STATUS_LABELS[value] || value}
@@ -191,46 +194,46 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           <RefreshCw className="w-3.5 h-3.5" /> Refresh
         </button>
       </div>
-      {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
-      <div className="overflow-x-auto border border-slate-200 rounded-xl">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
+      {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
+      <div className="overflow-x-auto border border-border rounded-xl">
+        <Table>
+          <TableHeader>
+            <TableRow>
               {['Order', 'Seller', 'Tracking number', 'To collect', 'Status', 'Action'].map((title) => (
-                <th key={title} className="px-4 py-3 font-bold">
+                <TableHead key={title}>
                   {title}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data?.shipments.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+              <TableRow>
+                <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
                   {status === 'attention' ? 'No shipment needs attention.' : 'No shipments found.'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
             {data?.shipments.map((row) => (
-              <tr key={row.id} className="align-top">
-                <td className="px-4 py-3 font-mono font-bold text-slate-900">{row.order_id}</td>
-                <td className="px-4 py-3">
+              <TableRow key={row.id} className="align-top">
+                <TableCell className="font-mono font-bold text-foreground whitespace-normal">{row.order_id}</TableCell>
+                <TableCell className="whitespace-normal">
                   {row.seller_name}
-                  <div className="text-slate-500">Pickup: {row.pickup_type === 'warehouse' ? 'AR Market warehouse' : 'seller'}</div>
-                </td>
-                <td className="px-4 py-3 font-mono">{row.tracking_number || '—'}</td>
-                <td className="px-4 py-3 tabular-nums">৳{row.cod_amount.toLocaleString()}</td>
-                <td className="px-4 py-3 space-y-1 max-w-64">
+                  <div className="text-muted-foreground">Pickup: {row.pickup_type === 'warehouse' ? 'AR Market warehouse' : 'seller'}</div>
+                </TableCell>
+                <TableCell className="font-mono whitespace-normal">{row.tracking_number || '—'}</TableCell>
+                <TableCell className="tabular-nums whitespace-normal">৳{row.cod_amount.toLocaleString()}</TableCell>
+                <TableCell className="max-w-64 whitespace-normal">
                   <Status value={row.status} />
-                  {row.cancel_state === 'requested' && <div className="text-amber-800">Cancelling...</div>}
-                  {row.last_error && <div className="text-rose-700">{row.last_error}</div>}
+                  {row.cancel_state === 'requested' && <div className="text-warning">Cancelling...</div>}
+                  {row.last_error && <div className="text-destructive">{row.last_error}</div>}
                   {row.review_status === 'resolved' && (
-                    <div className="text-slate-600">
+                    <div className="text-muted-foreground">
                       Reviewed as {row.review_outcome}: {row.review_note}
                     </div>
                   )}
-                </td>
-                <td className="px-4 py-3">
+                </TableCell>
+                <TableCell className="whitespace-normal">
                   {canEdit && row.review_status === 'pending' && (
                     <ReviewForm
                       busy={busy}
@@ -274,11 +277,11 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                       onSave={(value) => void act(() => courierApi.setTrackingNumber(row.id, value), 'Tracking number saved.')}
                     />
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <PaginationControl
         page={page}
@@ -329,7 +332,7 @@ const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
     return (
       <div className={cardClass}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-extrabold text-slate-900">Pickup details: {editing.name}</h2>
+          <h2 className="text-sm font-extrabold text-foreground">Pickup details: {editing.name}</h2>
           <button type="button" onClick={() => setEditing(null)} className={plainButton}>
             Back
           </button>
@@ -357,41 +360,41 @@ const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           </option>
         ))}
       </select>
-      {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
-      <div className="overflow-x-auto border border-slate-200 rounded-xl">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
+      {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
+      <div className="overflow-x-auto border border-border rounded-xl">
+        <Table>
+          <TableHeader>
+            <TableRow>
               {['Seller', 'Pickup', 'Merchant code', 'Status', 'Action'].map((title) => (
-                <th key={title} className="px-4 py-3 font-bold">
+                <TableHead key={title}>
                   {title}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data?.merchants.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+              <TableRow>
+                <TableCell colSpan={5} className="text-center text-muted-foreground whitespace-normal">
                   No sellers found.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )}
             {data?.merchants.map((seller) => (
-              <tr key={seller.seller_id} className="align-top">
-                <td className="px-4 py-3 font-bold text-slate-900">{seller.seller_name}</td>
-                <td className="px-4 py-3 text-slate-600">
+              <TableRow key={seller.seller_id} className="align-top">
+                <TableCell className="font-bold text-foreground whitespace-normal">{seller.seller_name}</TableCell>
+                <TableCell className="text-muted-foreground whitespace-normal">
                   {seller.pickup_address}, {seller.pickup_thana}, {seller.pickup_district}
-                </td>
-                <td className="px-4 py-3 font-mono">{seller.merchant_code || '—'}</td>
-                <td className="px-4 py-3 space-y-1 max-w-64">
+                </TableCell>
+                <TableCell className="font-mono whitespace-normal">{seller.merchant_code || '—'}</TableCell>
+                <TableCell className="max-w-64 whitespace-normal">
                   <Status value={seller.status} />
                   {seller.status === 'pending' && seller.seller_status !== 'approved' && (
-                    <div className="text-slate-500">Waiting for seller approval</div>
+                    <div className="text-muted-foreground">Waiting for seller approval</div>
                   )}
-                  {seller.last_error && <div className="text-rose-700">{seller.last_error}</div>}
-                </td>
-                <td className="px-4 py-3">
+                  {seller.last_error && <div className="text-destructive">{seller.last_error}</div>}
+                </TableCell>
+                <TableCell className="whitespace-normal">
                   {canEdit && (
                     <div className="flex flex-col items-start gap-2">
                       <button type="button" onClick={() => edit(seller)} className={plainButton}>
@@ -416,14 +419,14 @@ const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                       )}
                     </div>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {!status && data && data.missing_details.length > 0 && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+        <div className="p-4 rounded-xl bg-warning/8 border border-warning/30 text-xs text-warning space-y-2">
           <p className="font-bold">Approved sellers without pickup details ({data.missing_details.length}):</p>
           <ul className="flex flex-wrap gap-2">
             {data.missing_details.map((seller) => (
@@ -486,8 +489,8 @@ const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           }}
         >
           <div>
-            <h2 className="text-sm font-extrabold text-slate-900">Import Paperfly&apos;s thana list</h2>
-            <p className="text-xs text-slate-500 mt-1">
+            <h2 className="text-sm font-extrabold text-foreground">Import Paperfly&apos;s thana list</h2>
+            <p className="text-xs text-muted-foreground mt-1">
               Paste one &quot;District, Thana&quot; pair on each line. This replaces the earlier list and keeps matches that are still valid.
             </p>
           </div>
@@ -506,26 +509,26 @@ const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
         </form>
       )}
       <div className={cardClass}>
-        <p className="text-xs font-semibold text-slate-700">
+        <p className="text-xs font-semibold text-foreground">
           {areas.length === 0
             ? 'Import the list first. Orders cannot be sent until thanas are matched.'
             : `${thanas.length - unmatched} of ${thanas.length} thanas are matched.`}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <input aria-label="Search thanas" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className={`${inputClass} sm:max-w-64`} />
-          <label className="inline-flex items-center gap-2 text-xs text-slate-700">
-            <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} className="accent-[#008080]" />
+          <label className="inline-flex items-center gap-2 text-xs text-foreground">
+            <Checkbox checked={showAll} onCheckedChange={(checked) => setShowAll(checked === true)} />
             Show matched thanas too
           </label>
         </div>
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border">
           {visible.map((row) => {
             const inDistrict = areas.filter((area) => area.district === (row.courier_district || row.district));
             const options = inDistrict.length > 0 ? inDistrict : areas;
             const value = row.courier_thana ? JSON.stringify({ district: row.courier_district, thana: row.courier_thana }) : '';
             return (
               <li key={row.thana_id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-foreground">
                   {row.thana}, {row.district}
                 </span>
                 <select
@@ -554,7 +557,7 @@ const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
             );
           })}
         </ul>
-        {visible.length === 100 && <p className="text-xs text-slate-500">Showing the first 100. Search to find others.</p>}
+        {visible.length === 100 && <p className="text-xs text-muted-foreground">Showing the first 100. Search to find others.</p>}
       </div>
     </div>
   );
@@ -581,7 +584,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
       setTest(null);
     }, message);
   const field = (name: keyof CourierSettingsView, label: string, placeholder = '') => (
-    <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+    <label className="block text-xs font-bold text-foreground space-y-1.5">
       <span>{label}</span>
       <input
         value={changes[name] ?? String(settings[name] ?? '')}
@@ -592,7 +595,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
     </label>
   );
   const secret = (name: 'username' | 'password' | 'api_key' | 'payout_account_number', label: string) => (
-    <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+    <label className="block text-xs font-bold text-foreground space-y-1.5">
       <span>{label}</span>
       <input
         type="password"
@@ -610,8 +613,8 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
     <div className="space-y-5">
       <div className={`${cardClass} sm:flex sm:items-center sm:justify-between sm:space-y-0 gap-4`}>
         <div>
-          <h2 className="text-sm font-extrabold text-slate-900">Paperfly is {settings.is_enabled ? 'on' : 'off'}</h2>
-          <p className="text-xs text-slate-500 mt-1">
+          <h2 className="text-sm font-extrabold text-foreground">Paperfly is {settings.is_enabled ? 'on' : 'off'}</h2>
+          <p className="text-xs text-muted-foreground mt-1">
             {settings.is_enabled
               ? 'Orders are sent automatically when they are ready for delivery.'
               : 'No orders are sent to Paperfly. Parcels already sent are not tracked while it is off.'}
@@ -650,7 +653,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
         <p
           role="status"
           className={`p-3 rounded-xl border text-xs font-semibold ${
-            test.success ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
+            test.success ? 'bg-success/8 border-success/30 text-success' : 'bg-destructive/8 border-destructive/30 text-destructive'
           }`}
         >
           {test.message}
@@ -664,7 +667,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
       >
         <fieldset disabled={!canEdit} className="space-y-5">
           <div className={cardClass}>
-            <h2 className="text-sm font-extrabold text-slate-900">Paperfly account</h2>
+            <h2 className="text-sm font-extrabold text-foreground">Paperfly account</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {secret('username', 'Panel username')}
               {secret('password', 'Panel password')}
@@ -675,11 +678,11 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           </div>
           <div className={cardClass}>
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">Payout account</h2>
-              <p className="text-xs text-slate-500 mt-1">Paperfly pays the collected cash here. Every seller is registered with this account.</p>
+              <h2 className="text-sm font-extrabold text-foreground">Payout account</h2>
+              <p className="text-xs text-muted-foreground mt-1">Paperfly pays the collected cash here. Every seller is registered with this account.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+              <label className="block text-xs font-bold text-foreground space-y-1.5">
                 <span>Payout method</span>
                 <select
                   value={changes.payout_mode ?? settings.payout_mode}
@@ -703,8 +706,8 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           </div>
           <div className={cardClass}>
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">Warehouse pickup for imports</h2>
-              <p className="text-xs text-slate-500 mt-1">Leave the address empty to use the address registered with Paperfly.</p>
+              <h2 className="text-sm font-extrabold text-foreground">Warehouse pickup for imports</h2>
+              <p className="text-xs text-muted-foreground mt-1">Leave the address empty to use the address registered with Paperfly.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {field('warehouse_contact_name', 'Contact name')}
@@ -739,26 +742,24 @@ export const ManageCourierView: React.FC<{ onShowToast: (message: string) => voi
   return (
     <div className="space-y-5 pb-16">
       <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
-          <Truck className="w-6 h-6 text-[#008080]" />
+        <h1 className="text-xl sm:text-2xl font-extrabold text-foreground flex items-center gap-2">
+          <Truck className="w-6 h-6 text-primary" />
           Manage Courier
         </h1>
-        <p className="text-xs text-slate-500 mt-1">Send orders with Paperfly and follow every parcel.</p>
+        <p className="text-xs text-muted-foreground mt-1">Send orders with Paperfly and follow every parcel.</p>
       </div>
       <div role="tablist" aria-label="Courier sections" className="flex gap-2 overflow-x-auto">
         {TABS.map((item) => (
-          <button
+          <Button
             key={item.key}
             type="button"
             role="tab"
             aria-selected={tab === item.key}
             onClick={() => setTab(item.key)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
-              tab === item.key ? 'bg-[#008080] text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
+            variant={tab === item.key ? 'default' : 'outline'}
           >
             {item.label}
-          </button>
+          </Button>
         ))}
       </div>
       <Tab canEdit={canEdit} onShowToast={onShowToast} />

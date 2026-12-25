@@ -4,6 +4,7 @@ import { blogService } from '../services/blogService';
 import { BlogCategory, BlogPost } from '../types/blog';
 import { resetDefaultSeo, updatePageSeo } from '../utils/seo';
 import { BlogCard } from '../components/BlogCard';
+import { Button } from '../components/ui/button';
 
 interface BlogListPageProps {
   onNavigatePage: (page: string, urlPath?: string) => void;
@@ -71,19 +72,19 @@ export const BlogListPage: React.FC<BlogListPageProps> = ({ onNavigatePage }) =>
   };
 
   return (
-    <div className="min-h-[75vh] bg-[#F8FAFA]">
+    <div className="min-h-[75vh] bg-muted/40">
       {/* 1. Clean Hero Section (Teal #008080 & White Theme) */}
-      <section className="bg-gradient-to-br from-[#008080] via-[#006e6e] to-[#004d4d] text-white border-b border-teal-800/30">
+      <section className="bg-gradient-to-br from-brand-accent via-brand to-brand text-brand-foreground border-b border-primary/30">
         <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
           <div className="max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-100">
-              <BookOpen className="w-4 h-4 text-teal-200" />
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-foreground/90">
+              <BookOpen className="w-4 h-4 text-brand-foreground/80" />
               <span>Official Editorial Hub</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight font-display text-white">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight font-display text-brand-foreground">
               AR Market BD Blog
             </h1>
-            <p className="text-sm sm:text-base text-teal-50/90 leading-relaxed max-w-2xl">
+            <p className="text-sm sm:text-base text-brand-foreground/90 leading-relaxed max-w-2xl">
               Discover helpful shopping guides, wholesale &amp; import business insights, seller growth strategies, and the latest marketplace updates.
             </p>
           </div>
@@ -95,37 +96,29 @@ export const BlogListPage: React.FC<BlogListPageProps> = ({ onNavigatePage }) =>
         {/* Category Filter Controls */}
         {categories.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 mb-8">
-            <button
+            <Button
               type="button"
               onClick={() => handleSelectCategory('all')}
-              className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer border ${
-                selectedCategory === 'all'
-                  ? 'bg-[#008080] text-white border-[#008080] shadow-xs'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-[#008080]/50 hover:text-[#008080]'
-              }`}
+              variant={selectedCategory === 'all' ? 'default' : 'outline'}
             >
               All Articles
-            </button>
+            </Button>
             {categories.map((cat) => {
               const isSelected = selectedCategory === cat.slug || selectedCategory === cat.id;
               return (
-                <button
+                <Button
                   key={cat.id}
                   type="button"
                   onClick={() => handleSelectCategory(cat.slug)}
-                  className={`px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer border ${
-                    isSelected
-                      ? 'bg-[#008080] text-white border-[#008080] shadow-xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-[#008080]/50 hover:text-[#008080]'
-                  }`}
+                  variant={isSelected ? 'default' : 'outline'}
                 >
                   {cat.name}
                   {typeof cat.publishedCount === 'number' && cat.publishedCount > 0 && (
-                    <span className={`ml-1.5 ${isSelected ? 'text-teal-100' : 'text-slate-400'}`}>
+                    <span className={`ml-1.5 ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>
                       ({cat.publishedCount})
                     </span>
                   )}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -133,43 +126,41 @@ export const BlogListPage: React.FC<BlogListPageProps> = ({ onNavigatePage }) =>
 
         {/* Loading State */}
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-500">
-            <Loader2 className="w-7 h-7 animate-spin text-[#008080]" />
+          <div className="py-20 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+            <Loader2 className="w-7 h-7 animate-spin text-primary" />
             <span className="text-xs font-semibold">Loading articles...</span>
           </div>
         ) : error ? (
-          <div className="bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-3">
-            <p className="text-sm font-bold text-slate-900">Could not load blog posts</p>
-            <p className="text-xs text-slate-500">{error}</p>
-            <button
+          <div className="bg-card rounded-2xl border border-destructive/30 p-8 text-center space-y-3">
+            <p className="text-sm font-bold text-foreground">Could not load blog posts</p>
+            <p className="text-xs text-muted-foreground">{error}</p>
+            <Button
               type="button"
               onClick={fetchBlogs}
-              className="px-4 py-2 rounded-xl bg-[#008080] text-white text-xs font-bold cursor-pointer"
             >
               Try Again
-            </button>
+            </Button>
           </div>
         ) : blogs.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center mx-auto">
+          <div className="bg-card rounded-2xl border border-border p-12 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
               <BookOpen className="w-6 h-6" />
             </div>
-            <h2 className="text-lg font-bold text-slate-900 font-display">
+            <h2 className="text-lg font-bold text-foreground font-display">
               No published articles yet
             </h2>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
               {selectedCategory !== 'all'
                 ? 'No published articles match the selected category right now.'
                 : 'Check back soon for new guides and marketplace stories from AR Market BD.'}
             </p>
             {selectedCategory !== 'all' && (
-              <button
+              <Button
                 type="button"
                 onClick={() => handleSelectCategory('all')}
-                className="px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer"
               >
                 Show All Articles
-              </button>
+              </Button>
             )}
           </div>
         ) : (
@@ -191,49 +182,45 @@ export const BlogListPage: React.FC<BlogListPageProps> = ({ onNavigatePage }) =>
             {totalPages > 1 && (
               <nav
                 aria-label="Blog pagination"
-                className="mt-10 pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4"
+                className="mt-10 pt-6 border-t border-border flex flex-wrap items-center justify-between gap-4"
               >
-                <p className="text-xs text-slate-500 font-medium">
-                  Page <span className="font-bold text-slate-800">{page}</span> of{' '}
-                  <span className="font-bold text-slate-800">{totalPages}</span> ({total}{' '}
+                <p className="text-xs text-muted-foreground font-medium">
+                  Page <span className="font-bold text-foreground">{page}</span> of{' '}
+                  <span className="font-bold text-foreground">{totalPages}</span> ({total}{' '}
                   articles)
                 </p>
 
                 <div className="flex items-center gap-1.5">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => handleChangePage(page - 1)}
                     disabled={page <= 1}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:border-[#008080] hover:text-[#008080] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                    variant="outline"
                   >
-                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <ChevronLeft data-icon="inline-start" />
                     <span>Prev</span>
-                  </button>
+                  </Button>
 
                   {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
-                    <button
+                    <Button
                       key={pageNum}
                       type="button"
                       onClick={() => handleChangePage(pageNum)}
-                      className={`w-9 h-9 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
-                        pageNum === page
-                          ? 'bg-[#008080] text-white border-[#008080]'
-                          : 'bg-white text-slate-700 border-slate-200 hover:border-[#008080] hover:text-[#008080]'
-                      }`}
+                      variant={pageNum === page ? 'default' : 'outline'} className="w-9"
                     >
                       {pageNum}
-                    </button>
+                    </Button>
                   ))}
 
-                  <button
+                  <Button
                     type="button"
                     onClick={() => handleChangePage(page + 1)}
                     disabled={page >= totalPages}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:border-[#008080] hover:text-[#008080] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                    variant="outline"
                   >
                     <span>Next</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+                    <ChevronRight data-icon="inline-end" />
+                  </Button>
                 </div>
               </nav>
             )}

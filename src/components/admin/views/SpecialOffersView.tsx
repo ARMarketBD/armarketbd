@@ -27,6 +27,8 @@ import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
 
 interface SpecialOffersViewProps {
   onShowToast: (msg: string) => void;
@@ -176,16 +178,16 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
   return (
     <div className="space-y-6">
       {/* 1. Header Banner & Dedicated Action Button */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-card rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-emerald-50 text-[#0f766e] border border-emerald-200">
-            <Flame className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-success/8 text-primary border border-success/30">
+            <Flame className="w-3.5 h-3.5 text-destructive fill-destructive" />
             <span>Homepage Flash Promotions & Deals</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-display">
+          <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight font-display">
             Special Offers & Flash Sales
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed">
             Manage promotional banner creatives, campaign badge colors, sort orders, and discount schedules.
             All changes sync instantly to the homepage carousel without page reloads.
           </p>
@@ -194,99 +196,99 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
         {/* Primary "+ Add Special Offer" Button - Opens Dedicated Page (Requirement #2) */}
         {canCreate && (
           <div className="shrink-0 flex items-center gap-3">
-            <button
+            <Button
               type="button"
               onClick={handleNavigateToCreate}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-xs sm:text-sm font-extrabold text-white bg-[#0f766e] hover:bg-[#064e3b] active:scale-95 shadow-md shadow-teal-900/20 transition-all cursor-pointer group"
+              size="lg" className="w-full sm:w-auto group"
             >
-              <Plus className="w-4 h-4 text-emerald-200 group-hover:rotate-90 transition-transform duration-200" />
+              <Plus data-icon="inline-start" className="group-hover:rotate-90 transition-transform" />
               <span>Add Special Offer</span>
-            </button>
+            </Button>
           </div>
         )}
       </div>
 
       {/* 2. Ultra-Slim Resolution Guide Banner (Requirement #3) */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-teal-50 via-emerald-50 to-teal-50 border border-teal-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-primary/8 via-success/8 to-primary/8 border border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
         <div className="flex items-start gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#0f766e] text-white flex items-center justify-center shrink-0 shadow-2xs">
-            <Sparkles className="w-4 h-4 text-emerald-200" />
+          <div className="w-8 h-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-2xs">
+            <Sparkles className="w-4 h-4 text-primary-foreground/80" />
           </div>
           <div>
-            <h3 className="text-xs sm:text-sm font-black text-slate-900">
+            <h3 className="text-xs sm:text-sm font-black text-foreground">
               Creative Banner Asset Specifications
             </h3>
-            <p className="text-xs font-bold text-teal-800">
+            <p className="text-xs font-bold text-primary">
               Recommended Resolution: Ultra-Slim Special Offer Banner: 1200 × 300 px or 1000 × 250 px (Aspect Ratio 4:1 - Extra Slim)
             </p>
           </div>
         </div>
 
-        <div className="shrink-0 flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-white/80 px-3 py-1.5 rounded-xl border border-emerald-200">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+        <div className="shrink-0 flex items-center gap-1.5 text-xs font-bold text-success bg-card/80 px-3 py-1.5 rounded-xl border border-success/30">
+          <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
           <span>Live Homepage Sync Active</span>
         </div>
       </div>
 
       {/* 3. Metrics Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-500 block">Total Campaigns</span>
-          <span className="text-2xl font-black text-slate-900 font-mono">{offers.length}</span>
+        <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs">
+          <span className="text-[11px] font-bold text-muted-foreground block">Total Campaigns</span>
+          <span className="text-2xl font-black text-foreground font-mono">{offers.length}</span>
         </div>
-        <div className="bg-white p-4 rounded-2xl border border-emerald-200 bg-emerald-50/20 shadow-2xs">
-          <span className="text-[11px] font-bold text-emerald-700 block">Live Active on Home</span>
-          <span className="text-2xl font-black text-[#0f766e] font-mono">{activeCount}</span>
+        <div className="bg-card p-4 rounded-2xl border border-success/30 bg-success/4 shadow-2xs">
+          <span className="text-[11px] font-bold text-success block">Live Active on Home</span>
+          <span className="text-2xl font-black text-primary font-mono">{activeCount}</span>
         </div>
-        <div className="bg-white p-4 rounded-2xl border border-blue-200 bg-blue-50/20 shadow-2xs">
-          <span className="text-[11px] font-bold text-blue-700 block">Scheduled Upcoming</span>
-          <span className="text-2xl font-black text-blue-600 font-mono">{scheduledCount}</span>
+        <div className="bg-card p-4 rounded-2xl border border-info/30 bg-info/4 shadow-2xs">
+          <span className="text-[11px] font-bold text-info block">Scheduled Upcoming</span>
+          <span className="text-2xl font-black text-info font-mono">{scheduledCount}</span>
         </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 block">Expired / Inactive</span>
-          <span className="text-2xl font-black text-slate-400 font-mono">{expiredCount}</span>
+        <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs">
+          <span className="text-[11px] font-bold text-muted-foreground block">Expired / Inactive</span>
+          <span className="text-2xl font-black text-muted-foreground font-mono">{expiredCount}</span>
         </div>
       </div>
 
       {/* 4. Search and Toolbar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <input
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search campaigns, badges..."
-            className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 bg-white focus:outline-none focus:ring-2 focus:ring-[#0f766e]/30 focus:border-[#0f766e]"
+            className="pl-9"
           />
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
         </div>
 
-        <span className="text-xs text-slate-500 font-medium">
+        <span className="text-xs text-muted-foreground font-medium">
           Showing {filteredOffers.length} of {offers.length} special offers
         </span>
       </div>
 
       {/* 5. Offers List Cards Grid */}
       {filteredOffers.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center border border-dashed border-slate-300 space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#0f766e] flex items-center justify-center mx-auto shadow-2xs">
-            <Flame className="w-7 h-7 text-[#0f766e]" />
+        <div className="bg-card rounded-3xl p-12 text-center border border-dashed border-border space-y-3">
+          <div className="w-14 h-14 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto shadow-2xs">
+            <Flame className="w-7 h-7 text-primary" />
           </div>
-          <h3 className="text-base font-black text-slate-900">No Special Offer Campaigns Found</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          <h3 className="text-base font-black text-foreground">No Special Offer Campaigns Found</h3>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
             {searchQuery
               ? 'No offers match your search filter. Try clearing the search query.'
               : 'There are currently no promotional banners. Click "Add Special Offer" to create your first homepage banner campaign.'}
           </p>
           {canCreate && (
-            <button
+            <Button
               type="button"
               onClick={handleNavigateToCreate}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0f766e] hover:bg-[#064e3b] transition-all cursor-pointer"
+              size="lg"
             >
-              <Plus className="w-4 h-4" />
+              <Plus data-icon="inline-start" />
               <span>Add Special Offer</span>
-            </button>
+            </Button>
           )}
         </div>
       ) : (
@@ -301,10 +303,10 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
             return (
               <div
                 key={offer.id}
-                className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 hover:border-teal-300 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
+                className="bg-card rounded-2xl sm:rounded-3xl border border-border hover:border-primary/30 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
               >
                 {/* Banner Thumbnail (4:1 Ultra-Slim Aspect Ratio) & Badge Overlay */}
-                <div className="relative h-32 sm:h-36 w-full bg-slate-900 border-b border-slate-100 overflow-hidden">
+                <div className="relative h-32 sm:h-36 w-full bg-black border-b border-border overflow-hidden">
                   {offer.bannerImage?.trim() ? (
                     <img
                       src={offer.bannerImage.trim()}
@@ -312,12 +314,12 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                       className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
                     />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#064e3b] via-[#0f766e] to-[#042f24]" />
+                    <div className="w-full h-full bg-gradient-to-br from-brand via-brand-accent to-brand" />
                   )}
 
                   {/* Badge Text with Custom Badge Color */}
                   <div
-                    className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider text-white shadow-md flex items-center gap-1"
+                    className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider text-background shadow-md flex items-center gap-1"
                     style={{ backgroundColor: offer.badgeColor || '#0f766e' }}
                   >
                     <Tag className="w-2.5 h-2.5" />
@@ -329,12 +331,12 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                         isActive
-                          ? 'bg-emerald-500 text-white shadow-xs'
+                          ? 'bg-success text-success-foreground shadow-xs'
                           : isPaused
-                          ? 'bg-amber-500 text-white shadow-xs'
+                          ? 'bg-warning text-warning-foreground shadow-xs'
                           : isScheduled
-                          ? 'bg-blue-500 text-white shadow-xs'
-                          : 'bg-rose-500 text-white shadow-xs'
+                          ? 'bg-info text-info-foreground shadow-xs'
+                          : 'bg-destructive text-destructive-foreground shadow-xs'
                       }`}
                     >
                       {offer.status || 'Active'}
@@ -352,74 +354,70 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
                 {/* Card Content Body */}
                 <div className="p-4 flex-1 flex flex-col justify-between space-y-2.5">
                   <div>
-                    <h3 className="text-sm font-black text-slate-900 tracking-tight line-clamp-1">
+                    <h3 className="text-sm font-black text-foreground tracking-tight line-clamp-1">
                       {offer.campaignName}
                     </h3>
-                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed font-medium mt-1">
+                    <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed font-medium mt-1">
                       {offer.description || 'Exclusive promotional flash deal with verified seller discounts.'}
                     </p>
                   </div>
 
-                  <div className="space-y-1.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                  <div className="space-y-1.5 pt-2 border-t border-border text-[11px] text-muted-foreground">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                        <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>Schedule:</span>
                       </span>
-                      <span className="font-semibold text-slate-800">
+                      <span className="font-semibold text-foreground">
                         {offer.startDate} ~ {offer.expiryDate}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1">
-                        <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                        <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>CTA Button:</span>
                       </span>
-                      <span className="font-bold text-[#0f766e] bg-teal-50 px-2 py-0.5 rounded-md">
+                      <span className="font-bold text-primary bg-primary/8 px-2 py-0.5 rounded-md">
                         {offer.ctaText || 'Shop Now'} →
                       </span>
                     </div>
                   </div>
 
                   {/* Card Actions Footer */}
-                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="pt-2.5 border-t border-border flex items-center justify-between gap-2">
                     {canEdit ? (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleToggleStatus(offer)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                          isActive
-                            ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
-                            : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                        }`}
+                        variant="secondary" size="sm"
                       >
                         {isActive ? 'Pause Campaign' : 'Activate Live'}
-                      </button>
+                      </Button>
                     ) : (
-                      <span className="text-[11px] font-semibold text-slate-400">View Only</span>
+                      <span className="text-[11px] font-semibold text-muted-foreground">View Only</span>
                     )}
 
                     <div className="flex items-center gap-1.5">
                       {canEdit && (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleNavigateToEdit(offer.id)}
-                          className="p-2 rounded-xl text-slate-600 hover:text-[#0f766e] hover:bg-teal-50 transition-colors cursor-pointer"
+                          variant="ghost" size="icon" aria-label="Edit Special Offer (Opens Dedicated Page)"
                           title="Edit Special Offer (Opens Dedicated Page)"
                         >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
+                          <Edit2 />
+                        </Button>
                       )}
                       {canDelete && (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleDeleteOffer(offer)}
-                          className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          variant="ghost" size="icon" aria-label="Delete Offer"
                           title="Delete Offer"
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                          <Trash2 />
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -428,7 +426,7 @@ export const SpecialOffersView: React.FC<SpecialOffersViewProps> = ({
             );
           })}
           </div>
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs">
             <PaginationControl
               page={offersPagination.page}
               pageSize={offersPagination.pageSize}

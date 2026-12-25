@@ -35,6 +35,11 @@ import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface CouponManagementViewProps {
   onShowToast: (message: string) => void;
@@ -355,22 +360,22 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
   return (
     <div className="space-y-6">
       {/* 1. Header Banner with "Add New Coupon" Button (Requirement 1) */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-[#008080] bg-teal-50 px-2 py-0.5 rounded">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2 py-0.5 rounded">
               Marketplace & E-commerce
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
-              <Sparkles className="w-3 h-3 text-[#008080]" />
+            <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider text-primary bg-primary/8 px-2.5 py-0.5 rounded-full border border-primary/30">
+              <Sparkles className="w-3 h-3 text-primary" />
               Smart Retention Ecosystem
             </span>
           </div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <TicketPercent className="w-5 h-5 text-[#008080]" />
+          <h2 className="text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
+            <TicketPercent className="w-5 h-5 text-primary" />
             Coupon & Promotional Voucher Management
           </h2>
-          <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+          <p className="text-xs text-muted-foreground mt-1 max-w-2xl">
             Design high-converting retention vouchers, manage multi-party merchant funding, configure intention triggers, and launch sitewide promotional banner modals.
           </p>
         </div>
@@ -378,67 +383,67 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
         {/* REQUIRED ATTRACTIVE "Add New Coupon" BUTTON */}
         {canCreate && (
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
               onClick={handleOpenCreateModal}
-              className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white font-bold text-xs rounded-xl shadow-md shadow-teal-700/20 hover:shadow-lg hover:shadow-teal-700/30 transition-all flex items-center gap-2 cursor-pointer active:scale-98"
+              size="lg"
             >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <Plus data-icon="inline-start" />
               <span>Add New Coupon</span>
-            </button>
+            </Button>
           </div>
         )}
       </div>
 
       {/* 2. Key Metrics Overview (4 Metric Cards) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+        <div className="bg-card rounded-2xl p-4 border border-border shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Total Coupons</span>
-            <Tag className="w-4 h-4 text-[#008080]" />
+            <Tag className="w-4 h-4 text-primary" />
           </div>
-          <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
+          <div className="text-2xl font-black text-foreground mt-2 font-mono">
             {coupons.length}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Configured in ecosystem</p>
+          <p className="text-[11px] text-muted-foreground mt-1">Configured in ecosystem</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-teal-200/80 shadow-xs bg-gradient-to-br from-white to-teal-50/20">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#008080]">
+        <div className="bg-card rounded-2xl p-4 border border-primary/30 shadow-xs bg-gradient-to-br from-card to-primary/5">
+          <div className="flex items-center justify-between text-xs font-semibold text-primary">
             <span>Active Campaigns</span>
-            <CheckCircle2 className="w-4 h-4 text-[#008080]" />
+            <CheckCircle2 className="w-4 h-4 text-primary" />
           </div>
-          <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
+          <div className="text-2xl font-black text-foreground mt-2 font-mono">
             {activeCount}
           </div>
-          <p className="text-[11px] text-teal-600 mt-1">Live & claimable by buyers</p>
+          <p className="text-[11px] text-primary mt-1">Live & claimable by buyers</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+        <div className="bg-card rounded-2xl p-4 border border-border shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Redemption Volume</span>
-            <Users className="w-4 h-4 text-emerald-600" />
+            <Users className="w-4 h-4 text-success" />
           </div>
-          <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
+          <div className="text-2xl font-black text-foreground mt-2 font-mono">
             {totalUses}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Successful checkout uses</p>
+          <p className="text-[11px] text-muted-foreground mt-1">Successful checkout uses</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+        <div className="bg-card rounded-2xl p-4 border border-border shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Banner Popups</span>
-            <Radio className="w-4 h-4 text-indigo-600 animate-pulse" />
+            <Radio className="w-4 h-4 text-info animate-pulse" />
           </div>
-          <div className="text-2xl font-black text-slate-900 mt-2 font-mono">
+          <div className="text-2xl font-black text-foreground mt-2 font-mono">
             {bannerPopupCount}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Live customer modals active</p>
+          <p className="text-[11px] text-muted-foreground mt-1">Live customer modals active</p>
         </div>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-card rounded-2xl p-4 border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Filter Navigation Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
@@ -449,127 +454,123 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
           ].map((tab) => {
             const isActive = filterTab === tab.key;
             return (
-              <button
+              <Button
                 key={tab.key}
                 type="button"
                 onClick={() => setFilterTab(tab.key as any)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'bg-[#008080] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
-                }`}
+                variant={isActive ? 'default' : 'ghost'}
               >
                 <span>{tab.label}</span>
                 <span
                   className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'
+                    isActive ? 'bg-white/20 text-white' : 'bg-accent text-muted-foreground'
                   }`}
                 >
                   {tab.count}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
 
         {/* Search Input */}
         <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search code, category, funding..."
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-slate-50/50 hover:bg-white transition-all font-medium placeholder:text-slate-400"
+            className="pl-9"
           />
           {searchQuery && (
-            <button
+            <Button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+              variant="ghost" size="sm" className="absolute right-2.5 top-2"
             >
               ✕
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {/* 4. Coupons Ecosystem Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
+      <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+        <div className="p-4 bg-muted border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <TicketPercent className="w-4 h-4 text-[#008080]" />
-            <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
+            <TicketPercent className="w-4 h-4 text-primary" />
+            <h3 className="text-sm font-black text-foreground uppercase tracking-wider">
               Configured Promotional Vouchers ({filteredCoupons.length})
             </h3>
           </div>
-          <span className="text-[11px] font-bold text-slate-500">
+          <span className="text-[11px] font-bold text-muted-foreground">
             Real-time validation engine
           </span>
         </div>
 
         {loading ? (
-          <div className="py-16 text-center text-slate-400">
-            <RotateCcw className="w-8 h-8 mx-auto mb-2 animate-spin text-[#008080]" />
+          <div className="py-16 text-center text-muted-foreground">
+            <RotateCcw className="w-8 h-8 mx-auto mb-2 animate-spin text-primary" />
             <p className="text-xs font-semibold">Loading promotional vouchers...</p>
           </div>
         ) : filteredCoupons.length === 0 ? (
-          <div className="py-16 text-center text-slate-400">
-            <TicketPercent className="w-10 h-10 mx-auto mb-3 text-slate-300" />
-            <p className="text-sm font-bold text-slate-700">No matching coupons found</p>
-            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          <div className="py-16 text-center text-muted-foreground">
+            <TicketPercent className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
+            <p className="text-sm font-bold text-foreground">No matching coupons found</p>
+            <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
               Click &quot;Add New Coupon&quot; to configure your first retention voucher and trigger promotional popups.
             </p>
             {canCreate && (
-              <button
+              <Button
                 type="button"
                 onClick={handleOpenCreateModal}
-                className="mt-4 px-4 py-2 bg-[#008080] text-white text-xs font-bold rounded-xl hover:bg-[#006666] transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="mt-4"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus data-icon="inline-start" />
                 <span>Create Coupon</span>
-              </button>
+              </Button>
             )}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Coupon Code & Value</th>
-                  <th className="py-3 px-3">Retention Triggers</th>
-                  <th className="py-3 px-3">Funding & Scope</th>
-                  <th className="py-3 px-3">Usage Limits</th>
-                  <th className="py-3 px-3">Validity</th>
-                  <th className="py-3 px-3 text-center">Banner Popup</th>
-                  <th className="py-3 px-3 text-center">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Coupon Code & Value</TableHead>
+                  <TableHead>Retention Triggers</TableHead>
+                  <TableHead>Funding & Scope</TableHead>
+                  <TableHead>Usage Limits</TableHead>
+                  <TableHead>Validity</TableHead>
+                  <TableHead className="text-center">Banner Popup</TableHead>
+                  <TableHead className="text-center">Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedCoupons.map((coupon) => (
-                  <tr key={coupon.id} className="hover:bg-slate-50/70 transition-colors">
+                  <TableRow key={coupon.id}>
                     {/* Code & Value */}
-                    <td className="py-3.5 px-4">
+                    <TableCell className="whitespace-normal">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-black text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 flex items-center gap-1.5">
+                        <span className="font-mono font-black text-sm text-foreground bg-muted px-2 py-0.5 rounded border border-border flex items-center gap-1.5">
                           {coupon.code}
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleCopyCode(coupon.code)}
-                            className="text-slate-400 hover:text-[#008080] transition-colors cursor-pointer"
+                            variant="ghost" size="icon" aria-label="Copy code"
                             title="Copy code"
                           >
                             {copiedCode === coupon.code ? (
-                              <Check className="w-3 h-3 text-emerald-600" />
+                              <Check />
                             ) : (
-                              <Copy className="w-3 h-3" />
+                              <Copy />
                             )}
-                          </button>
+                          </Button>
                         </span>
                       </div>
                       <div className="mt-1 flex items-center gap-1.5">
-                        <span className="text-[#008080] font-black text-xs">
+                        <span className="text-primary font-black text-xs">
                           {coupon.discountType === 'percentage'
                             ? `${coupon.value}% OFF`
                             : coupon.discountType === 'fixed'
@@ -577,109 +578,109 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                             : 'FREE SHIPPING'}
                         </span>
                         {coupon.minPurchase > 0 && (
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-muted-foreground">
                             (Min ৳{coupon.minPurchase})
                           </span>
                         )}
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Retention Triggers */}
-                    <td className="py-3.5 px-3">
+                    <TableCell className="whitespace-normal">
                       <div className="flex flex-wrap gap-1 max-w-xs">
                         {coupon.firstOrderOnly ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-success/8 text-success border border-success/30">
                             <Trophy className="w-2.5 h-2.5" />
                             First Order Only
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
                             All Eligible Accounts
                           </span>
                         )}
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Funding & Scope */}
-                    <td className="py-3.5 px-3">
-                      <div className="font-semibold text-slate-800">
+                    <TableCell className="whitespace-normal">
+                      <div className="font-semibold text-foreground">
                         {coupon.fundedBy}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-[11px] text-muted-foreground">
                         {coupon.categoryRestriction}
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-muted-foreground">
                         {coupon.sellerType}
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Usage Limits */}
-                    <td className="py-3.5 px-3">
-                      <div className="flex items-center gap-1.5 font-mono font-bold text-slate-700">
+                    <TableCell className="whitespace-normal">
+                      <div className="flex items-center gap-1.5 font-mono font-bold text-foreground">
                         <span>{coupon.timesUsed || 0}</span>
-                        <span className="text-slate-400 font-normal">/</span>
+                        <span className="text-muted-foreground font-normal">/</span>
                         <span>{coupon.totalUsageLimit} uses</span>
                       </div>
-                      <div className="w-24 bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden border border-slate-200/60">
+                      <div className="w-24 bg-muted rounded-full h-1.5 mt-1 overflow-hidden border border-border">
                         <div
-                          className="bg-[#008080] h-full rounded-full transition-all"
+                          className="bg-primary h-full rounded-full transition-all"
                           style={{
                             width: `${Math.min(100, ((coupon.timesUsed || 0) / (coupon.totalUsageLimit || 1)) * 100)}%`,
                           }}
                         />
                       </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
+                      <div className="text-[10px] text-muted-foreground mt-0.5">
                         Max 1 per account
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Validity */}
-                    <td className="py-3.5 px-3 font-mono text-[11px] text-slate-600">
+                    <TableCell className="font-mono text-muted-foreground whitespace-normal">
                       {coupon.firstOrderOnly ? (
                         <div>
-                          <div className="text-emerald-700 font-sans font-bold">Active until disabled</div>
-                          <div className="text-[10px] text-slate-400 font-sans">No calendar expiry</div>
-                          <div className="text-[10px] text-teal-800 font-sans font-semibold mt-0.5">
+                          <div className="text-success font-sans font-bold">Active until disabled</div>
+                          <div className="text-[10px] text-muted-foreground font-sans">No calendar expiry</div>
+                          <div className="text-[10px] text-primary font-sans font-semibold mt-0.5">
                             Window: {coupon.popupDeadlineHours || 24}h
                           </div>
                         </div>
                       ) : (
                         <div>
                           <div>Start: {coupon.startDate || 'Immediate'}</div>
-                          <div className="text-slate-900 font-bold">Exp: {coupon.expiryDate}</div>
+                          <div className="text-foreground font-bold">Exp: {coupon.expiryDate}</div>
                         </div>
                       )}
-                    </td>
+                    </TableCell>
 
                     {/* Banner Popup */}
-                    <td className="py-3.5 px-3 text-center">
+                    <TableCell className="text-center whitespace-normal">
                       {coupon.status !== 'active' ? (
-                        <span className="inline-flex items-center text-[10px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                        <span className="inline-flex items-center text-[10px] font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full border border-border">
                           Inactive
                         </span>
                       ) : coupon.firstOrderOnly && coupon.promoteBannerPopup ? (
                         <div>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-[#008080] border border-teal-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#008080] animate-ping" />
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/8 text-primary border border-primary/30">
+                            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
                             Popup Live
                           </span>
-                          <div className="text-[10px] font-mono text-teal-800 font-bold mt-0.5">
+                          <div className="text-[10px] font-mono text-primary font-bold mt-0.5">
                             {coupon.popupDeadlineHours || 24}h Window
                           </div>
                         </div>
                       ) : (
-                        <span className="text-[10px] text-slate-400">Disabled</span>
+                        <span className="text-[10px] text-muted-foreground">Disabled</span>
                       )}
-                    </td>
+                    </TableCell>
 
                     {/* Status Toggle */}
-                    <td className="py-3.5 px-3 text-center">
+                    <TableCell className="text-center whitespace-normal">
                       {coupon.status === 'expired' ? (
                         <span
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 shadow-2xs"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-warning/8 text-warning border border-warning/30 shadow-2xs"
                           title="Status: Expired (Offer deadline passed, blocked at checkout)"
                         >
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-warning" />
                           Expired
                         </span>
                       ) : (
@@ -691,8 +692,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                             canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                           } ${
                             coupon.status === 'active'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 hover:border-emerald-400'
-                              : 'bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200'
+                              ? 'bg-success/8 text-success border border-success/30 hover:bg-success/14 hover:border-success/30'
+                              : 'bg-muted text-muted-foreground border border-border hover:bg-accent'
                           }`}
                           title={
                             !canEdit
@@ -704,46 +705,46 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
-                              coupon.status === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                              coupon.status === 'active' ? 'bg-success animate-pulse' : 'bg-muted-foreground/60'
                             }`}
                           />
                           {coupon.status === 'active' ? 'Active' : 'Inactive'}
                         </button>
                       )}
-                    </td>
+                    </TableCell>
 
                     {/* Actions */}
-                    <td className="py-3.5 px-4 text-right">
+                    <TableCell className="text-right whitespace-normal">
                       <div className="flex items-center justify-end gap-1.5">
                         {canEdit && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleOpenEditModal(coupon)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                            variant="ghost" size="icon-sm" aria-label="Edit coupon"
                             title="Edit coupon"
                           >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
+                            <Edit2 />
+                          </Button>
                         )}
                         {canDelete && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleDeleteCoupon(coupon)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            variant="ghost" size="icon-sm" aria-label="Permanently delete coupon"
                             title="Permanently delete coupon"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            <Trash2 />
+                          </Button>
                         )}
                         {!canEdit && !canDelete && (
-                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <PaginationControl
@@ -762,26 +763,31 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
           5. DEDICATED FORM MODAL (EXACTLY MATCHING THE USER SCREENSHOT - Req 2)
           ========================================================================= */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fade-in">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/90 w-full max-w-2xl my-auto overflow-hidden animate-scale-in">
+        <Dialog open onOpenChange={(open) => !open && setIsModalOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             {/* Modal Top Header Bar with Teal Accent line */}
-            <div className="h-1.5 bg-[#008080] w-full" />
+            <div className="h-1.5 bg-primary w-full" />
             <div className="p-5 sm:p-7 space-y-6">
               {/* Optional Top Close Button */}
-              <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-1 border-b border-border">
                 <div className="flex items-center gap-2">
-                  <TicketPercent className="w-5 h-5 text-[#008080]" />
-                  <h3 className="text-base font-bold text-slate-900">
+                  <TicketPercent className="w-5 h-5 text-primary" />
+                  <DialogTitle className="text-base font-bold text-foreground">
                     {editingCoupon ? 'Configure Coupon Campaign' : 'Create Ecosystem Coupon'}
-                  </h3>
+                  </DialogTitle>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                  variant="ghost" size="icon" className="rounded-full"
                 >
-                  <X className="w-4 h-4" />
-                </button>
+                  <X />
+                </Button>
               </div>
 
               <form onSubmit={handleSubmitForm} className="space-y-5">
@@ -789,26 +795,26 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 <div className={`grid grid-cols-1 ${formDiscountType === 'free_shipping' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3.5`}>
                   {/* COUPON CODE */}
                   <div>
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-teal-800 mb-1.5">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-primary mb-1.5">
                       COUPON CODE
                     </label>
-                    <input
+                    <Input
                       type="text"
                       value={formCode}
                       onChange={(e) => setFormCode(e.target.value.toUpperCase())}
                       placeholder="E.G.  SAVE20"
                       required
-                      className="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-white placeholder:text-slate-300 text-slate-900 shadow-2xs"
+                      className="font-mono uppercase"
                     />
                   </div>
 
                   {/* DISCOUNT TYPE */}
                   <div>
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-teal-800 mb-1.5">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-primary mb-1.5">
                       DISCOUNT TYPE
                     </label>
                     <div className="relative">
-                      <select
+                      <NativeSelect
                         value={formDiscountType}
                         onChange={(e) => {
                           const val = e.target.value as any;
@@ -817,13 +823,13 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                             setFormValue('0.00');
                           }
                         }}
-                        className="w-full px-3.5 py-2.5 text-xs font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-white text-slate-800 appearance-none shadow-2xs pr-8 cursor-pointer"
+                        className="w-full"
                       >
-                        <option value="percentage">Percentage (%)</option>
-                        <option value="fixed">Fixed Amount (৳)</option>
-                        <option value="free_shipping">Free Shipping</option>
-                      </select>
-                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
+                        <NativeSelectOption value="percentage">Percentage (%)</NativeSelectOption>
+                        <NativeSelectOption value="fixed">Fixed Amount (৳)</NativeSelectOption>
+                        <NativeSelectOption value="free_shipping">Free Shipping</NativeSelectOption>
+                      </NativeSelect>
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                         </svg>
@@ -834,10 +840,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   {/* VALUE (Automatically hidden when Free Shipping is selected) */}
                   {formDiscountType !== 'free_shipping' && (
                     <div className="animate-fade-in">
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-teal-800 mb-1.5">
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-primary mb-1.5">
                         VALUE
                       </label>
-                      <input
+                      <Input
                         type="number"
                         step="0.01"
                         min="0"
@@ -845,7 +851,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         onChange={(e) => setFormValue(e.target.value)}
                         placeholder="0.00"
                         required
-                        className="w-full px-3.5 py-2.5 text-xs font-mono font-bold rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-teal-500/10 bg-white placeholder:text-slate-300 text-slate-900 shadow-2xs"
+                        className="font-mono"
                       />
                     </div>
                   )}
@@ -853,8 +859,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                 {/* Free Shipping Notice Banner */}
                 {formDiscountType === 'free_shipping' && (
-                  <div className="p-3 bg-teal-50/70 border border-teal-200/80 rounded-xl text-xs text-teal-800 flex items-center gap-2 animate-fade-in">
-                    <CheckCircle2 className="w-4 h-4 text-[#008080] shrink-0" />
+                  <div className="p-3 bg-primary/6 border border-primary/30 rounded-xl text-xs text-primary flex items-center gap-2 animate-fade-in">
+                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                     <span>
                       <strong>Free Shipping Mode:</strong> VALUE input field is automatically hidden. Applying this coupon makes the customer&apos;s shipping charge completely <strong>Free (0 ৳)</strong>.
                     </span>
@@ -862,34 +868,34 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 )}
 
                 {/* 2. CARD: RETENTION TRIGGERS */}
-                <div className="rounded-2xl border border-emerald-300/80 bg-emerald-50/20 p-4 space-y-3">
-                  <div className="flex items-center gap-1.5 text-emerald-800 font-extrabold text-[11px] uppercase tracking-wider">
-                    <Trophy className="w-3.5 h-3.5 text-emerald-600" />
+                <div className="rounded-2xl border border-success/30 bg-success/4 p-4 space-y-3">
+                  <div className="flex items-center gap-1.5 text-success font-extrabold text-[11px] uppercase tracking-wider">
+                    <Trophy className="w-3.5 h-3.5 text-success" />
                     <span>RETENTION TRIGGERS</span>
                   </div>
 
                   {/* First Order Only Switch */}
                   <div className={`p-3.5 rounded-xl border flex items-center justify-between gap-4 shadow-2xs ${
                     isFirstOrderToggleLocked
-                      ? 'bg-slate-100/80 border-slate-200'
-                      : 'bg-white/90 border-emerald-200/70'
+                      ? 'bg-muted border-border'
+                      : 'bg-card/90 border-success/30'
                   }`}>
                     <div>
-                      <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                      <div className="text-xs font-bold text-foreground flex items-center gap-1.5 flex-wrap">
                         <span>First Order Only</span>
                         {formFirstOrderOnly && (
-                          <span className="text-[9px] font-black uppercase text-[#008080] bg-teal-50 px-1.5 py-0.5 rounded-full border border-teal-200">
+                          <span className="text-[9px] font-black uppercase text-primary bg-primary/8 px-1.5 py-0.5 rounded-full border border-primary/30">
                             New Account Offer
                           </span>
                         )}
                         {isFirstOrderToggleLocked && activeFirstOrderCoupon && (
-                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-200">
+                          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase text-warning bg-warning/8 px-1.5 py-0.5 rounded-full border border-warning/30">
                             <Lock className="w-2.5 h-2.5" />
                             Locked ({activeFirstOrderCoupon.code} Active)
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                      <div className="text-[11px] text-muted-foreground font-medium mt-0.5">
                         Valid once for newly registered customer accounts created after this coupon launches. Calendar dates are hidden and the coupon stays active until manually disabled.
                       </div>
                     </div>
@@ -907,10 +913,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       }}
                       className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
                         isFirstOrderToggleLocked
-                          ? 'bg-slate-200 cursor-not-allowed opacity-60'
+                          ? 'bg-accent cursor-not-allowed opacity-60'
                           : formFirstOrderOnly
-                          ? 'bg-[#008080] cursor-pointer'
-                          : 'bg-slate-300 cursor-pointer'
+                          ? 'bg-primary cursor-pointer'
+                          : 'bg-muted-foreground/30 cursor-pointer'
                       }`}
                       title={
                         isFirstOrderToggleLocked && activeFirstOrderCoupon
@@ -919,7 +925,7 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                       }
                     >
                       <span
-                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-card shadow ring-0 transition duration-200 ease-in-out ${
                           formFirstOrderOnly ? 'translate-x-4' : 'translate-x-0'
                         }`}
                       />
@@ -927,8 +933,8 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   </div>
 
                   {activeFirstOrderCoupon && (
-                    <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
-                      <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="p-2.5 rounded-xl bg-warning/7 border border-warning/30 text-[11px] text-warning flex items-start gap-2">
+                      <Lock className="w-3.5 h-3.5 text-warning shrink-0 mt-0.5" />
                       <span>
                         <strong>First Order Only Locked:</strong> Another active coupon (<strong>{activeFirstOrderCoupon.code}</strong>) already has First Order Only enabled. Turn off First Order Only on <strong>{activeFirstOrderCoupon.code}</strong> or set it to Inactive to unlock this option.
                       </span>
@@ -937,31 +943,31 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                 </div>
 
                 {/* 3. CARD: FUNDING & MARKETPLACE LOGIC + USAGE LIMITS & VALIDITY */}
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/40 p-4 space-y-4">
+                <div className="rounded-2xl border border-border bg-muted/50 p-4 space-y-4">
                   {/* Subhead A: FUNDING & MARKETPLACE LOGIC */}
                   <div>
-                    <div className="flex items-center gap-1.5 text-teal-800 font-extrabold text-[11px] uppercase tracking-wider mb-2.5">
-                      <DollarSign className="w-3.5 h-3.5 text-[#008080]" />
+                    <div className="flex items-center gap-1.5 text-primary font-extrabold text-[11px] uppercase tracking-wider mb-2.5">
+                      <DollarSign className="w-3.5 h-3.5 text-primary" />
                       <span>FUNDING & MARKETPLACE LOGIC</span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {/* Coupon Funded By */}
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                        <label className="block text-[10px] font-bold text-foreground mb-1">
                           Coupon Funded By
                         </label>
                         <div className="relative">
-                          <select
+                          <NativeSelect
                             value={formFundedBy}
                             onChange={(e) => setFormFundedBy(e.target.value)}
-                            className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-800 appearance-none pr-7 cursor-pointer"
+                            className="w-full"
                           >
-                            <option value="Admin (Platform)">Admin (Platform)</option>
-                            <option value="Seller / Merchant">Seller / Merchant</option>
-                            <option value="Shared 50/50">Shared 50/50</option>
-                          </select>
-                          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400">
+                            <NativeSelectOption value="Admin (Platform)">Admin (Platform)</NativeSelectOption>
+                            <NativeSelectOption value="Seller / Merchant">Seller / Merchant</NativeSelectOption>
+                            <NativeSelectOption value="Shared 50/50">Shared 50/50</NativeSelectOption>
+                          </NativeSelect>
+                          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-muted-foreground">
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                             </svg>
@@ -971,21 +977,21 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                       {/* Apply For Seller Type */}
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                        <label className="block text-[10px] font-bold text-foreground mb-1">
                           Apply For Seller Type
                         </label>
                         <div className="relative">
-                          <select
+                          <NativeSelect
                             value={formSellerType}
                             onChange={(e) => setFormSellerType(e.target.value)}
-                            className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-800 appearance-none pr-7 cursor-pointer"
+                            className="w-full"
                           >
-                            <option value="All Merchants">All Merchants</option>
-                            <option value="Verified Retailers">Verified Retailers</option>
-                            <option value="Wholesalers Only">Wholesalers Only</option>
-                            <option value="Exclusive Partners">Exclusive Partners</option>
-                          </select>
-                          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400">
+                            <NativeSelectOption value="All Merchants">All Merchants</NativeSelectOption>
+                            <NativeSelectOption value="Verified Retailers">Verified Retailers</NativeSelectOption>
+                            <NativeSelectOption value="Wholesalers Only">Wholesalers Only</NativeSelectOption>
+                            <NativeSelectOption value="Exclusive Partners">Exclusive Partners</NativeSelectOption>
+                          </NativeSelect>
+                          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-muted-foreground">
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                             </svg>
@@ -995,23 +1001,23 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                       {/* Category Restriction */}
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                        <label className="block text-[10px] font-bold text-foreground mb-1">
                           Category Restriction
                         </label>
                         <div className="relative">
-                          <select
+                          <NativeSelect
                             value={formCategoryRestriction}
                             onChange={(e) => setFormCategoryRestriction(e.target.value)}
-                            className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-800 appearance-none pr-7 cursor-pointer"
+                            className="w-full"
                           >
-                            <option value="All Categories">All Categories</option>
+                            <NativeSelectOption value="All Categories">All Categories</NativeSelectOption>
                             {categories.map((cat) => (
-                              <option key={cat.id} value={cat.name}>
+                              <NativeSelectOption key={cat.id} value={cat.name}>
                                 {cat.name}
-                              </option>
+                              </NativeSelectOption>
                             ))}
-                          </select>
-                          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400">
+                          </NativeSelect>
+                          <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2.5 text-muted-foreground">
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
                             </svg>
@@ -1022,62 +1028,62 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   </div>
 
                   {/* Subhead B: USAGE LIMITS & VALIDITY */}
-                  <div className="pt-2 border-t border-slate-200/80">
-                    <div className="flex items-center gap-1.5 text-teal-800 font-extrabold text-[11px] uppercase tracking-wider mb-2.5">
-                      <Sliders className="w-3.5 h-3.5 text-[#008080]" />
+                  <div className="pt-2 border-t border-border">
+                    <div className="flex items-center gap-1.5 text-primary font-extrabold text-[11px] uppercase tracking-wider mb-2.5">
+                      <Sliders className="w-3.5 h-3.5 text-primary" />
                       <span>USAGE LIMITS & VALIDITY</span>
                     </div>
 
                     {/* 3 Numbers Row: MIN PURCHASE, MAX DISCOUNT, TOTAL USAGE LIMIT (Per User Limit enforced as 1 automatically) */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1 uppercase">
+                        <label className="block text-[10px] font-bold text-foreground mb-1 uppercase">
                           MIN PURCHASE
                         </label>
-                        <input
+                        <Input
                           type="number"
                           min="0"
                           value={formMinPurchase}
                           onChange={(e) => setFormMinPurchase(e.target.value)}
                           placeholder="0"
-                          className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
+                          className="font-mono"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1 uppercase">
+                        <label className="block text-[10px] font-bold text-foreground mb-1 uppercase">
                           MAX DISCOUNT
                         </label>
-                        <input
+                        <Input
                           type="number"
                           min="0"
                           value={formMaxDiscount}
                           onChange={(e) => setFormMaxDiscount(e.target.value)}
                           placeholder="Unlimited"
-                          className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
+                          className="font-mono"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1 uppercase">
+                        <label className="block text-[10px] font-bold text-foreground mb-1 uppercase">
                           TOTAL USAGE LIMIT
                         </label>
-                        <input
+                        <Input
                           type="number"
                           min="1"
                           value={formTotalUsageLimit}
                           onChange={(e) => setFormTotalUsageLimit(e.target.value)}
                           placeholder="100"
                           required
-                          className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
+                          className="font-mono"
                         />
                       </div>
                     </div>
 
                     {/* 2 Dates Row: Hidden when First Order Only is ON */}
                     {formFirstOrderOnly ? (
-                      <div className="mt-3 p-3 rounded-xl bg-teal-50/70 border border-teal-200/80 text-[11px] text-teal-900 flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#008080] shrink-0" />
+                      <div className="mt-3 p-3 rounded-xl bg-primary/6 border border-primary/30 text-[11px] text-primary flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                         <span>
                           <strong>No Calendar Expiry:</strong> Start Date and Expiry Date are hidden while <strong>First Order Only</strong> is ON. This coupon remains active until manually disabled or deleted by an Admin, and max 1 redemption per account is enforced automatically.
                         </span>
@@ -1085,31 +1091,31 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                          <label className="block text-[10px] font-bold text-foreground mb-1">
                             Start Date
                           </label>
                           <div className="relative">
-                            <input
+                            <Input
                               type="date"
                               value={formStartDate}
                               onChange={(e) => setFormStartDate(e.target.value)}
                               required={!formFirstOrderOnly}
-                              className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
+                              className="font-mono"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                          <label className="block text-[10px] font-bold text-foreground mb-1">
                             Expiry Date
                           </label>
                           <div className="relative">
-                            <input
+                            <Input
                               type="date"
                               value={formExpiryDate}
                               onChange={(e) => setFormExpiryDate(e.target.value)}
                               required={!formFirstOrderOnly}
-                              className="w-full px-3 py-2 text-xs font-mono font-medium rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900"
+                              className="font-mono"
                             />
                           </div>
                         </div>
@@ -1120,70 +1126,68 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                 {/* 4. DASHED BOX: PROMOTE VIA BANNER POPUP, IMAGE UPLOAD & OFFER VALIDITY WINDOW */}
                 <div className={`rounded-2xl border-2 border-dashed p-4.5 transition-all ${
-                  formPromoteBannerPopup ? 'border-[#008080] bg-teal-50/40 shadow-xs' : 'border-slate-300 bg-slate-50/50'
+                  formPromoteBannerPopup ? 'border-primary bg-primary/4 shadow-xs' : 'border-border bg-muted/50'
                 }`}>
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
+                      <div className="text-xs font-bold text-foreground flex items-center gap-2">
                         <span>Promote via Banner Popup</span>
                         {formPromoteBannerPopup && (
-                          <span className="text-[10px] font-extrabold text-[#008080] bg-white px-2 py-0.5 rounded-full border border-teal-200 shadow-2xs">
+                          <span className="text-[10px] font-extrabold text-primary bg-card px-2 py-0.5 rounded-full border border-primary/30 shadow-2xs">
                             Active
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                      <div className="text-[11px] text-muted-foreground font-medium mt-0.5">
                         Show a promotional banner popup with live countdown timer on eligible new customers&apos; dashboards when First Order Only is enabled
                       </div>
                     </div>
 
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setFormPromoteBannerPopup(!formPromoteBannerPopup)}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        formPromoteBannerPopup ? 'bg-[#008080]' : 'bg-slate-300'
-                      }`}
+                      variant={formPromoteBannerPopup ? 'default' : 'secondary'} size="xs" className="w-9"
                     >
                       <span
-                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-card shadow ring-0 transition duration-200 ease-in-out ${
                           formPromoteBannerPopup ? 'translate-x-4' : 'translate-x-0'
                         }`}
                       />
-                    </button>
+                    </Button>
                   </div>
 
                   {/* DIRECT BANNER IMAGE UPLOAD OPTION (Visible when Toggle is ON) */}
                   {formPromoteBannerPopup && (
-                    <div className="mt-3.5 pt-3 border-t border-teal-200/80 animate-fade-in space-y-2.5">
+                    <div className="mt-3.5 pt-3 border-t border-primary/30 animate-fade-in space-y-2.5">
                       <div className="flex items-center justify-between">
                         <div>
-                          <label className="block text-[11px] font-black uppercase tracking-wider text-teal-900">
+                          <label className="block text-[11px] font-black uppercase tracking-wider text-primary">
                             Banner Popup Image Upload
                           </label>
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-[10px] text-muted-foreground">
                             Upload a promotional image (PNG, JPG, WebP) to show directly inside the customer dashboard popup
                           </p>
                         </div>
                         {formBannerImage && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => setFormBannerImage('')}
-                            className="text-[10px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg border border-rose-200 transition-colors cursor-pointer"
+                            variant="destructive" size="xs"
                           >
                             Remove Image
-                          </button>
+                          </Button>
                         )}
                       </div>
 
                       {/* File Selector & Live Preview */}
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                         <div className="sm:col-span-8">
-                          <label className="flex flex-col items-center justify-center border-2 border-dashed border-teal-300 hover:border-[#008080] bg-white hover:bg-teal-50/50 rounded-xl p-3 cursor-pointer transition-all group">
-                            <Upload className="w-5 h-5 text-[#008080] group-hover:scale-110 transition-transform mb-1" />
-                            <span className="text-xs font-bold text-slate-700 group-hover:text-[#008080]">
+                          <label className="flex flex-col items-center justify-center border-2 border-dashed border-primary/30 hover:border-primary bg-card hover:bg-primary/4 rounded-xl p-3 cursor-pointer transition-all group">
+                            <Upload className="w-5 h-5 text-primary group-hover:scale-110 transition-transform mb-1" />
+                            <span className="text-xs font-bold text-foreground group-hover:text-primary">
                               {formBannerImage ? 'Change / Upload New Image' : 'Click to Upload Banner Image'}
                             </span>
-                            <span className="text-[10px] text-slate-400 mt-0.5">
+                            <span className="text-[10px] text-muted-foreground mt-0.5">
                               PNG, JPG, WebP (Max 5MB)
                             </span>
                             <input
@@ -1212,21 +1216,21 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         {/* Preview Box */}
                         <div className="sm:col-span-4 flex justify-center">
                           {formBannerImage?.trim() ? (
-                            <div className="relative group w-full h-24 rounded-xl overflow-hidden border border-teal-300 shadow-xs">
+                            <div className="relative group w-full h-24 rounded-xl overflow-hidden border border-primary/30 shadow-xs">
                               <img
                                 src={formBannerImage.trim()}
                                 alt="Banner Preview"
                                 className="w-full h-full object-cover"
                               />
-                              <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                 <span className="text-[10px] font-bold text-white bg-black/60 px-2 py-0.5 rounded">
                                   Preview Active
                                 </span>
                               </div>
                             </div>
                           ) : (
-                            <div className="w-full h-24 rounded-xl border border-dashed border-slate-300 bg-white/70 flex flex-col items-center justify-center text-slate-400 text-center p-2">
-                              <ImageIcon className="w-6 h-6 mb-1 text-slate-300" />
+                            <div className="w-full h-24 rounded-xl border border-dashed border-border bg-card/70 flex flex-col items-center justify-center text-muted-foreground text-center p-2">
+                              <ImageIcon className="w-6 h-6 mb-1 text-muted-foreground" />
                               <span className="text-[10px]">No image selected</span>
                             </div>
                           )}
@@ -1236,12 +1240,12 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   )}
 
                   {/* Prominent Offer Validity Window (Hours) with Quick Select (24h, 48h, 72h) */}
-                  <div className="mt-3.5 pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="mt-3.5 pt-3 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <label className="block text-[11px] font-black uppercase tracking-wider text-teal-900">
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-primary">
                         Offer Validity Window (Hours)
                       </label>
-                      <p className="text-[10px] text-slate-500 mt-0.5 max-w-sm">
+                      <p className="text-[10px] text-muted-foreground mt-0.5 max-w-sm">
                         Set popup deadline (e.g. 24 Hours or 48 Hours). Once expired, the banner auto-vanishes from dashboard and the discount is void.
                       </p>
                     </div>
@@ -1249,45 +1253,41 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="flex items-center gap-1">
                         {['24', '48', '72'].map((hrs) => (
-                          <button
+                          <Button
                             key={hrs}
                             type="button"
                             onClick={() => setFormPopupDeadlineHours(hrs)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
-                              formPopupDeadlineHours === hrs
-                                ? 'bg-[#008080] text-white border-[#008080] shadow-xs'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400'
-                            }`}
+                            variant={formPopupDeadlineHours === hrs ? 'default' : 'outline'} size="xs"
                           >
                             {hrs}h
-                          </button>
+                          </Button>
                         ))}
                       </div>
 
                       <div className="flex items-center gap-1">
-                        <input
+                        <Input
                           type="number"
                           min="1"
                           value={formPopupDeadlineHours}
                           onChange={(e) => setFormPopupDeadlineHours(e.target.value)}
                           placeholder="24"
                           required
-                          className="w-16 px-2.5 py-1 text-xs font-mono font-bold text-center rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] bg-white text-slate-900 shadow-2xs"
+                          className="w-16 font-mono text-center"
                         />
-                        <span className="text-[11px] font-bold text-slate-600">Hours</span>
+                        <span className="text-[11px] font-bold text-muted-foreground">Hours</span>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Campaign Status (Active / Inactive) */}
-                <div className="pt-2 border-t border-slate-200/80 space-y-2">
+                <div className="pt-2 border-t border-border space-y-2">
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-800">
+                      <label className="block text-[11px] font-bold text-foreground">
                         Campaign Status
                       </label>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-[10px] text-muted-foreground">
                         Active coupons are live across platform. Inactive coupons are removed from customer dashboards and discounts are disabled.
                       </p>
                     </div>
@@ -1298,10 +1298,10 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                         onClick={() => !isActivateStatusLocked && setFormStatus('active')}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors flex items-center gap-1.5 ${
                           isActivateStatusLocked
-                            ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
+                            ? 'bg-muted text-muted-foreground border-border cursor-not-allowed opacity-60'
                             : formStatus === 'active'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-2xs cursor-pointer'
-                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 cursor-pointer'
+                            ? 'bg-success/8 text-success border-success/30 shadow-2xs cursor-pointer'
+                            : 'bg-card text-muted-foreground border-border hover:bg-muted cursor-pointer'
                         }`}
                         title={
                           isActivateStatusLocked && activeFirstOrderCoupon
@@ -1309,25 +1309,21 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                             : undefined
                         }
                       >
-                        <span className={`w-2 h-2 rounded-full ${formStatus === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
+                        <span className={`w-2 h-2 rounded-full ${formStatus === 'active' ? 'bg-success animate-pulse' : 'bg-muted-foreground/30'}`} />
                         Active
                       </button>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setFormStatus('inactive')}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                          formStatus === 'inactive'
-                            ? 'bg-slate-100 text-slate-700 border-slate-300 shadow-2xs'
-                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                        }`}
+                        variant="outline" size="sm"
                       >
-                        <span className={`w-2 h-2 rounded-full ${formStatus === 'inactive' ? 'bg-slate-500' : 'bg-slate-300'}`} />
+                        <span className={`w-2 h-2 rounded-full ${formStatus === 'inactive' ? 'bg-muted-foreground/60' : 'bg-muted-foreground/30'}`} />
                         Inactive
-                      </button>
+                      </Button>
                     </div>
                   </div>
                   {isActivateStatusLocked && activeFirstOrderCoupon && (
-                    <p className="text-[10px] text-amber-800 font-medium">
+                    <p className="text-[10px] text-warning font-medium">
                       Cannot set this First Order Only coupon to Active while <strong>{activeFirstOrderCoupon.code}</strong> is already active. Turn off First Order Only above or deactivate <strong>{activeFirstOrderCoupon.code}</strong> first.
                     </p>
                   )}
@@ -1335,64 +1331,69 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
 
                 {/* 5. FOOTER BUTTONS: CANCEL & LAUNCH ECOSYSTEM (Matching Screenshot) */}
                 <div className="pt-2 flex items-center justify-end gap-3">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
                     disabled={submitting}
-                    className="px-6 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                    variant="outline" size="lg"
                   >
                     Cancel
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="submit"
                     disabled={submitting}
-                    className="px-7 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-md shadow-teal-700/20 hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 active:scale-98"
+                    size="lg"
                   >
                     {submitting ? (
-                      <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+                      <RotateCcw data-icon="inline-start" className="animate-spin" />
                     ) : (
-                      <Zap className="w-3.5 h-3.5 fill-white" />
+                      <Zap data-icon="inline-start" className="fill-primary-foreground" />
                     )}
                     <span>{editingCoupon ? 'Update Ecosystem' : 'Launch Ecosystem'}</span>
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* 6. PERMANENT DELETE CONFIRMATION MODAL (Req 2) */}
       {deletingCoupon && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden animate-scale-in">
-            <div className="h-1.5 bg-rose-600 w-full" />
+        <Dialog open onOpenChange={(open) => !open && setDeletingCoupon(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="h-1.5 bg-destructive w-full" />
             <div className="p-6">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center text-rose-600 shrink-0">
+                <div className="w-10 h-10 rounded-full bg-destructive/14 flex items-center justify-center text-destructive shrink-0">
                   <Trash2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <DialogTitle className="text-base font-bold text-foreground">
                     Permanently Delete Coupon?
-                  </h3>
-                  <p className="text-xs text-slate-500">
+                  </DialogTitle>
+                  <p className="text-xs text-muted-foreground">
                     This action is permanent and completely irreversible.
                   </p>
                 </div>
               </div>
 
-              <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 mb-4 space-y-2">
+              <div className="bg-muted rounded-xl p-3.5 border border-border mb-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500 font-medium">Coupon Code:</span>
-                  <span className="font-mono font-bold text-sm text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
+                  <span className="text-xs text-muted-foreground font-medium">Coupon Code:</span>
+                  <span className="font-mono font-bold text-sm text-foreground bg-card px-2 py-0.5 rounded border border-border">
                     {deletingCoupon.code}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500 font-medium">Value / Benefit:</span>
-                  <span className="font-bold text-xs text-[#008080]">
+                  <span className="text-xs text-muted-foreground font-medium">Value / Benefit:</span>
+                  <span className="font-bold text-xs text-primary">
                     {deletingCoupon.discountType === 'percentage'
                       ? `${deletingCoupon.value}% OFF`
                       : deletingCoupon.discountType === 'fixed'
@@ -1401,43 +1402,43 @@ export const CouponManagementView: React.FC<CouponManagementViewProps> = ({ onSh
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500 font-medium">Ecosystem Usage:</span>
-                  <span className="text-xs text-slate-700 font-mono font-semibold">
+                  <span className="text-xs text-muted-foreground font-medium">Ecosystem Usage:</span>
+                  <span className="text-xs text-foreground font-mono font-semibold">
                     {deletingCoupon.timesUsed || 0} / {deletingCoupon.totalUsageLimit || 100} used
                   </span>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-600 mb-6 leading-relaxed">
+              <p className="text-xs text-muted-foreground mb-6 leading-relaxed">
                 Deleting this coupon will permanently remove it from the system. It will immediately vanish from the admin dashboard and customer rewards portals, and no customer will be able to apply this coupon or receive discounts at checkout.
               </p>
 
               <div className="flex items-center justify-end gap-3">
-                <button
+                <Button
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setDeletingCoupon(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                  variant="outline"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   disabled={isDeleting}
                   onClick={handleConfirmDelete}
-                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-98"
+                  variant="destructive"
                 >
                   {isDeleting ? (
-                    <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+                    <RotateCcw data-icon="inline-start" className="animate-spin" />
                   ) : (
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 data-icon="inline-start" />
                   )}
                   <span>{isDeleting ? 'Deleting...' : 'Delete Coupon'}</span>
-                </button>
+                </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

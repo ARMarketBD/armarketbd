@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen } from 'lucide-react';
 import { blogService } from '../services/blogService';
 import { BlogPost } from '../types/blog';
 import { BlogCard } from './BlogCard';
+import { Button } from './ui/button';
 
 interface HomeBlogSectionProps {
   onNavigatePage: (page: string, urlPath?: string) => void;
@@ -35,32 +36,32 @@ export const HomeBlogSection: React.FC<HomeBlogSectionProps> = ({ onNavigatePage
   return (
     <section
       id="ar-market-blog"
-      className="py-10 sm:py-12 bg-white border-b border-slate-100"
+      className="py-10 sm:py-12 bg-card border-b border-border"
     >
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div className="max-w-2xl">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#008080] mb-1.5">
-              <BookOpen className="w-4 h-4 text-[#008080]" />
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary mb-1.5">
+              <BookOpen className="w-4 h-4 text-primary" />
               <span>AR Market Editorial</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight font-display">
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight font-display">
               From the AR Market Blog
             </h2>
-            <p className="text-sm text-slate-600 mt-1.5">
+            <p className="text-sm text-muted-foreground mt-1.5">
               Discover helpful guides, business insights and the latest marketplace updates.
             </p>
           </div>
 
-          <button
+          <Button
             type="button"
             onClick={() => onNavigatePage('blog', '/blog')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer self-start sm:self-auto shrink-0"
+            size="lg" className="self-start sm:self-auto"
           >
             <span>View All Blogs</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+            <ArrowRight data-icon="inline-end" />
+          </Button>
         </div>
 
         {/* Content: Latest 3 Published Blogs */}
@@ -69,23 +70,23 @@ export const HomeBlogSection: React.FC<HomeBlogSectionProps> = ({ onNavigatePage
             {[0, 1, 2].map((idx) => (
               <div
                 key={idx}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden animate-pulse"
+                className="rounded-2xl border border-border bg-muted overflow-hidden animate-pulse"
               >
-                <div className="aspect-video w-full bg-slate-200" />
+                <div className="aspect-video w-full bg-accent" />
                 <div className="p-6 space-y-3">
-                  <div className="h-3 w-32 bg-slate-200 rounded" />
-                  <div className="h-5 w-full bg-slate-200 rounded" />
-                  <div className="h-4 w-4/5 bg-slate-200 rounded" />
+                  <div className="h-3 w-32 bg-accent rounded" />
+                  <div className="h-5 w-full bg-accent rounded" />
+                  <div className="h-4 w-4/5 bg-accent rounded" />
                 </div>
               </div>
             ))}
           </div>
         ) : blogs.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-[#F8FAFA] py-10 px-6 text-center space-y-2.5">
-            <p className="text-sm font-bold text-slate-800 font-display">
+          <div className="rounded-2xl border border-border bg-muted py-10 px-6 text-center space-y-2.5">
+            <p className="text-sm font-bold text-foreground font-display">
               Editorial Guides Coming Soon
             </p>
-            <p className="text-xs text-slate-500 max-w-lg mx-auto">
+            <p className="text-xs text-muted-foreground max-w-lg mx-auto">
               Published articles from AR Market BD will appear here automatically. Visit the blog page to explore published updates.
             </p>
           </div>

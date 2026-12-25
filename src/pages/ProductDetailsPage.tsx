@@ -44,6 +44,10 @@ import { SellerLevelBadge } from '../components/SellerLevelBadge';
 import { marketFeedApi } from '../services/marketFeedApi';
 import promoModelImg from '../assets/images/hero_mobile_shopping_model_1790628376818.jpg';
 import { calculateImportLineMetrics, ShippingMethod } from '../utils/importShipping';
+import { Button } from '../components/ui/button';
+import { cn } from '../lib/utils';
+import { Textarea } from '../components/ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
 
 export interface SelectedProductAttributes {
   selectedColor?: string;
@@ -631,21 +635,21 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
   if (!product) {
     return (
-      <div className="min-h-[60vh] bg-gradient-to-b from-[#E5F7F4] via-[#F7FCFB] to-white flex flex-col items-center justify-center px-4 py-16 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-[#EBF9F7] border border-[#CBECE7] flex items-center justify-center text-[#008080] mb-4">
+      <div className="min-h-[60vh] bg-gradient-to-b from-muted via-muted to-card flex flex-col items-center justify-center px-4 py-16 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-muted border border-primary/30 flex items-center justify-center text-primary mb-4">
           <Package className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-extrabold text-slate-900">Product Not Found</h2>
-        <p className="text-sm text-slate-600 mt-1 max-w-md">
+        <h2 className="text-xl font-extrabold text-foreground">Product Not Found</h2>
+        <p className="text-sm text-muted-foreground mt-1 max-w-md">
           This listing may have been updated or moved. Browse our verified catalog to explore available products.
         </p>
-        <button
+        <Button
           type="button"
           onClick={() => onNavigatePage('shop', '/shop')}
-          className="mt-5 px-6 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-sm font-bold transition-colors cursor-pointer"
+          size="lg" className="mt-5"
         >
           Browse Marketplace
-        </button>
+        </Button>
       </div>
     );
   }
@@ -733,7 +737,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-b from-[#E3F7F4] via-[#F6FCFB] to-[#E8F8F5] text-slate-900 pb-20 sm:pb-28 overflow-x-clip selection:bg-[#008080]/20 selection:text-[#008080]">
+    <div className="relative min-h-screen bg-gradient-to-b from-muted via-muted to-muted text-foreground pb-20 sm:pb-28 overflow-x-clip selection:bg-primary/20 selection:text-primary">
       {/* Soft Organic Corner & Side Ambient Mint/Teal Accents Matching Reference */}
       <div
         aria-hidden="true"
@@ -741,16 +745,16 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
         className="pointer-events-none absolute inset-0 overflow-hidden z-0"
       >
         {/* Top-left subtle aqua radial glow */}
-        <div className="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-gradient-to-br from-[#7EE0D2]/45 via-[#A9EFE5]/30 to-transparent blur-3xl" />
+        <div className="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-gradient-to-br from-primary/45 via-primary/5 to-transparent blur-3xl" />
 
         {/* Top-right sweeping soft teal crescent */}
-        <div className="absolute -top-16 -right-24 w-96 h-96 rounded-full bg-gradient-to-bl from-[#56D2C2]/45 via-[#9CEBE0]/25 to-transparent blur-3xl" />
+        <div className="absolute -top-16 -right-24 w-96 h-96 rounded-full bg-gradient-to-bl from-primary/45 via-primary/5 to-transparent blur-3xl" />
 
         {/* Mid-left curved organic mint-aqua petal shape */}
-        <div className="hidden sm:block absolute top-[38%] -left-16 w-44 h-72 rounded-[60%_40%_55%_45%/50%_60%_40%_50%] bg-gradient-to-br from-[#94E8DC]/45 via-[#C2F4EC]/35 to-transparent blur-xl rotate-12" />
+        <div className="hidden sm:block absolute top-[38%] -left-16 w-44 h-72 rounded-[60%_40%_55%_45%/50%_60%_40%_50%] bg-gradient-to-br from-primary/7 via-primary/5 to-transparent blur-xl rotate-12" />
 
         {/* Mid-right curved organic teal-aqua wave shape */}
-        <div className="hidden sm:block absolute top-[44%] -right-14 w-52 h-80 rounded-[45%_55%_40%_60%/60%_45%_55%_40%] bg-gradient-to-bl from-[#4AC8B8]/40 via-[#9CE9DF]/30 to-transparent blur-xl -rotate-12" />
+        <div className="hidden sm:block absolute top-[44%] -right-14 w-52 h-80 rounded-[45%_55%_40%_60%/60%_45%_55%_40%] bg-gradient-to-bl from-brand-accent/40 via-brand-accent/30 to-transparent blur-xl -rotate-12" />
       </div>
 
       <div
@@ -760,25 +764,25 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
         {/* Mobile Breadcrumb (shown cleanly at top on small/tablet screens) */}
         <nav
           aria-label="Breadcrumb"
-          className="flex lg:hidden flex-wrap items-center gap-1.5 text-xs text-slate-500 mb-3"
+          className="flex lg:hidden flex-wrap items-center gap-1.5 text-xs text-muted-foreground mb-3"
         >
-          <button
+          <Button
             type="button"
             onClick={() => onNavigatePage('home', '/')}
-            className="hover:text-[#008080] transition-colors cursor-pointer"
+            variant="ghost" size="sm"
           >
             Home
-          </button>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <button
+          </Button>
+          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          <Button
             type="button"
             onClick={() => onNavigatePage(product.segment, `/${product.segment}`)}
-            className="hover:text-[#008080] transition-colors cursor-pointer truncate max-w-[130px]"
+            variant="ghost" size="sm" className="truncate max-w-[130px]"
           >
             {product.category}
-          </button>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="text-slate-700 font-medium truncate max-w-[180px]">{product.title}</span>
+          </Button>
+          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          <span className="text-foreground font-medium truncate max-w-[180px]">{product.title}</span>
         </nav>
 
         {/* ========================================================================= */}
@@ -790,7 +794,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             {/* Desktop/Tablet Left Vertical Thumbnail Rail */}
             <div
               data-testid="pdp-thumbnail-rail"
-              className="hidden sm:flex flex-col items-center gap-3 w-[94px] md:w-[104px] xl:w-[114px] shrink-0 self-start bg-white/95 rounded-2xl p-2.5 border border-[#D4EFEA] shadow-[0_6px_20px_-8px_rgba(0,128,128,0.12)]"
+              className="hidden sm:flex flex-col items-center gap-3 w-[94px] md:w-[104px] xl:w-[114px] shrink-0 self-start bg-card/95 rounded-2xl p-2.5 border border-primary/30 shadow-[0_6px_20px_-8px_rgba(0,128,128,0.12)]"
             >
               {galleryImages.length > 0 ? (
                 galleryImages.slice(0, 5).map((img, idx) => {
@@ -801,10 +805,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       type="button"
                       onClick={() => setActiveImageIndex(idx)}
                       aria-label={`Preview ${img.label}`}
-                      className={`relative w-[74px] h-[74px] md:w-[82px] md:h-[82px] xl:w-[92px] xl:h-[92px] rounded-xl overflow-hidden bg-white transition-all cursor-pointer shrink-0 ${
+                      className={`relative w-[74px] h-[74px] md:w-[82px] md:h-[82px] xl:w-[92px] xl:h-[92px] rounded-xl overflow-hidden bg-card transition-all cursor-pointer shrink-0 ${
                         isSelected
-                          ? 'border-2 border-[#008080] ring-2 ring-[#008080]/20 shadow-xs'
-                          : 'border border-slate-200 hover:border-[#008080]/50 opacity-90 hover:opacity-100'
+                          ? 'border-2 border-primary ring-2 ring-ring/20 shadow-xs'
+                          : 'border border-border hover:border-primary/50 opacity-90 hover:opacity-100'
                       }`}
                     >
                       <OptimizedImage
@@ -814,8 +818,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                         className="w-full h-full object-cover"
                       />
                       {img.isVideo && (
-                        <span className="absolute inset-0 bg-slate-900/25 flex items-center justify-center">
-                          <span className="w-6 h-6 rounded-full bg-white/90 flex items-center justify-center text-slate-900 shadow-xs">
+                        <span className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                          <span className="w-6 h-6 rounded-full bg-card/90 flex items-center justify-center text-foreground shadow-xs">
                             <Play className="w-3 h-3 fill-current ml-0.5" />
                           </span>
                         </span>
@@ -824,33 +828,33 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   );
                 })
               ) : (
-                <div className="w-[74px] h-[74px] md:w-[82px] md:h-[82px] xl:w-[92px] xl:h-[92px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-slate-300">
+                <div className="w-[74px] h-[74px] md:w-[82px] md:h-[82px] xl:w-[92px] xl:h-[92px] rounded-xl border border-border bg-muted flex items-center justify-center text-muted-foreground">
                   <Package className="w-6 h-6" />
                 </div>
               )}
 
-              <button
+              <Button
                 type="button"
                 onClick={handleCycleNextImage}
                 disabled={galleryImages.length <= 1}
                 aria-label="Next product image"
-                className="mt-0.5 w-9 h-9 rounded-full bg-[#F0FDFA] hover:bg-[#CCFBF1] border border-[#BDE9E2] text-[#008080] flex items-center justify-center transition-colors disabled:opacity-40 cursor-pointer shadow-2xs"
+                variant="outline" size="icon" className="mt-0.5 rounded-full"
               >
-                <ChevronDown className="w-4 h-4" />
-              </button>
+                <ChevronDown />
+              </Button>
             </div>
 
             {/* Large Main Image Preview Card */}
-            <div className="flex-1 bg-white rounded-2xl border border-[#D4EFEA] shadow-[0_14px_34px_-12px_rgba(0,128,128,0.16)] relative overflow-hidden">
+            <div className="flex-1 bg-card rounded-2xl border border-primary/30 shadow-[0_14px_34px_-12px_rgba(0,128,128,0.16)] relative overflow-hidden">
               {/* Top-Left In Stock / Out of Stock Pill */}
               <div className="absolute top-3.5 left-3.5 z-20">
                 {isOutOfStock ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-700 text-white text-xs font-bold shadow-sm">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-destructive text-destructive-foreground text-xs font-bold shadow-sm">
                     <span>Out of Stock</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0E5A4F] text-white text-xs font-bold shadow-sm">
-                    <span className="w-4 h-4 rounded-full bg-[#FACC15] text-[#0E5A4F] flex items-center justify-center shrink-0">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary text-primary-foreground text-xs font-bold shadow-sm">
+                    <span className="w-4 h-4 rounded-full bg-warning text-primary flex items-center justify-center shrink-0">
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                     </span>
                     <span>In Stock</span>
@@ -860,7 +864,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
               {/* Top-Right Teal Discount Badge */}
               {discountPercent > 0 && (
-                <div className="absolute top-3.5 right-3.5 z-20 bg-[#008B8B] text-white rounded-xl px-2.5 py-1.5 text-center shadow-md leading-tight">
+                <div className="absolute top-3.5 right-3.5 z-20 bg-primary text-primary-foreground rounded-xl px-2.5 py-1.5 text-center shadow-md leading-tight">
                   <span className="block text-sm font-black tabular-nums">{discountPercent}%</span>
                   <span className="block text-[10px] font-bold tracking-wider uppercase">OFF</span>
                 </div>
@@ -872,7 +876,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 onMouseMove={handleGalleryMouseMove}
                 onMouseLeave={handleGalleryMouseLeave}
                 onClick={() => activeGalleryItem?.url && setIsFullscreenModalOpen(true)}
-                className="relative aspect-square w-full bg-white flex items-center justify-center p-0 cursor-zoom-in overflow-hidden select-none"
+                className="relative aspect-square w-full bg-card flex items-center justify-center p-0 cursor-zoom-in overflow-hidden select-none"
               >
                 {activeGalleryItem?.url ? (
                   <OptimizedImage
@@ -891,24 +895,24 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     }
                   />
                 ) : (
-                  <div className="relative z-10 flex flex-col items-center justify-center text-slate-400 gap-2">
+                  <div className="relative z-10 flex flex-col items-center justify-center text-muted-foreground gap-2">
                     <Package className="w-12 h-12" />
                     <span className="text-xs font-semibold">No product image</span>
                   </div>
                 )}
 
                 {/* Bottom-Left Hover to Zoom Pill */}
-                <button
+                <Button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (activeGalleryItem?.url) setIsFullscreenModalOpen(true);
                   }}
-                  className="absolute bottom-3.5 left-3.5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/75 hover:bg-slate-900 text-white text-[11px] font-semibold backdrop-blur-xs transition-colors cursor-pointer"
+                  variant="ghost" size="sm" className="absolute bottom-3.5 left-3.5 z-20"
                 >
-                  <ZoomIn className="w-3.5 h-3.5" />
+                  <ZoomIn data-icon="inline-start" />
                   <span>Hover to Zoom</span>
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -922,10 +926,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       key={img.id}
                       type="button"
                       onClick={() => setActiveImageIndex(idx)}
-                      className={`w-16 h-16 rounded-xl bg-white shrink-0 overflow-hidden cursor-pointer ${
+                      className={`w-16 h-16 rounded-xl bg-card shrink-0 overflow-hidden cursor-pointer ${
                         isSelected
-                          ? 'border-2 border-[#008080] ring-2 ring-[#008080]/20'
-                          : 'border border-slate-200'
+                          ? 'border-2 border-primary ring-2 ring-ring/20'
+                          : 'border border-border'
                       }`}
                     >
                       <OptimizedImage
@@ -946,61 +950,61 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             {/* Desktop Breadcrumb right above title matching reference */}
             <nav
               aria-label="Breadcrumb"
-              className="hidden lg:flex items-center gap-1.5 text-xs text-slate-500 mb-2 flex-wrap"
+              className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground mb-2 flex-wrap"
             >
-              <button
+              <Button
                 type="button"
                 onClick={() => onNavigatePage('home', '/')}
-                className="hover:text-[#008080] transition-colors cursor-pointer"
+                variant="ghost" size="sm"
               >
                 Home
-              </button>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <button
+              </Button>
+              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <Button
                 type="button"
                 onClick={() => onNavigatePage(product.segment, `/${product.segment}`)}
-                className="hover:text-[#008080] transition-colors cursor-pointer"
+                variant="ghost" size="sm"
               >
                 {product.category}
-              </button>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span className="text-slate-700 font-medium truncate max-w-[180px]">{product.title}</span>
+              </Button>
+              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <span className="text-foreground font-medium truncate max-w-[180px]">{product.title}</span>
             </nav>
 
             {/* Title & Tagline */}
-            <h1 className="text-2xl sm:text-[26px] font-extrabold text-slate-900 font-display tracking-tight leading-snug">
+            <h1 className="text-2xl sm:text-[26px] font-extrabold text-foreground font-display tracking-tight leading-snug">
               {product.title}
             </h1>
-            <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">{shortTagline}</p>
+            <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">{shortTagline}</p>
 
             {/* Rating Stars + Review Count + Segment/Seller */}
             <div className="flex flex-wrap items-center gap-2 mt-3 text-xs sm:text-sm">
-              <div className="flex items-center gap-0.5 text-amber-400">
+              <div className="flex items-center gap-0.5 text-rating">
                 {[...Array(5)].map((_, idx) => (
                   <Star
                     key={idx}
                     className={`w-4 h-4 ${
                       idx < Math.round(reviewMetrics.avgScore)
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'fill-slate-200 text-slate-200'
+                        ? 'fill-rating text-rating'
+                        : 'fill-muted-foreground text-muted-foreground'
                     }`}
                   />
                 ))}
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={handleViewAllReviews}
-                className="font-bold text-slate-800 hover:text-[#008080] transition-colors cursor-pointer tabular-nums"
+                variant="ghost" size="sm"
               >
                 {reviewMetrics.avgScore} ({reviewMetrics.totalCount} Reviews)
-              </button>
-              <span className="text-slate-300">|</span>
-              <span className="text-slate-600 font-medium capitalize inline-flex items-center gap-1.5 flex-wrap">
+              </Button>
+              <span className="text-muted-foreground">|</span>
+              <span className="text-muted-foreground font-medium capitalize inline-flex items-center gap-1.5 flex-wrap">
                 {isWholesale ? (
                   <>
                     <span>Wholesale · MOQ {minMoq}</span>
                     {product.seller?.name && (
-                      <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
+                      <span className="inline-flex items-center gap-1 text-foreground font-semibold">
                         · {product.seller.name}
                         <SellerLevelBadge
                           sellerId={product.seller.id}
@@ -1016,7 +1020,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   <>
                     <span>Import · {product.originCountry || 'Global'}</span>
                     {product.seller?.name && (
-                      <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
+                      <span className="inline-flex items-center gap-1 text-foreground font-semibold">
                         · {product.seller.name}
                         <SellerLevelBadge
                           sellerId={product.seller.id}
@@ -1029,7 +1033,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     )}
                   </>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
+                  <span className="inline-flex items-center gap-1 text-foreground font-semibold">
                     <span>{product.seller?.name || 'Marketplace Seller'}</span>
                     <SellerLevelBadge
                       sellerId={product.seller?.id}
@@ -1045,19 +1049,19 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
             {/* Seller Store Card — uses the same account follow relationship as Market Feed */}
             {product.seller?.id && (
-              <section data-testid="pdp-seller-store-card" className="mt-4 overflow-hidden rounded-2xl border border-[#cfece7] bg-white shadow-[0_8px_24px_rgba(0,128,128,0.08)]">
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#effbf8] via-white to-[#e8f8f5] px-4 py-3">
+              <section data-testid="pdp-seller-store-card" className="mt-4 overflow-hidden rounded-2xl border border-primary/30 bg-card shadow-[0_8px_24px_rgba(0,128,128,0.08)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-muted via-card to-muted px-4 py-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[#ccebe5] bg-white p-1 shadow-sm">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-primary/30 bg-card p-1 shadow-sm">
                       {sellerProfile?.profile?.avatar ? (
                         <OptimizedImage src={sellerProfile.profile.avatar} alt={sellerProfile.profile.store_name || product.seller.name || 'Store logo'} sizes="56px" className="h-full w-full rounded-xl object-cover" />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center rounded-xl bg-[#e9f8f5] text-[#008080]"><Store className="h-6 w-6" /></div>
+                        <div className="flex h-full w-full items-center justify-center rounded-xl bg-muted text-primary"><Store className="h-6 w-6" /></div>
                       )}
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="truncate text-sm font-extrabold text-slate-900">{sellerProfile?.profile?.store_name || product.seller.name || 'Marketplace Store'}</h3>
+                        <h3 className="truncate text-sm font-extrabold text-foreground">{sellerProfile?.profile?.store_name || product.seller.name || 'Marketplace Store'}</h3>
                         {sellerProfile?.profile?.role === 'seller' && (
                           <SellerLevelBadge
                             sellerId={product.seller.id}
@@ -1069,22 +1073,22 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                           />
                         )}
                       </div>
-                      <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
-                        <Users className="h-3.5 w-3.5 text-[#008f83]" />
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Users className="h-3.5 w-3.5 text-primary" />
                         <span>{Number(sellerProfile?.stats?.followersCount || 0).toLocaleString()} Followers</span>
                       </div>
                     </div>
                   </div>
                   <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                     {currentUser?.id !== product.seller.id && (
-                      <button type="button" data-testid="pdp-follow-store" onClick={handleToggleStoreFollow} disabled={isStoreFollowLoading || !sellerProfile} className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none ${sellerProfile?.isFollowingByViewer ? 'border-[#b8ded7] bg-[#eef7f5] text-[#315b56] hover:bg-[#fceeee] hover:text-rose-600' : 'border-[#008f83] bg-[#008f83] text-white hover:bg-[#00766d]'}`}>
-                        {sellerProfile?.isFollowingByViewer ? <UserCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                      <Button type="button" data-testid="pdp-follow-store" onClick={handleToggleStoreFollow} disabled={isStoreFollowLoading || !sellerProfile} variant={sellerProfile?.isFollowingByViewer ? 'outline' : 'default'} className="flex-1 sm:flex-none">
+                        {sellerProfile?.isFollowingByViewer ? <UserCheck data-icon="inline-start" /> : <UserPlus data-icon="inline-start" />}
                         {isStoreFollowLoading ? 'Updating...' : sellerProfile?.isFollowingByViewer ? 'Following' : 'Follow Store'}
-                      </button>
+                      </Button>
                     )}
-                    <button type="button" onClick={() => onNavigatePage('user-profile', `/profile/${encodeURIComponent(product.seller.id)}`)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#b9e5de] bg-white px-3.5 py-2 text-xs font-extrabold text-[#007e73] transition-colors hover:bg-[#effbf8] sm:flex-none">
-                      <Store className="h-4 w-4" /> View Store
-                    </button>
+                    <Button type="button" onClick={() => onNavigatePage('user-profile', `/profile/${encodeURIComponent(product.seller.id)}`)} variant="outline" className="flex-1 sm:flex-none">
+                      <Store data-icon="inline-start" /> View Store
+                    </Button>
                   </div>
                 </div>
               </section>
@@ -1092,21 +1096,21 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
             {/* Price Row + Soft Pink Discount Pill */}
             <div className="flex flex-wrap items-baseline gap-2.5 mt-4">
-              <span className="text-3xl sm:text-[34px] font-black text-[#008080] font-display tabular-nums leading-none">
+              <span className="text-3xl sm:text-[34px] font-black text-primary font-display tabular-nums leading-none">
                 ৳{product.price.toLocaleString()}
               </span>
               {isImport && importMetrics && (
-                <span className="text-xs font-extrabold text-slate-600">
+                <span className="text-xs font-extrabold text-muted-foreground">
                   / {importMetrics.packagingType === 'per_carton' ? `Carton (${importMetrics.piecesPerCarton} pcs)` : 'Piece'}
                 </span>
               )}
               {product.originalPrice && product.originalPrice > product.price && (
-                <span className="text-base text-slate-400 line-through font-medium tabular-nums">
+                <span className="text-base text-muted-foreground line-through font-medium tabular-nums">
                   ৳{product.originalPrice.toLocaleString()}
                 </span>
               )}
               {discountPercent > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#FCE7F3] text-[#DB2777] text-xs font-extrabold">
+                <span className="px-2.5 py-0.5 rounded-full bg-muted text-destructive text-xs font-extrabold">
                   {discountPercent}% OFF
                 </span>
               )}
@@ -1115,26 +1119,26 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             {/* Availability Status Line */}
             <div className="flex items-center justify-between gap-2 mt-2.5">
               <div className="flex items-center gap-1.5 text-xs font-bold">
-                <CheckCircle2 className={`w-4 h-4 ${isOutOfStock ? 'text-rose-600' : 'text-[#008080]'}`} />
-                <span className={isOutOfStock ? 'text-rose-700' : 'text-slate-800'}>
+                <CheckCircle2 className={`w-4 h-4 ${isOutOfStock ? 'text-destructive' : 'text-primary'}`} />
+                <span className={isOutOfStock ? 'text-destructive' : 'text-foreground'}>
                   {isOutOfStock ? 'Out of Stock · Currently Unavailable' : 'In Stock · Ready to Ship'}
                 </span>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={handleShare}
                 aria-label="Share product"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-[#008080] transition-colors cursor-pointer"
+                variant="ghost" size="sm"
               >
-                <Share2 className="w-3.5 h-3.5" />
+                <Share2 data-icon="inline-start" />
                 <span>Share</span>
-              </button>
+              </Button>
             </div>
 
             {/* Wholesale / Import 20% Escrow Advance Breakdown */}
             {isWholesaleOrImport && (
-              <div className="mt-3 p-3 rounded-xl bg-[#EBF9F7] border border-[#BDE9E2] text-xs space-y-1">
-                <div className="flex items-center justify-between font-bold text-[#006666]">
+              <div className="mt-3 p-3 rounded-xl bg-muted border border-primary/30 text-xs space-y-1">
+                <div className="flex items-center justify-between font-bold text-primary">
                   <span className="flex items-center gap-1.5">
                     {isWholesale ? <Boxes className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
                     <span>
@@ -1143,9 +1147,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   </span>
                   <span className="font-extrabold tabular-nums">৳{advanceAmount.toLocaleString()}</span>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-600">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>Remaining 80% Due on Delivery:</span>
-                  <span className="font-bold text-slate-800 tabular-nums">৳{dueAmount.toLocaleString()}</span>
+                  <span className="font-bold text-foreground tabular-nums">৳{dueAmount.toLocaleString()}</span>
                 </div>
               </div>
             )}
@@ -1154,28 +1158,28 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             {isImport && importMetrics && importMetrics.isSmartConfigured && (
               <div
                 data-testid="pdp-import-shipping-card"
-                className="mt-3.5 p-3.5 rounded-2xl bg-white border border-[#BDE9E2] shadow-2xs space-y-3"
+                className="mt-3.5 p-3.5 rounded-2xl bg-card border border-primary/30 shadow-2xs space-y-3"
               >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                  <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-[#008080]" />
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
+                  <span className="text-xs font-extrabold text-foreground flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-primary" />
                     <span>Import Specs &amp; Shipping</span>
                   </span>
-                  <span className="text-[11px] font-bold text-[#008080] bg-teal-50 px-2 py-0.5 rounded-lg border border-teal-200/70">
+                  <span className="text-[11px] font-bold text-primary bg-primary/8 px-2 py-0.5 rounded-lg border border-primary/30">
                     Origin: {importMetrics.originCountry}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">Packaging</span>
-                    <span className="font-extrabold text-slate-900">
+                  <div className="p-2 rounded-xl bg-muted border border-border">
+                    <span className="block text-[10px] text-muted-foreground font-semibold">Packaging</span>
+                    <span className="font-extrabold text-foreground">
                       {importMetrics.packagingType === 'per_carton' ? 'Per Carton' : 'Per Piece'}
                     </span>
                   </div>
-                  <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">MOQ</span>
-                    <span className="font-extrabold text-slate-900">
+                  <div className="p-2 rounded-xl bg-muted border border-border">
+                    <span className="block text-[10px] text-muted-foreground font-semibold">MOQ</span>
+                    <span className="font-extrabold text-foreground">
                       {importMetrics.minimumOrderQuantity}{' '}
                       {importMetrics.minimumOrderUnit === 'cartons' ? 'Cartons' : 'Pieces'}
                       {importMetrics.packagingType === 'per_carton'
@@ -1183,27 +1187,27 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                         : ''}
                     </span>
                   </div>
-                  <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                    <span className="block text-[10px] text-slate-500 font-semibold">
+                  <div className="p-2 rounded-xl bg-muted border border-border">
+                    <span className="block text-[10px] text-muted-foreground font-semibold">
                       Weight / {importMetrics.packagingType === 'per_carton' ? 'Carton' : 'Piece'}
                     </span>
-                    <span className="font-mono font-extrabold text-slate-900">
+                    <span className="font-mono font-extrabold text-foreground">
                       {importMetrics.effectiveUnitOrCartonWeightKg} KG
                     </span>
                   </div>
                   {importMetrics.effectiveUnitOrCartonCbm > 0 ? (
-                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                      <span className="block text-[10px] text-slate-500 font-semibold">
+                    <div className="p-2 rounded-xl bg-muted border border-border">
+                      <span className="block text-[10px] text-muted-foreground font-semibold">
                         CBM / {importMetrics.packagingType === 'per_carton' ? 'Carton' : 'Piece'}
                       </span>
-                      <span className="font-mono font-extrabold text-slate-900">
+                      <span className="font-mono font-extrabold text-foreground">
                         {importMetrics.effectiveUnitOrCartonCbm} CBM
                       </span>
                     </div>
                   ) : importMetrics.packagingType === 'per_carton' ? (
-                    <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                      <span className="block text-[10px] text-slate-500 font-semibold">Pieces / Carton</span>
-                      <span className="font-mono font-extrabold text-slate-900">
+                    <div className="p-2 rounded-xl bg-muted border border-border">
+                      <span className="block text-[10px] text-muted-foreground font-semibold">Pieces / Carton</span>
+                      <span className="font-mono font-extrabold text-foreground">
                         {importMetrics.piecesPerCarton} pcs
                       </span>
                     </div>
@@ -1212,7 +1216,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
                 {importMetrics.isSmartConfigured ? (
                   <div className="space-y-2">
-                    <span className="block text-[11px] font-bold text-slate-700">
+                    <span className="block text-[11px] font-bold text-foreground">
                       Select International Shipping Method:
                     </span>
                     <div className="grid grid-cols-1 gap-2">
@@ -1227,34 +1231,34 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                             onClick={() => setSelectedShippingMethod(q.method)}
                             className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
                               isSelected
-                                ? 'bg-[#EBF9F7] border-[#008080] ring-1 ring-[#008080]'
-                                : 'bg-white border-slate-200 hover:border-[#008080]/50'
+                                ? 'bg-muted border-primary ring-1 ring-ring'
+                                : 'bg-card border-border hover:border-primary/50'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <div
                                 className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                                  isSelected ? 'bg-[#008080] text-white' : 'bg-slate-100 text-slate-600'
+                                  isSelected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
                                 }`}
                               >
                                 {q.method === 'air' ? <Plane className="w-3.5 h-3.5" /> : <Ship className="w-3.5 h-3.5" />}
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-xs font-extrabold text-slate-900">{q.label}</span>
+                                  <span className="text-xs font-extrabold text-foreground">{q.label}</span>
                                   {isCheapest && (
-                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">
+                                    <span className="px-1.5 py-0.5 rounded bg-success/14 text-success text-[9px] font-black uppercase">
                                       Cheapest
                                     </span>
                                   )}
                                 </div>
-                                <span className="block text-[10px] text-slate-500">
+                                <span className="block text-[10px] text-muted-foreground">
                                   {q.calculationLabel} ·{' '}
                                   {q.isFixed ? `Flat ৳${q.rate.toLocaleString()}` : `৳${q.rate.toLocaleString()} ${q.unitLabel}`}
                                 </span>
                               </div>
                             </div>
-                            <span className="text-xs font-mono font-black text-[#008080] shrink-0">
+                            <span className="text-xs font-mono font-black text-primary shrink-0">
                               ৳{q.cost.toLocaleString()}
                             </span>
                           </button>
@@ -1263,42 +1267,42 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] flex items-center justify-between">
-                    <span className="font-semibold text-amber-900">Import Freight (Flat Legacy Rate)</span>
-                    <span className="font-mono font-bold text-amber-950">
+                  <div className="p-2.5 rounded-xl bg-warning/6 border border-warning/30 text-[11px] flex items-center justify-between">
+                    <span className="font-semibold text-warning">Import Freight (Flat Legacy Rate)</span>
+                    <span className="font-mono font-bold text-warning">
                       ৳{importMetrics.importShippingCost.toLocaleString()}
                     </span>
                   </div>
                 )}
 
                 {/* Live Line Summary for Current Quantity */}
-                <div className="pt-2 border-t border-slate-100 space-y-1 text-[11px]">
-                  <div className="flex justify-between text-slate-600">
+                <div className="pt-2 border-t border-border space-y-1 text-[11px]">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>
                       Total Pieces ({quantity}{' '}
                       {importMetrics.packagingType === 'per_carton' ? 'Cartons' : 'Pieces'}):
                     </span>
-                    <span className="font-mono font-bold text-slate-900">{importMetrics.totalPieces} pcs</span>
+                    <span className="font-mono font-bold text-foreground">{importMetrics.totalPieces} pcs</span>
                   </div>
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Total Weight:</span>
-                    <span className="font-mono font-bold text-slate-900">{importMetrics.totalWeightKg} KG</span>
+                    <span className="font-mono font-bold text-foreground">{importMetrics.totalWeightKg} KG</span>
                   </div>
                   {importMetrics.totalCbm > 0 && (
-                    <div className="flex justify-between text-slate-600">
+                    <div className="flex justify-between text-muted-foreground">
                       <span>Total CBM:</span>
-                      <span className="font-mono font-bold text-slate-900">{importMetrics.totalCbm} CBM</span>
+                      <span className="font-mono font-bold text-foreground">{importMetrics.totalCbm} CBM</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Import Shipping Cost:</span>
-                    <span className="font-mono font-bold text-[#008080]">
+                    <span className="font-mono font-bold text-primary">
                       ৳{importMetrics.importShippingCost.toLocaleString()}
                     </span>
                   </div>
-                  <div className="flex justify-between text-xs font-extrabold text-slate-900 pt-1 border-t border-slate-100">
+                  <div className="flex justify-between text-xs font-extrabold text-foreground pt-1 border-t border-border">
                     <span>Estimated Total (excl. BD Delivery):</span>
-                    <span className="font-mono text-[#008080]">৳{totalPrice.toLocaleString()}</span>
+                    <span className="font-mono text-primary">৳{totalPrice.toLocaleString()}</span>
                   </div>
                 </div>
               </div>
@@ -1312,16 +1316,16 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             {hasAttributes && (
               <div
                 data-testid="pdp-attributes-section"
-                className="mt-4 pt-3 border-t border-teal-100/80 space-y-3.5 min-w-0"
+                className="mt-4 pt-3 border-t border-primary/20 space-y-3.5 min-w-0"
               >
                 {hasColors && (
                   <div
                     data-testid="pdp-color-row"
                     className={`flex items-start gap-3 min-w-0 ${
-                      attributeError.color ? 'rounded-xl bg-rose-50/70 p-2 -mx-2 border border-rose-200' : ''
+                      attributeError.color ? 'rounded-xl bg-destructive/6 p-2 -mx-2 border border-destructive/30' : ''
                     }`}
                   >
-                    <span className="text-xs sm:text-sm font-bold text-slate-800 w-[70px] shrink-0 pt-2">
+                    <span className="text-xs sm:text-sm font-bold text-foreground w-[70px] shrink-0 pt-2">
                       Color:
                     </span>
                     <div className="min-w-0 flex-1">
@@ -1351,9 +1355,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                               title={color.name}
                               aria-label={`Select color ${color.name}`}
                               aria-pressed={isSelected}
-                              className={`w-8 h-8 rounded-full shrink-0 border border-slate-300 transition-all cursor-pointer flex items-center justify-center ${
+                              className={`w-8 h-8 rounded-full shrink-0 border border-border transition-all cursor-pointer flex items-center justify-center ${
                                 isSelected
-                                  ? 'ring-2 ring-[#008080] ring-offset-2 scale-105 shadow-xs border-[#008080]'
+                                  ? 'ring-2 ring-ring ring-offset-2 scale-105 shadow-xs border-primary'
                                   : 'hover:scale-105 opacity-95'
                               }`}
                               style={{ backgroundColor: color.hex }}
@@ -1363,7 +1367,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       </div>
                       <span
                         className={`block text-xs font-medium mt-0.5 pl-1 ${
-                          attributeError.color ? 'text-rose-600 font-bold' : 'text-slate-500'
+                          attributeError.color ? 'text-destructive font-bold' : 'text-muted-foreground'
                         }`}
                       >
                         {selectedColor || 'Select a color'}
@@ -1376,10 +1380,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   <div
                     data-testid="pdp-size-row"
                     className={`flex items-start gap-3 min-w-0 ${
-                      attributeError.size ? 'rounded-xl bg-rose-50/70 p-2 -mx-2 border border-rose-200' : ''
+                      attributeError.size ? 'rounded-xl bg-destructive/6 p-2 -mx-2 border border-destructive/30' : ''
                     }`}
                   >
-                    <span className="text-xs sm:text-sm font-bold text-slate-800 w-[70px] shrink-0 pt-2">
+                    <span className="text-xs sm:text-sm font-bold text-foreground w-[70px] shrink-0 pt-2">
                       Size:
                     </span>
                     <div className="min-w-0 flex-1">
@@ -1399,7 +1403,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                         {availableSizes.map((sizeLabel) => {
                           const isSelected = selectedSize === sizeLabel;
                           return (
-                            <button
+                            <Button
                               key={sizeLabel}
                               type="button"
                               onClick={() => {
@@ -1408,21 +1412,17 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                               }}
                               aria-label={`Select size ${sizeLabel}`}
                               aria-pressed={isSelected}
-                              className={`min-h-[34px] px-3 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                                isSelected
-                                  ? 'bg-[#008080] border-[#008080] text-white shadow-xs'
-                                  : 'bg-white border-slate-200 text-slate-700 hover:border-[#008080] hover:text-[#008080]'
-                              }`}
+                              variant={isSelected ? 'default' : 'outline'} size="sm"
                             >
                               {sizeLabel}
-                            </button>
+                            </Button>
                           );
                         })}
                       </div>
                       {!selectedSize && (
                         <span
                           className={`block text-xs font-medium mt-0.5 pl-1 ${
-                            attributeError.size ? 'text-rose-600 font-bold' : 'text-slate-500'
+                            attributeError.size ? 'text-destructive font-bold' : 'text-muted-foreground'
                           }`}
                         >
                           Select a size
@@ -1435,33 +1435,33 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             )}
 
             {/* Quantity Stepper Row */}
-            <div className={`flex items-center gap-3 ${hasAttributes ? 'mt-4' : 'mt-4 pt-3 border-t border-teal-100/80'}`}>
-              <span className="text-xs sm:text-sm font-bold text-slate-800 w-[70px] shrink-0">Quantity:</span>
-              <div className="inline-flex items-center bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
-                <button
+            <div className={`flex items-center gap-3 ${hasAttributes ? 'mt-4' : 'mt-4 pt-3 border-t border-primary/20'}`}>
+              <span className="text-xs sm:text-sm font-bold text-foreground w-[70px] shrink-0">Quantity:</span>
+              <div className="inline-flex items-center bg-card border border-border rounded-xl shadow-2xs overflow-hidden">
+                <Button
                   type="button"
                   aria-label="Decrease quantity"
                   onClick={() => setQuantity((q) => Math.max(minMoq, q - 1))}
                   disabled={isOutOfStock || quantity <= minMoq}
-                  className="w-10 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 font-bold transition-colors cursor-pointer"
+                  variant="ghost" className="w-10"
                 >
                   -
-                </button>
-                <span className="w-11 text-center text-sm font-bold text-slate-900 tabular-nums">
+                </Button>
+                <span className="w-11 text-center text-sm font-bold text-foreground tabular-nums">
                   {isOutOfStock ? 0 : quantity}
                 </span>
-                <button
+                <Button
                   type="button"
                   aria-label="Increase quantity"
                   onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
                   disabled={isOutOfStock || quantity >= maxStock}
-                  className="w-10 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 font-bold transition-colors cursor-pointer"
+                  variant="ghost" className="w-10"
                 >
                   +
-                </button>
+                </Button>
               </div>
               {(isWholesale || isImport) && (
-                <span className="text-[11px] font-semibold text-slate-500">
+                <span className="text-[11px] font-semibold text-muted-foreground">
                   Min {minMoq}{' '}
                   {isImport
                     ? importMetrics?.minimumOrderUnit === 'cartons'
@@ -1476,111 +1476,107 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             <div className="flex items-center gap-2.5 mt-5">
               <div className="flex-1 flex flex-col gap-2.5">
                 {isOutOfStock ? (
-                  <button
+                  <Button
                     type="button"
                     disabled
-                    className="w-full h-11 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+                    variant="destructive" size="lg" className="w-full"
                   >
                     <span>Out of Stock · Currently Unavailable</span>
-                  </button>
+                  </Button>
                 ) : (
                   <>
                     {/* Top Solid Teal CTA: Add to Cart */}
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handleAttributeAction('cart')}
-                      className="w-full h-11 rounded-xl bg-[#008080] hover:bg-[#006666] text-white font-bold text-sm shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                      size="lg" className="w-full"
                     >
-                      <ShoppingCart className="w-4 h-4" />
+                      <ShoppingCart data-icon="inline-start" />
                       <span>Add to Cart</span>
-                    </button>
+                    </Button>
 
                     {/* Bottom Outlined Teal CTA: Buy Now (Retail) or Pay Advance (Wholesale/Import) */}
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handleAttributeAction('buy')}
-                      className="w-full h-11 rounded-xl bg-white hover:bg-[#F0FDFA] text-[#008080] border-[1.5px] border-[#008080] font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+                      variant="outline" size="lg" className="w-full"
                     >
-                      <Zap className="w-4 h-4 fill-current" />
+                      <Zap data-icon="inline-start" className="fill-current" />
                       <span>{primaryCtaLabel}</span>
-                    </button>
+                    </Button>
                   </>
                 )}
               </div>
 
               {/* Wishlist Square Icon Button beside the button stack */}
-              <button
+              <Button
                 type="button"
                 onClick={() => onToggleWishlist(product)}
                 aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-                className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-all cursor-pointer shadow-2xs ${
-                  isWishlisted
-                    ? 'bg-rose-50 border-rose-200 text-rose-500'
-                    : 'bg-white border-slate-200 text-slate-600 hover:border-[#008080] hover:text-[#008080]'
-                }`}
+                variant={isWishlisted ? 'destructive' : 'outline'} size="icon-lg"
               >
-                <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-rose-500 text-rose-500' : ''}`} />
-              </button>
+                <Heart className={cn(isWishlisted ? 'fill-destructive' : '')} />
+              </Button>
             </div>
           </div>
 
           {/* ZONE 3: RIGHT SERVICE HIGHLIGHTS CARD + PROMOTIONAL BANNER CARD (3 Cols on Desktop) */}
           <div className="lg:col-span-3 space-y-3.5">
             {/* Soft Mint 4-Item Trust Card */}
-            <div className="bg-[#EBF9F7] border border-[#C9ECE6] rounded-2xl p-3.5 sm:p-4 divide-y divide-[#D3F1EC] shadow-xs">
+            <div className="bg-muted border border-primary/30 rounded-2xl p-3.5 sm:p-4 divide-y divide-primary/30 shadow-xs">
               <div className="flex items-center gap-3 pb-3">
-                <div className="w-9 h-9 rounded-xl bg-white/80 text-[#008080] flex items-center justify-center shrink-0 shadow-2xs">
+                <div className="w-9 h-9 rounded-xl bg-card/80 text-primary flex items-center justify-center shrink-0 shadow-2xs">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
+                  <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">
                     100% Original Product
                   </h4>
-                  <p className="text-[11px] text-slate-600 mt-0.5">Guaranteed Quality</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">Guaranteed Quality</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3 py-3">
-                <div className="w-9 h-9 rounded-xl bg-white/80 text-[#008080] flex items-center justify-center shrink-0 shadow-2xs">
+                <div className="w-9 h-9 rounded-xl bg-card/80 text-primary flex items-center justify-center shrink-0 shadow-2xs">
                   <Truck className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Fast Delivery</h4>
-                  <p className="text-[11px] text-slate-600 mt-0.5">Across Bangladesh</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">Fast Delivery</h4>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">Across Bangladesh</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3 py-3">
-                <div className="w-9 h-9 rounded-xl bg-white/80 text-[#008080] flex items-center justify-center shrink-0 shadow-2xs">
+                <div className="w-9 h-9 rounded-xl bg-card/80 text-primary flex items-center justify-center shrink-0 shadow-2xs">
                   <Wallet className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Cash on Delivery</h4>
-                  <p className="text-[11px] text-slate-600 mt-0.5">Pay After Receive</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">Cash on Delivery</h4>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">Pay After Receive</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3 pt-3">
-                <div className="w-9 h-9 rounded-xl bg-white/80 text-[#008080] flex items-center justify-center shrink-0 shadow-2xs">
+                <div className="w-9 h-9 rounded-xl bg-card/80 text-primary flex items-center justify-center shrink-0 shadow-2xs">
                   <BadgeCheck className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">Secure Payment</h4>
-                  <p className="text-[11px] text-slate-600 mt-0.5">bKash, Nagad &amp; More</p>
+                  <h4 className="text-xs sm:text-sm font-bold text-foreground leading-tight">Secure Payment</h4>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">bKash, Nagad &amp; More</p>
                 </div>
               </div>
             </div>
 
             {/* Promotional Teal Card ("Smart Choice Better Life") */}
-            <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#005B5B] via-[#008080] to-[#14B8A6] h-36 sm:h-40 shadow-md flex items-center justify-between p-4 text-white">
+            <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-brand via-brand-accent to-brand-accent h-36 sm:h-40 shadow-md flex items-center justify-between p-4 text-brand-foreground">
               {/* Decorative soft translucent circles */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-10 -left-8 w-28 h-28 rounded-full bg-white/10"
+                className="pointer-events-none absolute -top-10 -left-8 w-28 h-28 rounded-full bg-brand-foreground/10"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-12 left-12 w-32 h-32 rounded-full bg-teal-300/15"
+                className="pointer-events-none absolute -bottom-12 left-12 w-32 h-32 rounded-full bg-primary/4"
               />
 
               <div className="relative z-10 max-w-[60%]">
@@ -1590,7 +1586,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   Better Life
                 </p>
                 <svg
-                  className="w-24 h-3 mt-1.5 text-amber-300"
+                  className="w-24 h-3 mt-1.5 text-rating"
                   viewBox="0 0 120 14"
                   fill="none"
                   aria-hidden="true"
@@ -1613,7 +1609,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-r from-[#008080]/75 via-transparent to-transparent"
+                  className="absolute inset-0 bg-gradient-to-r from-brand-accent/75 via-transparent to-transparent"
                 />
               </div>
             </div>
@@ -1625,9 +1621,9 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
         {/* ========================================================================= */}
         <div ref={tabsSectionRef} className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-start">
           {/* Left Tabbed Card (8 cols) */}
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-[#D4EFEA] shadow-sm overflow-hidden">
+          <div className="lg:col-span-8 bg-card rounded-2xl border border-primary/30 shadow-sm overflow-hidden">
             {/* Tabs Strip */}
-            <div className="flex items-center gap-1.5 px-3 sm:px-4 pt-3 border-b border-slate-100 bg-[#F8FCFB] overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1.5 px-3 sm:px-4 pt-3 border-b border-border bg-muted overflow-x-auto no-scrollbar">
               {[
                 { id: 'details', label: 'Product Details', icon: FileText },
                 { id: 'specs', label: 'Specifications', icon: SlidersHorizontal },
@@ -1637,40 +1633,36 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 const IconComp = tab.icon;
                 const isActive = activeTab === tab.id;
                 return (
-                  <button
+                  <Button
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id as any)}
-                    className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shrink-0 ${
-                      isActive
-                        ? 'bg-[#008080] text-white shadow-xs'
-                        : 'text-slate-700 hover:text-[#008080] hover:bg-teal-50/70'
-                    }`}
+                    variant={isActive ? 'default' : 'ghost'} size="lg"
                   >
-                    <IconComp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <IconComp data-icon="inline-start" className="sm:w-4 sm:h-4" />
                     <span>{tab.label}</span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
 
             {/* Tab Content Body */}
-            <div className="p-5 sm:p-6 text-xs sm:text-sm text-slate-600 leading-relaxed">
+            <div className="p-5 sm:p-6 text-xs sm:text-sm text-muted-foreground leading-relaxed">
               {activeTab === 'details' && (
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
                   <div className="md:col-span-7 space-y-2.5">
-                    <p className="text-slate-700 leading-relaxed">
+                    <p className="text-foreground leading-relaxed">
                       {product.description ||
                         'Built for dependable everyday performance with verified authenticity and multi-layer buyer protection across Bangladesh.'}
                     </p>
                   </div>
 
-                  <div className="md:col-span-5 md:border-l md:border-slate-100 md:pl-5 space-y-2.5">
-                    <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">Key Features:</h4>
+                  <div className="md:col-span-5 md:border-l md:border-border md:pl-5 space-y-2.5">
+                    <h4 className="text-xs sm:text-sm font-extrabold text-foreground">Key Features:</h4>
                     <ul className="space-y-2">
                       {keyFeatures.map((feat, i) => (
-                        <li key={i} className="flex items-start gap-2 text-xs text-slate-700">
-                          <CheckCircle2 className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+                        <li key={i} className="flex items-start gap-2 text-xs text-foreground">
+                          <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -1681,82 +1673,82 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
               {activeTab === 'specs' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5">
-                  <div className="flex justify-between py-2 border-b border-slate-100">
-                    <span className="text-slate-500 font-medium">SKU / Reference</span>
-                    <span className="font-mono font-bold text-slate-900">{product.id}</span>
+                  <div className="flex justify-between py-2 border-b border-border">
+                    <span className="text-muted-foreground font-medium">SKU / Reference</span>
+                    <span className="font-mono font-bold text-foreground">{product.id}</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100">
-                    <span className="text-slate-500 font-medium">Segment</span>
-                    <span className="capitalize font-bold text-[#008080]">{product.segment}</span>
+                  <div className="flex justify-between py-2 border-b border-border">
+                    <span className="text-muted-foreground font-medium">Segment</span>
+                    <span className="capitalize font-bold text-primary">{product.segment}</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100">
-                    <span className="text-slate-500 font-medium">Category</span>
-                    <span className="font-bold text-slate-900">{product.category}</span>
+                  <div className="flex justify-between py-2 border-b border-border">
+                    <span className="text-muted-foreground font-medium">Category</span>
+                    <span className="font-bold text-foreground">{product.category}</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100">
-                    <span className="text-slate-500 font-medium">Net Weight</span>
-                    <span className="font-bold text-slate-900">{product.weight_kg || 1.2} KG</span>
+                  <div className="flex justify-between py-2 border-b border-border">
+                    <span className="text-muted-foreground font-medium">Net Weight</span>
+                    <span className="font-bold text-foreground">{product.weight_kg || 1.2} KG</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-slate-100">
-                    <span className="text-slate-500 font-medium">Origin Country</span>
-                    <span className="font-bold text-slate-900">{product.originCountry || 'Bangladesh'}</span>
+                  <div className="flex justify-between py-2 border-b border-border">
+                    <span className="text-muted-foreground font-medium">Origin Country</span>
+                    <span className="font-bold text-foreground">{product.originCountry || 'Bangladesh'}</span>
                   </div>
                   {hasColors && (
-                    <div className="flex justify-between py-2 border-b border-slate-100">
-                      <span className="text-slate-500 font-medium">Available Colors</span>
-                      <span className="font-bold text-slate-900">
+                    <div className="flex justify-between py-2 border-b border-border">
+                      <span className="text-muted-foreground font-medium">Available Colors</span>
+                      <span className="font-bold text-foreground">
                         {selectedColor || availableColors.map((c) => c.name).join(', ')}
                       </span>
                     </div>
                   )}
                   {hasSizes && (
-                    <div className="flex justify-between py-2 border-b border-slate-100">
-                      <span className="text-slate-500 font-medium">Available Sizes</span>
-                      <span className="font-bold text-slate-900">
+                    <div className="flex justify-between py-2 border-b border-border">
+                      <span className="text-muted-foreground font-medium">Available Sizes</span>
+                      <span className="font-bold text-foreground">
                         {selectedSize || availableSizes.join(', ')}
                       </span>
                     </div>
                   )}
                   {isImport && importMetrics && (
                     <>
-                      <div className="flex justify-between py-2 border-b border-slate-100">
-                        <span className="text-slate-500 font-medium">Packaging Type</span>
-                        <span className="font-bold text-slate-900">
+                      <div className="flex justify-between py-2 border-b border-border">
+                        <span className="text-muted-foreground font-medium">Packaging Type</span>
+                        <span className="font-bold text-foreground">
                           {importMetrics.packagingType === 'per_carton' ? 'Per Carton' : 'Per Piece'}
                         </span>
                       </div>
                       {importMetrics.packagingType === 'per_carton' && (
-                        <div className="flex justify-between py-2 border-b border-slate-100">
-                          <span className="text-slate-500 font-medium">Pieces Per Carton</span>
-                          <span className="font-bold text-slate-900">{importMetrics.piecesPerCarton} pcs</span>
+                        <div className="flex justify-between py-2 border-b border-border">
+                          <span className="text-muted-foreground font-medium">Pieces Per Carton</span>
+                          <span className="font-bold text-foreground">{importMetrics.piecesPerCarton} pcs</span>
                         </div>
                       )}
                       {importMetrics.effectiveUnitOrCartonCbm > 0 && (
-                        <div className="flex justify-between py-2 border-b border-slate-100">
-                          <span className="text-slate-500 font-medium">CBM Volume</span>
-                          <span className="font-mono font-bold text-slate-900">
+                        <div className="flex justify-between py-2 border-b border-border">
+                          <span className="text-muted-foreground font-medium">CBM Volume</span>
+                          <span className="font-mono font-bold text-foreground">
                             {importMetrics.effectiveUnitOrCartonCbm} CBM
                           </span>
                         </div>
                       )}
                       {importMetrics.isSmartConfigured && importMetrics.selectedQuote ? (
-                        <div className="flex justify-between py-2 border-b border-slate-100">
-                          <span className="text-slate-500 font-medium">Import Shipping Rate</span>
-                          <span className="font-bold text-[#008080]">
+                        <div className="flex justify-between py-2 border-b border-border">
+                          <span className="text-muted-foreground font-medium">Import Shipping Rate</span>
+                          <span className="font-bold text-primary">
                             {importMetrics.selectedQuote.label} ({importMetrics.selectedQuote.calculationLabel})
                           </span>
                         </div>
                       ) : (
-                        <div className="flex justify-between py-2 border-b border-slate-100">
-                          <span className="text-slate-500 font-medium">Customs & Port Cost</span>
-                          <span className="font-bold text-[#008080]">৳{product.bd_import_cost || 0}</span>
+                        <div className="flex justify-between py-2 border-b border-border">
+                          <span className="text-muted-foreground font-medium">Customs & Port Cost</span>
+                          <span className="font-bold text-primary">৳{product.bd_import_cost || 0}</span>
                         </div>
                       )}
                     </>
                   )}
-                  <div className="flex justify-between py-2 border-b border-slate-100">
-                    <span className="text-slate-500 font-medium">Warranty</span>
-                    <span className="font-bold text-[#008080]">12 Months Seller Warranty</span>
+                  <div className="flex justify-between py-2 border-b border-border">
+                    <span className="text-muted-foreground font-medium">Warranty</span>
+                    <span className="font-bold text-primary">12 Months Seller Warranty</span>
                   </div>
                 </div>
               )}
@@ -1764,14 +1756,13 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               {activeTab === 'reviews' && (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="text-base font-extrabold text-slate-900">
+                    <h3 className="text-base font-extrabold text-foreground">
                       Verified Customer Reviews ({reviews.length})
                     </h3>
                     {isEligible && currentUser?.role !== 'seller' && (
-                      <button
+                      <Button
                         type="button"
                         onClick={handleOpenReviewModal}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white rounded-xl font-bold text-xs transition-colors shadow-xs cursor-pointer"
                       >
                         {hasReviewed ? (
                           <>
@@ -1784,15 +1775,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                             <span>Write a Review</span>
                           </>
                         )}
-                      </button>
+                      </Button>
                     )}
                   </div>
 
                   {reviews.length === 0 ? (
-                    <div className="p-6 text-center bg-[#F8FCFB] rounded-xl border border-dashed border-[#CBECE7]">
-                      <MessageSquare className="w-7 h-7 text-slate-300 mx-auto mb-2" />
-                      <p className="text-sm font-bold text-slate-700">No written reviews yet</p>
-                      <p className="text-xs text-slate-500 mt-1">
+                    <div className="p-6 text-center bg-muted rounded-xl border border-dashed border-primary/30">
+                      <MessageSquare className="w-7 h-7 text-muted-foreground mx-auto mb-2" />
+                      <p className="text-sm font-bold text-foreground">No written reviews yet</p>
+                      <p className="text-xs text-muted-foreground mt-1">
                         Verified customers who have completed an order for this product can share their feedback here.
                       </p>
                     </div>
@@ -1807,21 +1798,19 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   {faqItems.map((faq, idx) => {
                     const isOpen = openFaqIdx === idx;
                     return (
-                      <div key={idx} className="rounded-xl border border-slate-200 bg-[#F8FCFB] overflow-hidden">
-                        <button
+                      <div key={idx} className="rounded-xl border border-border bg-muted overflow-hidden">
+                        <Button
                           type="button"
                           onClick={() => setOpenFaqIdx(isOpen ? -1 : idx)}
-                          className="w-full px-4 py-3 text-left flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-900 cursor-pointer"
+                          variant="ghost" size="lg" className="w-full justify-between"
                         >
                           <span>{faq.q}</span>
                           <ChevronDown
-                            className={`w-4 h-4 text-[#008080] shrink-0 transition-transform ${
-                              isOpen ? 'rotate-180' : ''
-                            }`}
+                            data-icon="inline-end" className={cn('transition-transform', isOpen ? 'rotate-180' : '')}
                           />
-                        </button>
+                        </Button>
                         {isOpen && (
-                          <div className="px-4 pb-3 text-xs text-slate-600 leading-relaxed border-t border-slate-100 pt-2 bg-white">
+                          <div className="px-4 pb-3 text-xs text-muted-foreground leading-relaxed border-t border-border pt-2 bg-card">
                             {faq.a}
                           </div>
                         )}
@@ -1834,38 +1823,38 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           </div>
 
           {/* Right Customer Reviews Summary Card (4 cols) */}
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#D4EFEA] shadow-sm p-5 sm:p-6">
+          <div className="lg:col-span-4 bg-card rounded-2xl border border-primary/30 shadow-sm p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2 mb-4">
-              <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Customer Reviews</h3>
-              <button
+              <h3 className="text-base sm:text-lg font-extrabold text-foreground">Customer Reviews</h3>
+              <Button
                 type="button"
                 onClick={handleViewAllReviews}
-                className="text-xs font-bold text-[#008080] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                variant="link" size="sm"
               >
                 <span>View All Reviews</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             </div>
 
             <div className="flex items-center gap-5">
               {/* Average Score + Stars */}
               <div className="shrink-0">
-                <div className="text-4xl font-black text-slate-900 font-display tabular-nums leading-none">
+                <div className="text-4xl font-black text-foreground font-display tabular-nums leading-none">
                   {reviewMetrics.avgScore}
                 </div>
-                <div className="flex items-center gap-0.5 text-amber-400 mt-2">
+                <div className="flex items-center gap-0.5 text-rating mt-2">
                   {[...Array(5)].map((_, idx) => (
                     <Star
                       key={idx}
                       className={`w-4 h-4 ${
                         idx < Math.round(reviewMetrics.avgScore)
-                          ? 'fill-amber-400 text-amber-400'
-                          : 'fill-slate-200 text-slate-200'
+                          ? 'fill-rating text-rating'
+                          : 'fill-muted-foreground text-muted-foreground'
                       }`}
                     />
                   ))}
                 </div>
-                <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
+                <p className="text-xs text-muted-foreground mt-1.5 tabular-nums">
                   ({reviewMetrics.totalCount} Reviews)
                 </p>
               </div>
@@ -1874,18 +1863,18 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               <div className="flex-1 space-y-2 min-w-0">
                 {reviewMetrics.distribution.map((row) => (
                   <div key={row.star} className="flex items-center gap-2 text-xs">
-                    <span className="text-slate-600 font-medium w-9 shrink-0 tabular-nums">
+                    <span className="text-muted-foreground font-medium w-9 shrink-0 tabular-nums">
                       {row.star} Star
                     </span>
-                    <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
-                          row.star <= 2 && row.pct <= 5 ? 'bg-rose-500' : 'bg-[#008080]'
+                          row.star <= 2 && row.pct <= 5 ? 'bg-destructive' : 'bg-primary'
                         }`}
                         style={{ width: `${Math.max(row.pct, row.pct > 0 ? 4 : 0)}%` }}
                       />
                     </div>
-                    <span className="text-slate-600 font-semibold w-8 text-right tabular-nums shrink-0">
+                    <span className="text-muted-foreground font-semibold w-8 text-right tabular-nums shrink-0">
                       {row.pct}%
                     </span>
                   </div>
@@ -1894,15 +1883,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
             </div>
 
             {isEligible && currentUser?.role !== 'seller' && (
-              <div className="mt-4 pt-4 border-t border-slate-100">
-                <button
+              <div className="mt-4 pt-4 border-t border-border">
+                <Button
                   type="button"
                   onClick={handleOpenReviewModal}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#EBF9F7] hover:bg-[#008080] text-[#008080] hover:text-white border border-[#C9ECE6] text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  variant="outline" size="lg" className="w-full"
                 >
-                  {hasReviewed ? <Pencil className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />}
+                  {hasReviewed ? <Pencil data-icon="inline-start" /> : <MessageSquare data-icon="inline-start" />}
                   <span>{hasReviewed ? 'Edit Your Verified Review' : 'Write a Verified Review'}</span>
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -1915,22 +1904,22 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           <section className="mt-9">
             <div className="flex items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-full bg-[#008080] text-white flex items-center justify-center shadow-xs shrink-0">
+                <span className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-xs shrink-0">
                   <ShoppingCart className="w-4 h-4" />
                 </span>
-                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 font-display">
+                <h2 className="text-lg sm:text-xl font-extrabold text-foreground font-display">
                   Related Products
                 </h2>
               </div>
 
-              <button
+              <Button
                 type="button"
                 onClick={() => onNavigatePage(product.segment, `/${product.segment}`)}
-                className="text-xs sm:text-sm font-bold text-[#008080] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                variant="link" size="sm"
               >
                 <span>View More</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+                <ArrowRight data-icon="inline-end" />
+              </Button>
             </div>
 
             <div
@@ -1950,11 +1939,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   <div
                     key={rel.id}
                     onClick={() => onNavigatePage('product-detail', `/product/${rel.id}`)}
-                    className="group bg-white rounded-xl sm:rounded-2xl border border-[#D4EFEA] hover:border-[#008080]/50 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_14px_28px_rgba(0,128,128,0.12)] transition-all duration-300 flex flex-col justify-between cursor-pointer relative overflow-hidden h-full"
+                    className="group bg-card rounded-xl sm:rounded-2xl border border-primary/30 hover:border-primary/50 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_14px_28px_rgba(0,128,128,0.12)] transition-all duration-300 flex flex-col justify-between cursor-pointer relative overflow-hidden h-full"
                   >
                     {/* Top-Right Teal Discount Pill */}
                     {relDiscount > 0 && (
-                      <span className="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-[#008080] text-white text-[10px] sm:text-[11px] font-bold shadow-xs">
+                      <span className="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] sm:text-[11px] font-bold shadow-xs">
                         {relDiscount}% OFF
                       </span>
                     )}
@@ -1962,7 +1951,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     {/* Square Full-Box Product Thumbnail */}
                     <div
                       data-testid="pdp-related-image-box"
-                      className="relative aspect-square w-full bg-white overflow-hidden"
+                      className="relative aspect-square w-full bg-card overflow-hidden"
                     >
                       {rel.image ? (
                         <OptimizedImage
@@ -1972,8 +1961,8 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
                         />
                       ) : (
-                        <div className="w-full h-full bg-slate-100 flex items-center justify-center">
-                          <Package className="w-8 h-8 text-slate-300" />
+                        <div className="w-full h-full bg-muted flex items-center justify-center">
+                          <Package className="w-8 h-8 text-muted-foreground" />
                         </div>
                       )}
                     </div>
@@ -1982,32 +1971,32 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                     <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between">
                       <div>
                         <h3
-                          className="text-xs sm:text-sm md:text-[15px] font-bold text-slate-900 truncate group-hover:text-[#008080] transition-colors"
+                          className="text-xs sm:text-sm md:text-[15px] font-bold text-foreground truncate group-hover:text-primary transition-colors"
                           title={rel.title}
                         >
                           {rel.title}
                         </h3>
 
-                        <div className="flex items-center gap-1 mt-1 text-[11px] sm:text-xs text-slate-500">
-                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
-                          <span className="font-semibold text-slate-700 tabular-nums">{rel.rating || 4.5}</span>
+                        <div className="flex items-center gap-1 mt-1 text-[11px] sm:text-xs text-muted-foreground">
+                          <Star className="w-3.5 h-3.5 fill-rating text-rating shrink-0" />
+                          <span className="font-semibold text-foreground tabular-nums">{rel.rating || 4.5}</span>
                           <span className="tabular-nums">({rel.reviewsCount || 0})</span>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100">
+                      <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-border">
                         <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
-                          <span className="text-sm sm:text-lg font-black text-[#008080] tabular-nums">
+                          <span className="text-sm sm:text-lg font-black text-primary tabular-nums">
                             ৳{rel.price.toLocaleString()}
                           </span>
                           {rel.originalPrice && rel.originalPrice > rel.price && (
-                            <span className="text-[11px] sm:text-xs text-slate-400 line-through tabular-nums">
+                            <span className="text-[11px] sm:text-xs text-muted-foreground line-through tabular-nums">
                               ৳{rel.originalPrice.toLocaleString()}
                             </span>
                           )}
                         </div>
 
-                        <button
+                        <Button
                           type="button"
                           disabled={relOutOfStock}
                           aria-label={`Add ${rel.title} to cart`}
@@ -2015,10 +2004,10 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                             e.stopPropagation();
                             if (!relOutOfStock) onAddToCart(rel, relMinQty);
                           }}
-                          className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#E6F7F5] text-[#008080] hover:bg-[#008080] hover:text-white disabled:opacity-40 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                          variant="secondary" size="icon" className="sm:w-9 rounded-full"
                         >
-                          <ShoppingCart className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        </button>
+                          <ShoppingCart className="sm:w-4 sm:h-4" />
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -2078,22 +2067,22 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
       {isFullscreenModalOpen && activeGalleryItem?.url && (
         <div
           onClick={() => setIsFullscreenModalOpen(false)}
-          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4"
         >
-          <button
+          <Button
             type="button"
             onClick={() => setIsFullscreenModalOpen(false)}
             aria-label="Close image preview"
-            className="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+            variant="ghost" size="icon-lg" className="absolute top-4 right-4 rounded-full"
           >
-            <X className="w-6 h-6" />
-          </button>
+            <X />
+          </Button>
           <OptimizedImage
             src={activeGalleryItem.url}
             alt={product.title}
             sizes="90vw"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-[90vw] max-h-[82vh] object-contain rounded-2xl bg-white p-4 shadow-2xl"
+            className="max-w-[90vw] max-h-[82vh] object-contain rounded-2xl bg-card p-4 shadow-2xl"
           />
           <p className="text-white text-xs font-bold mt-4 bg-white/10 px-4 py-1.5 rounded-full">
             {product.title} · Press ESC or Click Outside to Close
@@ -2105,68 +2094,70 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
       {/* WRITE / EDIT VERIFIED REVIEW MODAL (CUSTOMER ONLY - SELLER BLOCKED)       */}
       {/* ========================================================================= */}
       {isWriteReviewOpen && isEligible && currentUser?.role !== 'seller' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-100 overflow-hidden">
-            <div className="px-6 py-4 bg-gradient-to-r from-[#005B5B] via-[#008080] to-teal-700 text-white flex items-center justify-between">
+        <Dialog open onOpenChange={(open) => !open && setIsWriteReviewOpen(false)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="px-6 py-4 bg-gradient-to-r from-brand via-brand-accent to-brand-accent text-brand-foreground flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold flex items-center gap-2">
+                <DialogTitle className="text-base font-bold flex items-center gap-2">
                   {hasReviewed ? (
                     <>
-                      <Pencil className="w-4 h-4 text-teal-200" />
+                      <Pencil className="w-4 h-4 text-brand-foreground/80" />
                       <span>Edit Your Verified Review</span>
                     </>
                   ) : (
                     <>
-                      <MessageSquare className="w-4 h-4 text-teal-200" />
+                      <MessageSquare className="w-4 h-4 text-brand-foreground/80" />
                       <span>Write a Customer Review</span>
                     </>
                   )}
-                </h3>
-                <p className="text-xs text-teal-100/90 mt-0.5">
+                </DialogTitle>
+                <p className="text-xs text-brand-foreground/90 mt-0.5">
                   Order #{activeOrderId || eligibleOrderIds[0] || ''} · Verified Purchase
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsWriteReviewOpen(false)}
                 aria-label="Close review modal"
-                className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                variant="ghost" size="icon-sm"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <form onSubmit={handleAddReview} className="p-6 space-y-5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-2">
                   Overall Rating
                 </label>
                 <div className="flex items-center gap-1.5">
                   {[1, 2, 3, 4, 5].map((star) => (
-                    <button
+                    <Button
                       key={star}
                       type="button"
                       onClick={() => setNewReviewRating(star)}
-                      className="p-1 hover:scale-110 transition-transform cursor-pointer focus:outline-none"
+                      variant="ghost" size="icon-xs"
                     >
                       <Star
-                        className={`w-6 h-6 ${
-                          star <= newReviewRating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'
-                        }`}
+                        className={cn(star <= newReviewRating ? 'fill-rating text-rating' : '')}
                       />
-                    </button>
+                    </Button>
                   ))}
-                  <span className="text-xs font-semibold text-slate-600 ml-2">{newReviewRating}/5</span>
+                  <span className="text-xs font-semibold text-muted-foreground ml-2">{newReviewRating}/5</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <label className="block text-xs font-bold text-foreground uppercase tracking-wider mb-2">
                   Your Review &amp; Experience
                 </label>
-                <textarea
+                <Textarea
                   rows={4}
-                  className="w-full p-3.5 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#008080] focus:border-transparent transition-all placeholder:text-slate-400"
                   placeholder="Describe product quality, delivery speed, and your experience with this item..."
                   value={newReviewComment}
                   onChange={(e) => setNewReviewComment(e.target.value)}
@@ -2174,18 +2165,18 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-                <button
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
+                <Button
                   type="button"
                   onClick={() => setIsWriteReviewOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+                  variant="outline" size="lg"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
                   disabled={isSubmittingReview}
-                  className="px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] disabled:opacity-50 text-white text-xs font-bold shadow-md transition-all cursor-pointer inline-flex items-center gap-1.5"
+                  size="lg"
                 >
                   {isSubmittingReview ? (
                     <span>Saving...</span>
@@ -2200,11 +2191,11 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                       <span>Submit Review</span>
                     </>
                   )}
-                </button>
+                </Button>
               </div>
             </form>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

@@ -176,7 +176,7 @@ describe('Mobile Header 3-bar (≡) Side Drawer & Login Conditions', () => {
 
     const drawer = screen.getByTestId('mobile-menu-drawer');
     expect(drawer).toBeTruthy();
-    expect(drawer.className).toContain('bg-white');
+    expect(drawer.getAttribute('data-slot')).toBe('sheet-content');
     expect(drawer.className).toContain('left-0');
     expect(drawer.className).toContain('slide-in-from-left');
 
@@ -289,7 +289,7 @@ describe('Mobile Header 3-bar (≡) Side Drawer & Login Conditions', () => {
     renderNavbar();
 
     const navEl = screen.getByRole('navigation', { name: 'Primary Navigation' });
-    expect(navEl.className).toContain('from-[#042f24]');
+    expect(navEl.className).toContain('from-brand');
     expect(navEl.className).not.toContain('hidden md:block');
 
     const track = screen.getByTestId('primary-nav-track') as HTMLDivElement;
@@ -309,7 +309,7 @@ describe('Mobile Header 3-bar (≡) Side Drawer & Login Conditions', () => {
       'Market Feed',
     ]);
     expect(buttons.every((b) => b.className.includes('shrink-0'))).toBe(true);
-    expect(buttons[0].className).toContain('bg-white');
+    expect(buttons[0].className).toContain('bg-card');
 
     // Mouse drag scrolls cleanly and suppresses accidental click
     let navScroll = 0;

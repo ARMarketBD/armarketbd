@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { secureFetch } from '../services/authApi';
 import { OptimizedImage } from './OptimizedImage';
 import { SellerLevelBadge } from './SellerLevelBadge';
+import { Button } from './ui/button';
 
 interface MarketFeedProps {
   onJoinDiscussion: () => void;
@@ -102,26 +103,26 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
   }, [sellerStatusMap, hiddenPostIds]);
 
   return (
-    <section id="market-feed-section" className="py-8 sm:py-10 bg-[#F8FAFA] border-b border-slate-100 scroll-mt-20">
+    <section id="market-feed-section" className="py-8 sm:py-10 bg-muted border-b border-border scroll-mt-20">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Box Container */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden p-6 sm:p-8 lg:p-10">
+        <div className="bg-card rounded-3xl border border-border shadow-sm overflow-hidden p-6 sm:p-8 lg:p-10">
           {/* Header Row */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-100">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-border">
             <div className="flex items-start gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center shrink-0 border border-teal-200">
-                <Users2 className="w-7 h-7 text-[#008080]" />
+              <div className="w-14 h-14 rounded-2xl bg-primary/8 text-primary flex items-center justify-center shrink-0 border border-primary/30">
+                <Users2 className="w-7 h-7 text-primary" />
               </div>
               <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#008080]">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
                   <span>Market Feed & Discussions</span>
                   <span>·</span>
-                  <span className="text-slate-400 font-normal">24,500+ Active Members</span>
+                  <span className="text-muted-foreground font-normal">24,500+ Active Members</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mt-1 font-display">
+                <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mt-1 font-display">
                   Market Feed Discussions
                 </h2>
-                <p className="text-sm text-slate-500 mt-1 max-w-2xl">
+                <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
                   Connect directly with verified merchants, wholesale buyers, and freight brokers. Share vendor reviews, explore bulk deals, and get real-time market updates.
                 </p>
               </div>
@@ -129,14 +130,14 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
 
             {/* 'Join Discussion' Button */}
             <div className="flex items-center gap-3 shrink-0">
-              <button
+              <Button
                 type="button"
                 onClick={onJoinDiscussion}
-                className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-bold text-white bg-[#008080] hover:bg-[#006666] active:scale-95 rounded-xl shadow-md shadow-[#008080]/20 hover:shadow-lg transition-all cursor-pointer"
+                size="lg"
               >
-                <PlusCircle className="w-4 h-4" />
+                <PlusCircle data-icon="inline-start" />
                 <span>Join Discussion</span>
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -146,12 +147,12 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
               <div
                 key={post.id}
                 onClick={() => onViewPost(post)}
-                className="group flex flex-col bg-slate-50/70 hover:bg-white rounded-2xl border border-slate-200/70 hover:border-[#008080] hover:shadow-md transition-all duration-200 p-5 cursor-pointer"
+                className="group flex flex-col bg-muted hover:bg-card rounded-2xl border border-border hover:border-primary hover:shadow-md transition-all duration-200 p-5 cursor-pointer"
               >
                 {/* Post Header (Facebook Style) */}
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-teal-100 text-[#008080] flex items-center justify-center font-black text-xs border border-teal-100 shrink-0 overflow-hidden">
+                    <div className="w-10 h-10 rounded-xl bg-primary/14 text-primary flex items-center justify-center font-black text-xs border border-primary/20 shrink-0 overflow-hidden">
                       {post.group && getGroupAvatar(post.group) ? (
                         <OptimizedImage src={getGroupAvatar(post.group)} alt="Group" sizes="40px" className="w-full h-full object-cover" />
                       ) : (
@@ -160,20 +161,20 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-black text-slate-900 truncate">
+                        <span className="text-xs font-black text-foreground truncate">
                           {post.group || post.author.name}
                         </span>
                         {post.group && !(user?.joined_groups?.some(g => g.name === post.group)) && (
-                          <span className="text-[9px] font-bold text-[#008080] bg-teal-50 px-1.5 py-0.2 rounded border border-teal-100 whitespace-nowrap">
+                          <span className="text-[9px] font-bold text-primary bg-primary/8 px-1.5 py-0.2 rounded border border-primary/20 whitespace-nowrap">
                             + Join
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5">
-                        <div className="w-3.5 h-3.5 rounded-full overflow-hidden bg-slate-200 border border-slate-100 shrink-0">
+                      <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
+                        <div className="w-3.5 h-3.5 rounded-full overflow-hidden bg-accent border border-border shrink-0">
                           <OptimizedImage src={post.author.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=50&h=50&q=80'} alt="Author" sizes="24px" className="w-full h-full object-cover" />
                         </div>
-                        <span className="font-semibold text-slate-600 truncate max-w-[80px]">{post.author.name}</span>
+                        <span className="font-semibold text-muted-foreground truncate max-w-[80px]">{post.author.name}</span>
                         <SellerLevelBadge
                           sellerId={post.authorId || post.author.id}
                           level={post.author.sellerLevel}
@@ -189,27 +190,27 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
                     </div>
                   </div>
 
-                  <MoreHorizontal className="w-4 h-4 text-slate-400 shrink-0" />
+                  <MoreHorizontal className="w-4 h-4 text-muted-foreground shrink-0" />
                 </div>
 
                 {/* Post Title */}
-                <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#008080] transition-colors line-clamp-2 mb-2 leading-snug">
+                <h3 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2 mb-2 leading-snug">
                   {post.title}
                 </h3>
 
                 {/* Preview snippet */}
-                <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed mb-4">
+                <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed mb-4">
                   {post.preview}
                 </p>
 
                 {/* Author & Metrics footer */}
-                <div className="mt-auto pt-3 border-t border-slate-200/60 flex items-center justify-between">
+                <div className="mt-auto pt-3 border-t border-border flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-full bg-teal-100 text-[#008080] font-bold text-xs flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-full bg-primary/14 text-primary font-bold text-xs flex items-center justify-center">
                       {post.author.name.slice(0, 2)}
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs font-semibold text-slate-800 leading-none inline-flex items-center gap-1">
+                      <span className="text-xs font-semibold text-foreground leading-none inline-flex items-center gap-1">
                         <span>{post.author.name}</span>
                         <SellerLevelBadge
                           sellerId={post.authorId || post.author.id}
@@ -219,19 +220,19 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
                           size="xs"
                         />
                       </span>
-                      <span className="text-[10px] text-slate-400 leading-tight mt-0.5">
+                      <span className="text-[10px] text-muted-foreground leading-tight mt-0.5">
                         {post.author.role}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs text-slate-500">
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
-                      <MessageSquare className="w-3.5 h-3.5 text-[#008080]" />
+                      <MessageSquare className="w-3.5 h-3.5 text-primary" />
                       <span className="tabular-nums font-semibold">{post.repliesCount}</span>
                     </span>
                     <span className="flex items-center gap-1">
-                      <ThumbsUp className="w-3.5 h-3.5 text-slate-400" />
+                      <ThumbsUp className="w-3.5 h-3.5 text-muted-foreground" />
                       <span className="tabular-nums">{post.likesCount}</span>
                     </span>
                   </div>
@@ -241,19 +242,19 @@ export const MarketFeed: React.FC<MarketFeedProps> = ({
           </div>
 
           {/* Bottom Community banner */}
-          <div className="mt-8 p-4 rounded-xl bg-teal-50 border border-teal-200/60 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3 text-xs text-teal-900">
+          <div className="mt-8 p-4 rounded-xl bg-primary/8 border border-primary/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3 text-xs text-primary">
               <span className="font-bold">Need assistance with custom wholesale pricing or import tariffs?</span>
-              <span className="hidden md:inline text-teal-700">Join our 24/7 dedicated trade forum.</span>
+              <span className="hidden md:inline text-primary">Join our 24/7 dedicated trade forum.</span>
             </div>
-            <button
+            <Button
               type="button"
               onClick={onJoinDiscussion}
-              className="text-xs font-bold text-[#008080] hover:text-[#006666] inline-flex items-center gap-1 cursor-pointer"
+              variant="ghost" size="sm"
             >
               <span>Explore All 1,420 Discussions</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
+              <ArrowRight data-icon="inline-end" />
+            </Button>
           </div>
         </div>
       </div>

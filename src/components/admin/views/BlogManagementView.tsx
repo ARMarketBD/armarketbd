@@ -26,6 +26,12 @@ import { BlogRichTextEditor } from '../BlogRichTextEditor';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Textarea } from '../../ui/textarea';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface BlogManagementViewProps {
   onShowToast: (msg: string) => void;
@@ -317,74 +323,72 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
       <div className="space-y-6 max-w-6xl mx-auto">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
               onClick={handleCancelForm}
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-[#008080] hover:border-[#008080]/40 transition-colors cursor-pointer"
+              variant="outline" size="icon" aria-label="Back to Blog List"
               title="Back to Blog List"
             >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
+              <ArrowLeft />
+            </Button>
             <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 font-display">
+              <h2 className="text-xl sm:text-2xl font-bold text-foreground font-display">
                 {editingBlogId ? 'Edit Blog Post' : 'Add New Blog'}
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Write formatted editorial content, assign category & SEO metadata, and control visibility.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
+            <Button
               type="button"
               onClick={handleCancelForm}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
+              variant="outline"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={handleSaveBlog}
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
             >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {saving ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Save data-icon="inline-start" />}
               <span>{saving ? 'Saving...' : 'Save Blog'}</span>
-            </button>
+            </Button>
           </div>
         </div>
 
         <form onSubmit={handleSaveBlog} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Main Content Column (2/3 width) */}
           <div className="lg:col-span-2 space-y-5">
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5 shadow-2xs">
+            <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-5 shadow-2xs">
               {/* 1. Blog Title */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Blog Title <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-foreground mb-1.5">
+                  Blog Title <span className="text-destructive">*</span>
                 </label>
-                <input
+                <Input
                   type="text"
                   required
                   value={formState.title}
                   onChange={(e) => handleTitleChange(e.target.value)}
                   placeholder="e.g., How to Source Wholesale Products Safely on AR Market BD"
-                  className="w-full px-3.5 py-2.5 text-sm font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15"
                 />
               </div>
 
               {/* 2. Short Description */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Short Description <span className="text-rose-500">*</span>
+                  <label className="block text-xs font-bold text-foreground">
+                    Short Description <span className="text-destructive">*</span>
                   </label>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-muted-foreground">
                     {formState.short_description.length} chars
                   </span>
                 </div>
-                <textarea
+                <Textarea
                   required
                   rows={3}
                   value={formState.short_description}
@@ -392,14 +396,13 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                     setFormState((prev) => ({ ...prev, short_description: e.target.value }))
                   }
                   placeholder="Write a concise summary displayed on the Homepage and Blog cards..."
-                  className="w-full px-3.5 py-2.5 text-sm text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:ring-2 focus:ring-[#008080]/15 resize-y"
                 />
               </div>
 
               {/* 5. Blog Content (Rich Text Editor) */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Blog Content <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-foreground mb-1.5">
+                  Blog Content <span className="text-destructive">*</span>
                 </label>
                 <BlogRichTextEditor
                   value={formState.content_html}
@@ -410,10 +413,10 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
             </div>
 
             {/* SEO Configuration Card */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4 shadow-2xs">
-              <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                <Globe className="w-4 h-4 text-[#008080]" />
-                <h3 className="text-sm font-bold text-slate-900 font-display">
+            <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 space-y-4 shadow-2xs">
+              <div className="flex items-center gap-2 border-b border-border pb-3">
+                <Globe className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-bold text-foreground font-display">
                   Search Engine Optimization (SEO)
                 </h3>
               </div>
@@ -421,8 +424,8 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
               {/* 10. URL Slug */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700">URL Slug</label>
-                  <button
+                  <label className="block text-xs font-bold text-foreground">URL Slug</label>
+                  <Button
                     type="button"
                     onClick={() => {
                       setSlugManuallyEdited(false);
@@ -431,17 +434,17 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                         slug: slugifyBlogTitle(prev.title),
                       }));
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#008080] hover:underline cursor-pointer"
+                    variant="link" size="sm"
                   >
-                    <RefreshCw className="w-3 h-3" />
+                    <RefreshCw data-icon="inline-start" />
                     <span>Regenerate from Title</span>
-                  </button>
+                  </Button>
                 </div>
-                <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden focus-within:border-[#008080] focus-within:ring-2 focus-within:ring-[#008080]/15">
-                  <span className="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs font-mono text-slate-500 shrink-0">
+                <div className="flex items-center rounded-xl border border-border overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/15">
+                  <span className="px-3 py-2.5 bg-muted border-r border-border text-xs font-mono text-muted-foreground shrink-0">
                     /blog/
                   </span>
-                  <input
+                  <Input
                     type="text"
                     value={formState.slug}
                     onChange={(e) => {
@@ -449,7 +452,7 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                       setFormState((prev) => ({ ...prev, slug: e.target.value }));
                     }}
                     placeholder="auto-generated-from-title"
-                    className="w-full px-3 py-2.5 text-xs font-mono text-slate-800 bg-white focus:outline-none"
+                    className="font-mono"
                   />
                 </div>
               </div>
@@ -457,36 +460,34 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
               {/* 8. SEO Title */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700">SEO Title</label>
-                  <span className="text-[11px] text-slate-400">
+                  <label className="block text-xs font-bold text-foreground">SEO Title</label>
+                  <span className="text-[11px] text-muted-foreground">
                     {(formState.seo_title || formState.title).length}/70 recommended
                   </span>
                 </div>
-                <input
+                <Input
                   type="text"
                   value={formState.seo_title}
                   onChange={(e) => setFormState((prev) => ({ ...prev, seo_title: e.target.value }))}
                   placeholder="Optional custom Google search title (defaults to Blog Title)"
-                  className="w-full px-3.5 py-2 text-xs text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                 />
               </div>
 
               {/* 9. Meta Description */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700">Meta Description</label>
-                  <span className="text-[11px] text-slate-400">
+                  <label className="block text-xs font-bold text-foreground">Meta Description</label>
+                  <span className="text-[11px] text-muted-foreground">
                     {(formState.meta_description || formState.short_description).length}/160 recommended
                   </span>
                 </div>
-                <textarea
+                <Textarea
                   rows={2}
                   value={formState.meta_description}
                   onChange={(e) =>
                     setFormState((prev) => ({ ...prev, meta_description: e.target.value }))
                   }
                   placeholder="Optional concise snippet for Google Search results (defaults to Short Description)"
-                  className="w-full px-3.5 py-2 text-xs text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                 />
               </div>
             </div>
@@ -495,46 +496,38 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
           {/* Right Settings Column (1/3 width) */}
           <div className="space-y-5">
             {/* 7. Publish Status & 6. Author Name */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs">
-              <h3 className="text-sm font-bold text-slate-900 font-display border-b border-slate-100 pb-2.5">
+            <div className="bg-card rounded-2xl border border-border p-5 space-y-4 shadow-2xs">
+              <h3 className="text-sm font-bold text-foreground font-display border-b border-border pb-2.5">
                 Publishing Details
               </h3>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold text-foreground mb-1.5">
                   Publish Status
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setFormState((prev) => ({ ...prev, status: 'published' }))}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                      formState.status === 'published'
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
+                    variant="outline"
                   >
                     Published
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
                     onClick={() => setFormState((prev) => ({ ...prev, status: 'unpublished' }))}
-                    className={`py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                      formState.status === 'unpublished'
-                        ? 'bg-amber-50 border-amber-500 text-amber-800'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
+                    variant="outline"
                   >
                     Unpublished
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Author Name <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-foreground mb-1.5">
+                  Author Name <span className="text-destructive">*</span>
                 </label>
-                <input
+                <Input
                   type="text"
                   required
                   value={formState.author_name}
@@ -542,27 +535,26 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                     setFormState((prev) => ({ ...prev, author_name: e.target.value }))
                   }
                   placeholder="e.g., AR Market Editorial Team"
-                  className="w-full px-3.5 py-2 text-xs text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                 />
               </div>
 
               {/* 4. Category + Add New Category */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Category <span className="text-rose-500">*</span>
+                  <label className="block text-xs font-bold text-foreground">
+                    Category <span className="text-destructive">*</span>
                   </label>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setShowAddCategory((v) => !v)}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#008080] hover:underline cursor-pointer"
+                    variant="link" size="sm"
                   >
-                    <FolderPlus className="w-3.5 h-3.5" />
+                    <FolderPlus data-icon="inline-start" />
                     <span>{showAddCategory ? 'Close' : 'Add Category'}</span>
-                  </button>
+                  </Button>
                 </div>
 
-                <select
+                <NativeSelect
                   value={formState.category_id}
                   onChange={(e) => {
                     const selected = categories.find((c) => c.id === e.target.value);
@@ -572,22 +564,22 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                       category_name: selected?.name || prev.category_name,
                     }));
                   }}
-                  className="w-full px-3.5 py-2.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                  className="w-full"
                 >
                   {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
+                    <NativeSelectOption key={cat.id} value={cat.id}>
                       {cat.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
 
                 {showAddCategory && (
-                  <div className="mt-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <label className="block text-[11px] font-bold text-slate-600">
+                  <div className="mt-2.5 p-3 rounded-xl bg-muted border border-border space-y-2">
+                    <label className="block text-[11px] font-bold text-muted-foreground">
                       New Category Name
                     </label>
                     <div className="flex items-center gap-2">
-                      <input
+                      <Input
                         type="text"
                         value={newCategoryName}
                         onChange={(e) => setNewCategoryName(e.target.value)}
@@ -598,16 +590,16 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                           }
                         }}
                         placeholder="e.g., Import Logistics"
-                        className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#008080]"
+                        className="flex-1"
                       />
-                      <button
+                      <Button
                         type="button"
                         onClick={handleAddCategory}
                         disabled={creatingCategory}
-                        className="px-3 py-1.5 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        size="sm"
                       >
                         {creatingCategory ? '...' : 'Add'}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -615,17 +607,17 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
             </div>
 
             {/* 3. Featured Image (16:9 preview + Upload) */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 className="text-sm font-bold text-slate-900 font-display">
+            <div className="bg-card rounded-2xl border border-border p-5 space-y-3 shadow-2xs">
+              <div className="flex items-center justify-between border-b border-border pb-2.5">
+                <h3 className="text-sm font-bold text-foreground font-display">
                   Featured Image
                 </h3>
-                <span className="text-[11px] text-slate-400">16:9 Cover</span>
+                <span className="text-[11px] text-muted-foreground">16:9 Cover</span>
               </div>
 
               {formState.featured_image ? (
                 <div className="space-y-3">
-                  <div className="aspect-video w-full rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                  <div className="aspect-video w-full rounded-xl overflow-hidden border border-border bg-muted">
                     <OptimizedImage
                       src={formState.featured_image}
                       alt={formState.title || 'Featured blog preview'}
@@ -633,22 +625,22 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                     />
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
+                    <Button
                       type="button"
                       onClick={() => featuredFileRef.current?.click()}
                       disabled={uploadingCover}
-                      className="flex-1 py-2 px-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:border-[#008080] hover:text-[#008080] transition-colors cursor-pointer"
+                      variant="outline" className="flex-1"
                     >
                       {uploadingCover ? 'Uploading...' : 'Replace Image'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       onClick={() => setFormState((prev) => ({ ...prev, featured_image: '' }))}
-                      className="p-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      variant="destructive" size="icon" aria-label="Remove Featured Image"
                       title="Remove Featured Image"
                     >
-                      <X className="w-4 h-4" />
-                    </button>
+                      <X />
+                    </Button>
                   </div>
                 </div>
               ) : (
@@ -656,17 +648,17 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                   type="button"
                   onClick={() => featuredFileRef.current?.click()}
                   disabled={uploadingCover}
-                  className="aspect-video w-full rounded-xl border-2 border-dashed border-slate-200 hover:border-[#008080] bg-slate-50/70 hover:bg-teal-50/30 flex flex-col items-center justify-center gap-2 text-slate-500 hover:text-[#008080] transition-colors cursor-pointer p-4 text-center"
+                  className="aspect-video w-full rounded-xl border-2 border-dashed border-border hover:border-primary bg-muted hover:bg-primary/4 flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-primary transition-colors cursor-pointer p-4 text-center"
                 >
                   {uploadingCover ? (
-                    <Loader2 className="w-7 h-7 animate-spin text-[#008080]" />
+                    <Loader2 className="w-7 h-7 animate-spin text-primary" />
                   ) : (
-                    <ImagePlus className="w-7 h-7 text-[#008080]" />
+                    <ImagePlus className="w-7 h-7 text-primary" />
                   )}
                   <span className="text-xs font-bold">
                     {uploadingCover ? 'Uploading Cover Image...' : 'Upload Featured Cover Image'}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-muted-foreground">
                     JPG, PNG, WebP, or AVIF (Recommended 16:9)
                   </span>
                 </button>
@@ -682,22 +674,22 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
             </div>
 
             {/* Bottom Form Actions */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center gap-3 shadow-2xs">
-              <button
+            <div className="bg-card rounded-2xl border border-border p-4 flex items-center gap-3 shadow-2xs">
+              <Button
                 type="button"
                 onClick={handleCancelForm}
-                className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
+                variant="outline" size="lg" className="flex-1"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={saving}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                size="lg" className="flex-1"
               >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {saving ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Save data-icon="inline-start" />}
                 <span>{saving ? 'Saving...' : 'Save Blog'}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </form>
@@ -711,138 +703,122 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-card rounded-2xl border border-border p-5 shadow-2xs">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#008080]/10 text-[#008080] flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-900 font-display">Blog Management</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-xl font-bold text-foreground font-display">Blog Management</h2>
+            <p className="text-xs text-muted-foreground">
               Create, edit, publish, and organize AR Market BD editorial articles.
             </p>
           </div>
         </div>
 
         {canCreate && (
-          <button
+          <Button
             type="button"
             onClick={handleOpenCreateForm}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+            size="lg"
           >
-            <Plus className="w-4 h-4" />
+            <Plus data-icon="inline-start" />
             <span>Add New Blog</span>
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl w-fit">
-          <button
+      <div className="bg-card rounded-2xl border border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div className="flex items-center gap-1.5 bg-muted p-1 rounded-xl w-fit">
+          <Button
             type="button"
             onClick={() => setStatusFilter('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              statusFilter === 'all'
-                ? 'bg-white text-slate-900 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            variant={statusFilter === 'all' ? 'outline' : 'ghost'} size="sm"
           >
             All ({counts.total})
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => setStatusFilter('published')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              statusFilter === 'published'
-                ? 'bg-white text-emerald-700 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            variant={statusFilter === 'published' ? 'outline' : 'ghost'} size="sm"
           >
             Published ({counts.published})
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={() => setStatusFilter('unpublished')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              statusFilter === 'unpublished'
-                ? 'bg-white text-amber-700 shadow-2xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            variant={statusFilter === 'unpublished' ? 'outline' : 'ghost'} size="sm"
           >
             Unpublished ({counts.unpublished})
-          </button>
+          </Button>
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search blogs by title, category, or author..."
-            className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080] focus:bg-white"
+            className="pl-9"
           />
         </div>
       </div>
 
       {/* Uploaded Blogs Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+      <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
         {loading ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
-            <Loader2 className="w-6 h-6 animate-spin text-[#008080]" />
+          <div className="py-16 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+            <Loader2 className="w-6 h-6 animate-spin text-primary" />
             <span className="text-xs font-semibold">Loading uploaded blogs...</span>
           </div>
         ) : filteredBlogs.length === 0 ? (
           <div className="py-16 px-4 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
               <FileText className="w-6 h-6" />
             </div>
-            <h3 className="text-sm font-bold text-slate-900">
+            <h3 className="text-sm font-bold text-foreground">
               {blogs.length === 0 ? 'No blogs created yet' : 'No matching blog posts'}
             </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
               {blogs.length === 0
                 ? 'Click "Add New Blog" to write your first marketplace guide or announcement.'
                 : 'Try adjusting your search query or publish status filter.'}
             </p>
             {blogs.length === 0 && canCreate && (
-              <button
+              <Button
                 type="button"
                 onClick={handleOpenCreateForm}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus data-icon="inline-start" />
                 <span>Add New Blog</span>
-              </button>
+              </Button>
             )}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">Featured Image</th>
-                  <th className="py-3.5 px-4">Blog Title</th>
-                  <th className="py-3.5 px-4">Category</th>
-                  <th className="py-3.5 px-4">Publish Date</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Featured Image</TableHead>
+                  <TableHead>Blog Title</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Publish Date</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {paginatedBlogs.map((blog) => {
                   const isPublished = blog.status === 'published';
                   const isToggling = togglingStatusId === blog.id;
                   return (
-                    <tr
+                    <TableRow
                       key={blog.id}
-                      className={`transition-colors hover:bg-slate-50/80 ${
-                        !isPublished ? 'bg-amber-50/20' : ''
-                      }`}
                     >
-                      <td className="py-3.5 px-4 w-32">
-                        <div className="aspect-video w-28 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
+                      <TableCell className="w-32 whitespace-normal">
+                        <div className="aspect-video w-28 rounded-lg overflow-hidden bg-muted border border-border flex items-center justify-center">
                           {blog.featured_image ? (
                             <OptimizedImage
                               src={blog.featured_image}
@@ -851,56 +827,52 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <FileText className="w-5 h-5 text-slate-300" />
+                            <FileText className="w-5 h-5 text-muted-foreground" />
                           )}
                         </div>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3.5 px-4 max-w-xs">
-                        <p className="font-bold text-slate-900 text-sm line-clamp-1">
+                      <TableCell className="max-w-xs whitespace-normal">
+                        <p className="font-bold text-foreground text-sm line-clamp-1">
                           {blog.title}
                         </p>
-                        <p className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                        <p className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">
                           /blog/{blog.slug}
                         </p>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3.5 px-4 whitespace-nowrap font-semibold text-slate-700">
+                      <TableCell className="whitespace-nowrap font-semibold text-foreground">
                         {blog.category_name}
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
+                      <TableCell className="whitespace-nowrap text-muted-foreground">
                         {blog.published_at ? formatBlogDate(blog.published_at) : '—'}
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <TableCell className="whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1.5 text-xs font-bold ${
-                            isPublished ? 'text-emerald-700' : 'text-amber-700'
+                            isPublished ? 'text-success' : 'text-warning'
                           }`}
                         >
                           <span
                             className={`w-2 h-2 rounded-full ${
-                              isPublished ? 'bg-emerald-500' : 'bg-amber-500'
+                              isPublished ? 'bg-success' : 'bg-warning'
                             }`}
                           />
                           {isPublished ? 'Published' : 'Unpublished'}
                         </span>
-                      </td>
+                      </TableCell>
 
-                      <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                      <TableCell className="whitespace-nowrap text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           {canEdit && (
                             <>
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => handleToggleStatus(blog)}
                                 disabled={isToggling}
-                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 ${
-                                  isPublished
-                                    ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                }`}
+                                variant="outline" size="sm"
                                 title={isPublished ? 'Unpublish Blog' : 'Publish Blog'}
                               >
                                 {isToggling ? (
@@ -911,42 +883,42 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
                                   <Eye className="w-3.5 h-3.5" />
                                 )}
                                 <span>{isPublished ? 'Unpublish' : 'Publish'}</span>
-                              </button>
+                              </Button>
 
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => handleOpenEditForm(blog)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#008080] hover:text-[#008080] text-[11px] font-bold transition-colors cursor-pointer"
+                                variant="outline" size="sm"
                                 title="Edit Blog"
                               >
-                                <Pencil className="w-3.5 h-3.5" />
+                                <Pencil data-icon="inline-start" />
                                 <span>Edit</span>
-                              </button>
+                              </Button>
                             </>
                           )}
 
                           {canDelete && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => setBlogToDelete(blog)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[11px] font-bold transition-colors cursor-pointer"
+                              variant="destructive" size="sm"
                               title="Delete Blog"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 data-icon="inline-start" />
                               <span>Delete</span>
-                            </button>
+                            </Button>
                           )}
 
                           {!canEdit && !canDelete && (
-                            <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                            <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
                           )}
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         <PaginationControl
@@ -964,45 +936,50 @@ export const BlogManagementView: React.FC<BlogManagementViewProps> = ({ onShowTo
 
       {/* Delete Confirmation Modal */}
       {blogToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-6 shadow-2xl space-y-4">
+        <Dialog open onOpenChange={(open) => !open && setBlogToDelete(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-destructive/8 text-destructive flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900 font-display">
+                <DialogTitle className="text-base font-bold text-foreground font-display">
                   Delete Blog Post?
-                </h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                   Are you sure you want to permanently delete{' '}
-                  <span className="font-bold text-slate-900">"{blogToDelete.title}"</span>? This
+                  <span className="font-bold text-foreground">"{blogToDelete.title}"</span>? This
                   action cannot be undone.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setBlogToDelete(null)}
                 disabled={deleting}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                variant="outline"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={handleConfirmDelete}
                 disabled={deleting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                variant="destructive"
               >
                 {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{deleting ? 'Deleting...' : 'Confirm Delete'}</span>
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

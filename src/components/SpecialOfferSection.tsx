@@ -24,6 +24,7 @@ import {
   TimeRemaining,
 } from '../services/specialOfferService';
 import { OptimizedImage } from './OptimizedImage';
+import { Button } from './ui/button';
 
 export interface OfferBannerItem {
   id: string;
@@ -343,7 +344,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
   }
 
   return (
-    <section id="special-offers" className="py-3 sm:py-4 bg-[#f8fafc] border-b border-slate-200/60">
+    <section id="special-offers" className="py-3 sm:py-4 bg-muted border-b border-border">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
         {/* ========================================================================= */}
         {/* MOBILE VIEW: Interactive Carousel Banner Only (Ultra-Slim Format & Aspect Scaling) */}
@@ -353,7 +354,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             onClick={handleBannerClick}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="w-full bg-transparent rounded-2xl relative overflow-hidden shadow-md border border-slate-200/80 cursor-pointer active:scale-[0.99] transition-transform aspect-[3.5/1] sm:aspect-[4/1] min-h-[85px] max-h-[140px] flex flex-col justify-between p-2 sm:p-2.5 select-none"
+            className="w-full bg-transparent rounded-2xl relative overflow-hidden shadow-md border border-border cursor-pointer active:scale-[0.99] transition-transform aspect-[3.5/1] sm:aspect-[4/1] min-h-[85px] max-h-[140px] flex flex-col justify-between p-2 sm:p-2.5 select-none"
           >
             {/* Pure Original Banner Creative Image (Full Aspect Scaling, No Crop / No Clipping) */}
             {activeBanner.image && activeBanner.image.trim() ? (
@@ -365,7 +366,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                 className="absolute inset-0 w-full h-full object-contain object-center transition-all duration-500"
               />
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-[#042f24] via-[#064e3b] to-[#0f766e]" />
+              <div className="absolute inset-0 bg-gradient-to-br from-brand via-brand to-brand-accent" />
             )}
 
             {/* Top Row: Pill Badge (Left) + Countdown Timer (Right) */}
@@ -377,7 +378,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                 {activeBanner.tag}
               </span>
               <div className="flex items-center gap-1 bg-black/75 backdrop-blur-xs px-1.5 sm:px-2 py-0.5 rounded-md border border-white/20 text-[8px] sm:text-[9px] font-mono text-white shadow-xs shrink-0">
-                <span className="text-[7.5px] sm:text-[8px] text-teal-200 font-sans mr-0.5">Ends in</span>
+                <span className="text-[7.5px] sm:text-[8px] text-white/80 font-sans mr-0.5">Ends in</span>
                 {timeLeft.days > 0 && (
                   <span className="font-bold tabular-nums mr-0.5">{timeLeft.days}d</span>
                 )}
@@ -387,23 +388,23 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                 <span>:</span>
                 <span className="font-bold tabular-nums">{formatDigits(timeLeft.minutes)}</span>
                 <span>:</span>
-                <span className="font-bold tabular-nums text-amber-300 animate-pulse">{formatDigits(timeLeft.seconds)}</span>
+                <span className="font-bold tabular-nums text-rating animate-pulse">{formatDigits(timeLeft.seconds)}</span>
               </div>
             </div>
 
             {/* Bottom Row: CTA Button on Right (No Crop, Compact & Fluid) */}
             <div className="flex items-center justify-end relative z-10 pt-0.5 mt-auto">
-              <button
+              <Button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleBannerClick();
                 }}
-                className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-0.5 sm:py-1 text-[9.5px] sm:text-[10.5px] font-extrabold text-white bg-[#0f766e] hover:bg-[#064e3b] active:scale-95 rounded-full shadow-md transition-all cursor-pointer"
+                size="sm"
               >
                 <span>{activeBanner.ctaText || 'Shop Now'}</span>
-                <ArrowRight className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-white" />
-              </button>
+                <ArrowRight data-icon="inline-end" className="sm:w-3 sm:h-3" />
+              </Button>
             </div>
           </div>
 
@@ -416,7 +417,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                   type="button"
                   onClick={() => setCurrentIndex(idx)}
                   className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                    idx === currentIndex ? 'w-5 bg-[#0f766e]' : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                    idx === currentIndex ? 'w-5 bg-primary' : 'w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60'
                   }`}
                   title={`Slide ${idx + 1}`}
                 />
@@ -436,7 +437,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             onMouseLeave={handleMouseLeave}
             onMouseDown={handleMouseDown}
             onMouseUp={handleMouseUp}
-            className={`md:col-span-5 bg-transparent p-3 sm:p-3.5 relative overflow-hidden shadow-md flex flex-col justify-between min-h-[110px] sm:min-h-[118px] lg:min-h-[120px] rounded-2xl border border-slate-200/80 select-none cursor-pointer ${
+            className={`md:col-span-5 bg-transparent p-3 sm:p-3.5 relative overflow-hidden shadow-md flex flex-col justify-between min-h-[110px] sm:min-h-[118px] lg:min-h-[120px] rounded-2xl border border-border select-none cursor-pointer ${
               isMultiple ? 'group' : ''
             }`}
           >
@@ -450,7 +451,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                 className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-500"
               />
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-[#042f24] via-[#064e3b] to-[#0f766e]" />
+              <div className="absolute inset-0 bg-gradient-to-br from-brand via-brand to-brand-accent" />
             )}
 
             {/* Top Row: Badge + Slide counter + Countdown Timer */}
@@ -471,7 +472,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
 
               {/* Countdown Badge */}
               <div className="flex items-center gap-1 bg-black/70 backdrop-blur-xs px-2 py-0.5 rounded-lg border border-white/20 text-[9px] font-mono text-white shadow-xs">
-                <span className="text-[8px] text-teal-200 font-sans mr-0.5">Ends in</span>
+                <span className="text-[8px] text-white/80 font-sans mr-0.5">Ends in</span>
                 {timeLeft.days > 0 && (
                   <span className="font-bold tabular-nums mr-0.5">{timeLeft.days}d</span>
                 )}
@@ -481,7 +482,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                 <span>:</span>
                 <span className="font-bold tabular-nums">{formatDigits(timeLeft.minutes)}</span>
                 <span>:</span>
-                <span className="font-bold tabular-nums text-amber-300 animate-pulse">
+                <span className="font-bold tabular-nums text-rating animate-pulse">
                   {formatDigits(timeLeft.seconds)}
                 </span>
               </div>
@@ -502,8 +503,8 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                       }}
                       className={`h-1.5 rounded-full transition-all cursor-pointer ${
                         idx === currentIndex
-                          ? 'w-4 bg-emerald-400'
-                          : 'w-1.5 bg-white/60 hover:bg-white'
+                          ? 'w-4 bg-success'
+                          : 'w-1.5 bg-card/60 hover:bg-card'
                       }`}
                       title={`Slide ${idx + 1}`}
                     />
@@ -514,44 +515,44 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
               )}
 
               {/* CTA Button */}
-              <button
+              <Button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleBannerClick();
                 }}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1 text-[11px] font-extrabold text-white bg-[#0f766e] hover:bg-[#064e3b] active:scale-95 rounded-full shadow-md transition-all cursor-pointer group/btn"
+                size="xs"
               >
                 <span>{activeBanner.ctaText || 'Shop Now'}</span>
-                <ArrowRight className="w-3 h-3 text-white group-hover/btn:translate-x-0.5 transition-transform" />
-              </button>
+                <ArrowRight data-icon="inline-end" className="group-hover/btn:translate-x-0.5 transition-transform" />
+              </Button>
             </div>
 
             {/* Hover Arrow Controls */}
             {isMultiple && (
               <>
-                <button
+                <Button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handlePrevSlide();
                   }}
-                  className="absolute left-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/60 hover:bg-[#0f766e] text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-xs border border-white/20 cursor-pointer z-20 shadow-sm"
+                  variant="outline" size="icon-xs" aria-label="Previous Offer" className="absolute left-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 z-20 rounded-full"
                   title="Previous Offer"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <button
+                  <ChevronLeft />
+                </Button>
+                <Button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleNextSlide();
                   }}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/60 hover:bg-[#0f766e] text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-xs border border-white/20 cursor-pointer z-20 shadow-sm"
+                  variant="outline" size="icon-xs" aria-label="Next Offer" className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 z-20 rounded-full"
                   title="Next Offer"
                 >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
+                  <ChevronRight />
+                </Button>
               </>
             )}
           </div>
@@ -561,15 +562,15 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
             {dealProducts.map((prod) => {
               const segmentBadge =
                 prod.segment === 'wholesale'
-                  ? { label: 'Wholesale', bg: 'bg-[#0f766e]/10 text-[#0f766e] border-teal-300/80' }
+                  ? { label: 'Wholesale', bg: 'bg-primary/10 text-primary border-primary/30' }
                   : prod.segment === 'import'
-                  ? { label: 'Import', bg: 'bg-[#0f766e]/10 text-[#0f766e] border-teal-300/80' }
-                  : { label: 'Retail', bg: 'bg-[#0f766e]/10 text-[#0f766e] border-teal-300/80' };
+                  ? { label: 'Import', bg: 'bg-primary/10 text-primary border-primary/30' }
+                  : { label: 'Retail', bg: 'bg-primary/10 text-primary border-primary/30' };
 
               return (
                 <div
                   key={prod.id}
-                  className="bg-white rounded-xl sm:rounded-2xl border border-slate-100 hover:border-teal-300 hover:shadow-xs transition-all p-2 flex flex-col justify-between group relative overflow-hidden h-full min-h-[110px] sm:min-h-[118px] lg:min-h-[120px]"
+                  className="bg-card rounded-xl sm:rounded-2xl border border-border hover:border-primary/30 hover:shadow-xs transition-all p-2 flex flex-col justify-between group relative overflow-hidden h-full min-h-[110px] sm:min-h-[118px] lg:min-h-[120px]"
                 >
                   {/* Top Segment Badge */}
                   <div className="flex items-center justify-between gap-1 z-10">
@@ -583,7 +584,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                   {/* Product Image */}
                   <div
                     onClick={() => onQuickView(prod)}
-                    className="h-16 sm:h-18 w-full my-0.5 flex items-center justify-center cursor-pointer overflow-hidden rounded-lg bg-slate-50/20"
+                    className="h-16 sm:h-18 w-full my-0.5 flex items-center justify-center cursor-pointer overflow-hidden rounded-lg bg-muted/50"
                   >
                     {prod.image && prod.image.trim() ? (
                       <OptimizedImage
@@ -593,7 +594,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                         className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (
-                      <Package className="w-6 h-6 text-slate-300" />
+                      <Package className="w-6 h-6 text-muted-foreground" />
                     )}
                   </div>
 
@@ -601,7 +602,7 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
                   <div className="space-y-0.5">
                     <h3
                       onClick={() => onQuickView(prod)}
-                      className="font-bold text-[10px] sm:text-[11px] text-slate-800 group-hover:text-[#0f766e] transition-colors line-clamp-1 leading-tight cursor-pointer"
+                      className="font-bold text-[10px] sm:text-[11px] text-foreground group-hover:text-primary transition-colors line-clamp-1 leading-tight cursor-pointer"
                       title={prod.title}
                     >
                       {prod.title}
@@ -609,17 +610,17 @@ export const SpecialOfferSection: React.FC<SpecialOfferSectionProps> = ({
 
                     {/* Price Row */}
                     <div className="flex items-baseline gap-1">
-                      <span className="text-[10px] sm:text-[11px] font-black text-slate-900 font-mono tabular-nums">
+                      <span className="text-[10px] sm:text-[11px] font-black text-foreground font-mono tabular-nums">
                         ৳ {prod.rawPrice.toLocaleString()}
                       </span>
-                      <span className="text-[8px] sm:text-[9px] font-semibold text-slate-400 line-through font-mono tabular-nums">
+                      <span className="text-[8px] sm:text-[9px] font-semibold text-muted-foreground line-through font-mono tabular-nums">
                         ৳ {prod.rawOriginalPrice.toLocaleString()}
                       </span>
                     </div>
 
                     {/* Red Discount Pill Badge */}
                     <div className="pt-0.5">
-                      <span className="inline-block px-1.5 py-0.2 text-[7px] sm:text-[8px] font-bold bg-rose-500 text-white rounded shadow-2xs">
+                      <span className="inline-block px-1.5 py-0.2 text-[7px] sm:text-[8px] font-bold bg-destructive text-destructive-foreground rounded shadow-2xs">
                         {prod.discountPercent}% OFF
                       </span>
                     </div>

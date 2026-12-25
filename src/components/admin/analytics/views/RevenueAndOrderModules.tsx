@@ -43,6 +43,10 @@ import {
 } from '../AnalyticsShared';
 import { usePagination } from '../../../../hooks/usePagination';
 import PaginationControl from '../../../PaginationControl';
+import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
+import { Input } from '../../../ui/input';
+import { Button } from '../../../ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
 
 // ============================================================================
 // MODULE 3: REVENUE & PROFIT ANALYTICS
@@ -117,8 +121,8 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
   return (
     <div className="space-y-6">
       {/* Strict Accounting Integrity Callout */}
-      <div className="bg-teal-50/70 border border-teal-200 rounded-xl px-4 py-3 flex items-start gap-2.5 text-xs text-slate-700">
-        <ShieldAlert className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+      <div className="bg-primary/6 border border-primary/30 rounded-xl px-4 py-3 flex items-start gap-2.5 text-xs text-foreground">
+        <ShieldAlert className="w-4 h-4 text-primary shrink-0 mt-0.5" />
         <p>
           <strong>Strict Financial Separation:</strong> Total GMV represents gross marketplace order value.{' '}
           <strong>Platform Revenue</strong> includes only Platform Commission, COD Charges, and Platform Fees (Seller proceeds are excluded).{' '}
@@ -181,42 +185,42 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
 
       {/* Revenue Sources & Expenses Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#0F172A]">Revenue Sources Breakdown</h3>
+        <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+          <h3 className="text-sm font-bold text-foreground">Revenue Sources Breakdown</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-              <span className="text-[11px] font-semibold text-slate-500">Platform Commission</span>
-              <p className="text-base font-bold text-[#008080] tabular-nums mt-1">{formatBdt(revSrc.platformCommission)}</p>
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Platform Commission</span>
+              <p className="text-base font-bold text-primary tabular-nums mt-1">{formatBdt(revSrc.platformCommission)}</p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-              <span className="text-[11px] font-semibold text-slate-500">COD Charges</span>
-              <p className="text-base font-bold text-slate-900 tabular-nums mt-1">{formatBdt(revSrc.codCharges)}</p>
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">COD Charges</span>
+              <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(revSrc.codCharges)}</p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-              <span className="text-[11px] font-semibold text-slate-500">Other Charges</span>
-              <p className="text-base font-bold text-slate-900 tabular-nums mt-1">{formatBdt(revSrc.otherCharges)}</p>
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Other Charges</span>
+              <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(revSrc.otherCharges)}</p>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#0F172A]">Expenses Breakdown</h3>
+        <div className="bg-card rounded-xl border border-border p-5 space-y-3">
+          <h3 className="text-sm font-bold text-foreground">Expenses Breakdown</h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-              <span className="text-[11px] font-semibold text-slate-500">Operational</span>
-              <p className="text-base font-bold text-slate-900 tabular-nums mt-1">{formatBdt(expBr.operationalExpenses)}</p>
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Operational</span>
+              <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(expBr.operationalExpenses)}</p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-              <span className="text-[11px] font-semibold text-slate-500">Marketing</span>
-              <p className="text-base font-bold text-slate-900 tabular-nums mt-1">{formatBdt(expBr.marketingExpenses)}</p>
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Marketing</span>
+              <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(expBr.marketingExpenses)}</p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-              <span className="text-[11px] font-semibold text-slate-500">Refunds</span>
-              <p className="text-base font-bold text-rose-600 tabular-nums mt-1">{formatBdt(expBr.refundExpenses)}</p>
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Refunds</span>
+              <p className="text-base font-bold text-destructive tabular-nums mt-1">{formatBdt(expBr.refundExpenses)}</p>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-              <span className="text-[11px] font-semibold text-slate-500">Other</span>
-              <p className="text-base font-bold text-slate-900 tabular-nums mt-1">{formatBdt(expBr.otherExpenses)}</p>
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Other</span>
+              <p className="text-base font-bold text-foreground tabular-nums mt-1">{formatBdt(expBr.otherExpenses)}</p>
             </div>
           </div>
         </div>
@@ -227,7 +231,7 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
         <ChartCard title="Revenue Trend" subtitle="Platform commission & fees over time (৳)" isEmpty={(charts.trend || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.trend || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
@@ -239,7 +243,7 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
         <ChartCard title="Expenses Trend" subtitle="Operational, marketing & refund expenses (৳)" isEmpty={(charts.trend || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={charts.trend || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
@@ -251,7 +255,7 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
         <ChartCard title="Profit / Loss Trend" subtitle="Net Profit trajectory after all deductions (৳)" isEmpty={(charts.trend || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={charts.trend || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
@@ -278,7 +282,7 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
       <ChartCard title="Monthly Profit Comparison" subtitle="Monthly Revenue vs Expenses vs Net Profit (৳)" isEmpty={(charts.monthlyProfitComparison || []).length === 0}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={charts.monthlyProfitComparison || []}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
             <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
             <Tooltip formatter={(v: any) => formatBdt(Number(v))} />
@@ -291,117 +295,115 @@ export const RevenueProfitDetailView: React.FC<RevenueProfitProps> = ({
       </ChartCard>
 
       {/* SQLite Platform Expense Ledger */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-5">
+      <div className="bg-card rounded-xl border border-border p-5 space-y-5">
         <div>
-          <h3 className="text-sm font-bold text-[#0F172A]">Platform Expense Ledger</h3>
-          <p className="text-xs text-[#64748B]">
+          <h3 className="text-sm font-bold text-foreground">Platform Expense Ledger</h3>
+          <p className="text-xs text-info">
             Record operational, marketing, refund, or other platform expenses directly into SQLite to maintain accurate Net Profit.
           </p>
         </div>
 
-        <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end bg-slate-50 p-4 rounded-xl border border-slate-200">
+        <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end bg-muted p-4 rounded-xl border border-border">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Category</label>
-            <select
+            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Category</label>
+            <NativeSelect
               aria-label="Expense category"
               value={category}
               onChange={(e) => setCategory(e.target.value as any)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
+              className="w-full"
             >
-              <option value="operational">Operational</option>
-              <option value="marketing">Marketing</option>
-              <option value="refund">Refund</option>
-              <option value="other">Other</option>
-            </select>
+              <NativeSelectOption value="operational">Operational</NativeSelectOption>
+              <NativeSelectOption value="marketing">Marketing</NativeSelectOption>
+              <NativeSelectOption value="refund">Refund</NativeSelectOption>
+              <NativeSelectOption value="other">Other</NativeSelectOption>
+            </NativeSelect>
           </div>
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Expense Title</label>
-            <input
+            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Expense Title</label>
+            <Input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Facebook Ad Boost, Server Hosting"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
               required
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Amount (৳)</label>
-            <input
+            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Amount (৳)</label>
+            <Input
               type="number"
               min="1"
               step="0.01"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="1500"
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 tabular-nums"
+              className="tabular-nums"
               required
             />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Date (BST)</label>
-            <input
+            <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Date (BST)</label>
+            <Input
               type="date"
               value={expenseDate}
               onChange={(e) => setExpenseDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-800"
               required
             />
           </div>
           <div>
-            <button
+            <Button
               type="submit"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50"
+              className="w-full"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus data-icon="inline-start" />
               <span>{submitting ? 'Saving...' : 'Add Expense'}</span>
-            </button>
+            </Button>
           </div>
         </form>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <th className="py-2.5 px-4 font-semibold">Date</th>
-                <th className="py-2.5 px-4 font-semibold">Category</th>
-                <th className="py-2.5 px-4 font-semibold">Title</th>
-                <th className="py-2.5 px-4 font-semibold">Recorded By</th>
-                <th className="py-2.5 px-4 font-semibold text-right">Amount</th>
-                <th className="py-2.5 px-4 font-semibold text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Title</TableHead>
+                <TableHead>Recorded By</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead className="text-right">Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {expenseLedger.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500">
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
                     No manual platform expenses recorded in this date window.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedExpenseLedger.map((exp, idx) => (
-                  <tr key={`exp-row-${exp.id || 'exp'}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="py-2.5 px-4 tabular-nums text-slate-600">{exp.expense_date}</td>
-                    <td className="py-2.5 px-4 capitalize font-semibold text-slate-700">{exp.category}</td>
-                    <td className="py-2.5 px-4 font-medium text-slate-900">{exp.title}</td>
-                    <td className="py-2.5 px-4 text-slate-500">{exp.created_by || 'Admin'}</td>
-                    <td className="py-2.5 px-4 text-right font-bold tabular-nums text-rose-600">{formatBdt(exp.amount)}</td>
-                    <td className="py-2.5 px-4 text-right">
-                      <button
+                  <TableRow key={`exp-row-${exp.id || 'exp'}-${idx}`}>
+                    <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{exp.expense_date}</TableCell>
+                    <TableCell className="capitalize font-semibold text-foreground whitespace-normal">{exp.category}</TableCell>
+                    <TableCell className="font-medium text-foreground whitespace-normal">{exp.title}</TableCell>
+                    <TableCell className="text-muted-foreground whitespace-normal">{exp.created_by || 'Admin'}</TableCell>
+                    <TableCell className="text-right font-bold tabular-nums text-destructive whitespace-normal">{formatBdt(exp.amount)}</TableCell>
+                    <TableCell className="text-right whitespace-normal">
+                      <Button
                         type="button"
                         onClick={() => handleDeleteExpense(exp.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        variant="ghost" size="icon-sm" aria-label="Delete expense"
                         title="Delete expense"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
+                        <Trash2 />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={expensePagination.page}
@@ -461,17 +463,17 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
 
       {/* Order Type Breakdown */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-600">Retail Orders</span>
-          <span className="text-lg font-bold text-[#008080] tabular-nums">{formatNumber(br.retail)}</span>
+        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+          <span className="text-xs font-semibold text-muted-foreground">Retail Orders</span>
+          <span className="text-lg font-bold text-primary tabular-nums">{formatNumber(br.retail)}</span>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-600">Wholesale Orders</span>
-          <span className="text-lg font-bold text-indigo-600 tabular-nums">{formatNumber(br.wholesale)}</span>
+        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+          <span className="text-xs font-semibold text-muted-foreground">Wholesale Orders</span>
+          <span className="text-lg font-bold text-info tabular-nums">{formatNumber(br.wholesale)}</span>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-600">Import Orders</span>
-          <span className="text-lg font-bold text-amber-600 tabular-nums">{formatNumber(br.import)}</span>
+        <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between">
+          <span className="text-xs font-semibold text-muted-foreground">Import Orders</span>
+          <span className="text-lg font-bold text-warning tabular-nums">{formatNumber(br.import)}</span>
         </div>
       </div>
 
@@ -480,7 +482,7 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
         <ChartCard title="Order Growth" subtitle="Daily order volume trend" isEmpty={(charts.orderGrowth || []).length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={charts.orderGrowth || []}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip />
@@ -506,7 +508,7 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
         <ChartCard title="Order Type Comparison" subtitle="Retail vs Wholesale vs Import order counts" isEmpty={typeChartData.length === 0}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={typeChartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip />
@@ -524,7 +526,7 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
                 successRate: charts.deliverySuccessRateTrend?.[idx]?.rate ?? 0,
               }))}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
               <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
               <Tooltip />
@@ -537,41 +539,41 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
       </div>
 
       {/* Orders Table */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#0F172A]">Order Execution Report</h3>
-            <p className="text-xs text-[#64748B]">Click any Order ID to view full order & shipping details</p>
+            <h3 className="text-sm font-bold text-foreground">Order Execution Report</h3>
+            <p className="text-xs text-info">Click any Order ID to view full order & shipping details</p>
           </div>
-          <span className="text-xs font-semibold text-slate-500 tabular-nums">{rows.length} Orders</span>
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums">{rows.length} Orders</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <th className="py-3 px-4 font-semibold">Order ID</th>
-                <th className="py-3 px-4 font-semibold">Order Type</th>
-                <th className="py-3 px-4 font-semibold">Customer</th>
-                <th className="py-3 px-4 font-semibold">Seller</th>
-                <th className="py-3 px-4 font-semibold text-right">Order Amount</th>
-                <th className="py-3 px-4 font-semibold">Order Date</th>
-                <th className="py-3 px-4 font-semibold">Payment Status</th>
-                <th className="py-3 px-4 font-semibold">Order Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Order ID</TableHead>
+                <TableHead>Order Type</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Seller</TableHead>
+                <TableHead className="text-right">Order Amount</TableHead>
+                <TableHead>Order Date</TableHead>
+                <TableHead>Payment Status</TableHead>
+                <TableHead>Order Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-500">
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center text-muted-foreground whitespace-normal">
                     No orders found for selected filters.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedRows.map((r, idx) => (
-                  <tr key={`ord-row-${r.orderId || 'order'}-${idx}`} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 font-mono font-bold">
-                      <button
+                  <TableRow key={`ord-row-${r.orderId || 'order'}-${idx}`}>
+                    <TableCell className="font-mono font-bold whitespace-normal">
+                      <Button
                         type="button"
                         onClick={() =>
                           onInspect({
@@ -580,23 +582,23 @@ export const OrderAnalyticsDetailView: React.FC<OrderAnalyticsProps> = ({ data, 
                             data: r.rawOrder || r,
                           })
                         }
-                        className="text-[#008080] hover:underline cursor-pointer"
+                        variant="link" size="sm"
                       >
                         #{r.orderId}
-                      </button>
-                    </td>
-                    <td className="py-3 px-4 capitalize text-slate-700">{r.orderType}</td>
-                    <td className="py-3 px-4 text-slate-800">{r.customerName}</td>
-                    <td className="py-3 px-4 text-slate-700">{r.sellerName}</td>
-                    <td className="py-3 px-4 text-right font-bold tabular-nums text-slate-900">{formatBdt(r.orderAmount)}</td>
-                    <td className="py-3 px-4 tabular-nums text-slate-600">{r.orderDate}</td>
-                    <td className="py-3 px-4 text-slate-700">{r.paymentStatus}</td>
-                    <td className="py-3 px-4 capitalize font-semibold text-slate-800">{r.orderStatus}</td>
-                  </tr>
+                      </Button>
+                    </TableCell>
+                    <TableCell className="capitalize text-foreground whitespace-normal">{r.orderType}</TableCell>
+                    <TableCell className="text-foreground whitespace-normal">{r.customerName}</TableCell>
+                    <TableCell className="text-foreground whitespace-normal">{r.sellerName}</TableCell>
+                    <TableCell className="text-right font-bold tabular-nums text-foreground whitespace-normal">{formatBdt(r.orderAmount)}</TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{r.orderDate}</TableCell>
+                    <TableCell className="text-foreground whitespace-normal">{r.paymentStatus}</TableCell>
+                    <TableCell className="capitalize font-semibold text-foreground whitespace-normal">{r.orderStatus}</TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         <PaginationControl
           page={orderPagination.page}

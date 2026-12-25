@@ -15,6 +15,7 @@ import {
 import type { FeedNotificationItem } from '../types/marketplace';
 import { marketFeedApi } from '../services/marketFeedApi';
 import { OptimizedImage } from './OptimizedImage';
+import { Button } from './ui/button';
 
 interface MarketFeedNotificationBellProps {
   userId?: string | null;
@@ -40,23 +41,23 @@ function formatNotifTime(iso?: string): string {
 function getEventIcon(eventType: FeedNotificationItem['eventType']) {
   switch (eventType) {
     case 'like':
-      return <ThumbsUp className="w-3.5 h-3.5 text-[#008080]" />;
+      return <ThumbsUp className="w-3.5 h-3.5 text-primary" />;
     case 'comment':
     case 'reply':
-      return <MessageSquare className="w-3.5 h-3.5 text-sky-600" />;
+      return <MessageSquare className="w-3.5 h-3.5 text-info" />;
     case 'share':
-      return <Share2 className="w-3.5 h-3.5 text-indigo-600" />;
+      return <Share2 className="w-3.5 h-3.5 text-info" />;
     case 'follow':
-      return <UserPlus className="w-3.5 h-3.5 text-emerald-600" />;
+      return <UserPlus className="w-3.5 h-3.5 text-success" />;
     case 'poll_vote':
     case 'poll_ended_creator':
     case 'poll_ended_voter':
-      return <BarChart3 className="w-3.5 h-3.5 text-[#008080]" />;
+      return <BarChart3 className="w-3.5 h-3.5 text-primary" />;
     case 'group_post_interaction':
     case 'group_activity':
-      return <Users className="w-3.5 h-3.5 text-amber-600" />;
+      return <Users className="w-3.5 h-3.5 text-warning" />;
     default:
-      return <Bell className="w-3.5 h-3.5 text-[#008080]" />;
+      return <Bell className="w-3.5 h-3.5 text-primary" />;
   }
 }
 
@@ -158,7 +159,7 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
 
   return (
     <div ref={containerRef} className="relative shrink-0">
-      <button
+      <Button
         type="button"
         aria-label="Market Feed Notifications"
         aria-expanded={isOpen}
@@ -169,79 +170,75 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
           }
           setIsOpen((prev) => !prev);
         }}
-        className={`relative h-8 px-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs ${
-          isOpen
-            ? 'bg-[#008080] text-white border-[#008080]'
-            : 'bg-white text-slate-700 border-slate-200 hover:border-[#008080]/50 hover:text-[#008080]'
-        }`}
+        variant={isOpen ? 'default' : 'outline'} size="sm"
         title="Market Feed Notifications"
       >
-        <Bell className="w-3.5 h-3.5" />
+        <Bell data-icon="inline-start" />
         <span className="hidden md:inline">Feed Alerts</span>
         {unreadCount > 0 && (
           <span
             data-testid="market-feed-notif-badge"
             className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
-              isOpen ? 'bg-white text-[#008080]' : 'bg-[#008080] text-white'
+              isOpen ? 'bg-card text-primary' : 'bg-primary text-primary-foreground'
             }`}
           >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
-      </button>
+      </Button>
 
       {isOpen && (
         <div
           role="dialog"
           aria-label="Market Feed Notification Center"
-          className="absolute right-0 mt-2 w-[320px] sm:w-[370px] bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden"
+          className="absolute right-0 mt-2 w-[320px] sm:w-[370px] bg-card rounded-2xl border border-border shadow-2xl z-50 overflow-hidden"
         >
           {/* Dropdown Header */}
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2 bg-muted">
             <div>
-              <h4 className="text-xs font-extrabold text-slate-900">
+              <h4 className="text-xs font-extrabold text-foreground">
                 Market Feed Notifications
               </h4>
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[10px] text-muted-foreground">
                 Likes, comments, shares, polls, follows &amp; groups
               </p>
             </div>
             <div className="flex items-center gap-1.5">
               {unreadCount > 0 && (
-                <button
+                <Button
                   type="button"
                   onClick={handleMarkAllRead}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#008080] hover:underline cursor-pointer px-1.5 py-0.5 rounded"
+                  variant="link" size="xs"
                 >
-                  <CheckCheck className="w-3.5 h-3.5" />
+                  <CheckCheck data-icon="inline-start" />
                   <span>Mark all read</span>
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
                 aria-label="Close notifications"
                 onClick={() => setIsOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/50 cursor-pointer"
+                variant="ghost" size="icon-xs"
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
+                <X />
+              </Button>
             </div>
           </div>
 
           {/* Notification Items List */}
-          <div className="max-h-[380px] overflow-y-auto custom-scrollbar divide-y divide-slate-100">
+          <div className="max-h-[380px] overflow-y-auto custom-scrollbar divide-y divide-border">
             {isLoading && notifications.length === 0 ? (
-              <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-                <Loader2 className="w-5 h-5 animate-spin text-[#008080]" />
+              <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="w-5 h-5 animate-spin text-primary" />
                 <span>Loading Market Feed alerts...</span>
               </div>
             ) : notifications.length === 0 ? (
               <div className="py-10 px-6 text-center space-y-1.5">
-                <div className="w-10 h-10 rounded-full bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
+                <div className="w-10 h-10 rounded-full bg-primary/8 text-primary flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
-                <p className="text-xs font-bold text-slate-700">No Market Feed notifications yet</p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs font-bold text-foreground">No Market Feed notifications yet</p>
+                <p className="text-[11px] text-muted-foreground">
                   Interactions on your posts, polls, followers, and groups appear here.
                 </p>
               </div>
@@ -253,8 +250,8 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
                   onClick={() => handleNotificationClick(item)}
                   className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer ${
                     item.isRead
-                      ? 'bg-white hover:bg-slate-50'
-                      : 'bg-teal-50/45 hover:bg-teal-50/75'
+                      ? 'bg-card hover:bg-muted'
+                      : 'bg-primary/4 hover:bg-primary/6'
                   }`}
                 >
                   <div className="relative shrink-0 mt-0.5">
@@ -263,14 +260,14 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
                         src={item.actorAvatar}
                         alt={item.actorName || 'Activity'}
                         sizes="36px"
-                        className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                        className="w-9 h-9 rounded-full object-cover border border-border"
                       />
                     ) : (
-                      <div className="w-9 h-9 rounded-full bg-teal-50 border border-teal-200/70 flex items-center justify-center">
+                      <div className="w-9 h-9 rounded-full bg-primary/8 border border-primary/30 flex items-center justify-center">
                         {getEventIcon(item.eventType)}
                       </div>
                     )}
-                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-2xs">
+                    <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-card border border-border flex items-center justify-center shadow-2xs">
                       {getEventIcon(item.eventType)}
                     </span>
                   </div>
@@ -280,20 +277,20 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
                       <span
                         className={`text-[11px] truncate ${
                           item.isRead
-                            ? 'font-semibold text-slate-800'
-                            : 'font-extrabold text-slate-900'
+                            ? 'font-semibold text-foreground'
+                            : 'font-extrabold text-foreground'
                         }`}
                       >
                         {item.title}
                       </span>
                       {!item.isRead && (
-                        <span className="w-2 h-2 rounded-full bg-[#008080] shrink-0" />
+                        <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5 leading-snug">
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
                       {item.body}
                     </p>
-                    <span className="text-[10px] text-slate-400 mt-1 block">
+                    <span className="text-[10px] text-muted-foreground mt-1 block">
                       {formatNotifTime(item.createdAt)}
                     </span>
                   </div>
@@ -304,15 +301,15 @@ export const MarketFeedNotificationBell: React.FC<MarketFeedNotificationBellProp
 
           {/* Load More Footer */}
           {hasMore && nextCursor && (
-            <div className="p-2.5 border-t border-slate-100 bg-slate-50/70 text-center">
-              <button
+            <div className="p-2.5 border-t border-border bg-muted text-center">
+              <Button
                 type="button"
                 disabled={isLoadingMore}
                 onClick={() => loadNotifications(nextCursor)}
-                className="w-full py-1.5 rounded-xl text-[11px] font-bold text-[#008080] hover:bg-teal-50 transition-colors cursor-pointer disabled:opacity-50"
+                variant="ghost" size="sm" className="w-full"
               >
                 {isLoadingMore ? 'Loading more...' : 'Load older notifications'}
-              </button>
+              </Button>
             </div>
           )}
         </div>

@@ -70,6 +70,7 @@ import { uploadOptimizedImage, isSupportedImageFile } from '../services/imageUpl
 import { OptimizedImage } from '../components/OptimizedImage';
 import { InvoiceView } from '../components/InvoiceView';
 import { SellerReviewsView } from '../components/seller/SellerReviewsView';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { PickupReminder, SellerPickupView } from '../components/seller/SellerPickupView';
 import {
   SellerPaymentMethodsView,
@@ -108,6 +109,13 @@ const SELLER_SUPPORT_CATEGORIES: SupportCategoryOption[] = [
   { value: 'General', label: 'General Merchant Support' },
 ];
 import promoBoxImg from '../assets/images/seller_promo_box_1793354552593.jpg';
+import { Button } from '../components/ui/button';
+import { Textarea } from '../components/ui/textarea';
+import { Input } from '../components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { cn } from '../lib/utils';
+import { Dialog, DialogContent, DialogTitle } from '../components/ui/dialog';
+import { Sheet, SheetContent, SheetTitle } from '../components/ui/sheet';
 
 export interface SellerDashboardPageProps {
   onNavigateHome: () => void;
@@ -1122,26 +1130,26 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
     if (isImporterRole) {
       return [
-        { key: 'confirmed', label: 'Confirmed', color: '#008080', dotClass: 'bg-[#008080]', count: getCount('confirmed') },
-        { key: 'import_processing', label: 'Import Processing', color: '#0284C7', dotClass: 'bg-sky-600', count: getCount('import_processing') },
-        { key: 'packing', label: 'Packing', color: '#F59E0B', dotClass: 'bg-amber-500', count: getCount('packing') },
-        { key: 'awaiting_bangladesh_shipment', label: 'Awaiting Bangladesh Shipment', color: '#F97316', dotClass: 'bg-orange-500', count: getCount('awaiting_bangladesh_shipment') },
-        { key: 'ready_for_bangladesh_delivery', label: 'Ready for Bangladesh Delivery', color: '#0D9488', dotClass: 'bg-teal-600', count: getCount('ready_for_bangladesh_delivery') },
-        { key: 'shipped', label: 'Shipped', color: '#8B5CF6', dotClass: 'bg-purple-500', count: getCount('shipped') },
-        { key: 'delivered', label: 'Delivered', color: '#10B981', dotClass: 'bg-emerald-500', count: getCount('delivered') },
-        { key: 'canceled', label: 'Canceled', color: '#EF4444', dotClass: 'bg-rose-500', count: getCount('canceled') },
+        { key: 'confirmed', label: 'Confirmed', color: '#008080', dotClass: 'bg-primary', count: getCount('confirmed') },
+        { key: 'import_processing', label: 'Import Processing', color: '#0284C7', dotClass: 'bg-info', count: getCount('import_processing') },
+        { key: 'packing', label: 'Packing', color: '#F59E0B', dotClass: 'bg-warning', count: getCount('packing') },
+        { key: 'awaiting_bangladesh_shipment', label: 'Awaiting Bangladesh Shipment', color: '#F97316', dotClass: 'bg-warning', count: getCount('awaiting_bangladesh_shipment') },
+        { key: 'ready_for_bangladesh_delivery', label: 'Ready for Bangladesh Delivery', color: '#0D9488', dotClass: 'bg-primary', count: getCount('ready_for_bangladesh_delivery') },
+        { key: 'shipped', label: 'Shipped', color: '#8B5CF6', dotClass: 'bg-info', count: getCount('shipped') },
+        { key: 'delivered', label: 'Delivered', color: '#10B981', dotClass: 'bg-success', count: getCount('delivered') },
+        { key: 'canceled', label: 'Canceled', color: '#EF4444', dotClass: 'bg-destructive', count: getCount('canceled') },
       ];
     }
 
     // Retailer & Wholesaler (7 items)
     return [
-      { key: 'confirmed', label: 'Confirmed', color: '#008080', dotClass: 'bg-[#008080]', count: getCount('confirmed') },
-      { key: 'processing', label: 'Processing', color: '#0284C7', dotClass: 'bg-sky-600', count: getCount('processing') },
-      { key: 'packing', label: 'Packing', color: '#F59E0B', dotClass: 'bg-amber-500', count: getCount('packing') },
-      { key: 'ready_for_shipment', label: 'Ready For Shipment', color: '#0D9488', dotClass: 'bg-teal-600', count: getCount('ready_for_shipment') },
-      { key: 'shipped', label: 'Shipped', color: '#8B5CF6', dotClass: 'bg-purple-500', count: getCount('shipped') },
-      { key: 'delivered', label: 'Delivered', color: '#10B981', dotClass: 'bg-emerald-500', count: getCount('delivered') },
-      { key: 'canceled', label: 'Canceled', color: '#EF4444', dotClass: 'bg-rose-500', count: getCount('canceled') },
+      { key: 'confirmed', label: 'Confirmed', color: '#008080', dotClass: 'bg-primary', count: getCount('confirmed') },
+      { key: 'processing', label: 'Processing', color: '#0284C7', dotClass: 'bg-info', count: getCount('processing') },
+      { key: 'packing', label: 'Packing', color: '#F59E0B', dotClass: 'bg-warning', count: getCount('packing') },
+      { key: 'ready_for_shipment', label: 'Ready For Shipment', color: '#0D9488', dotClass: 'bg-primary', count: getCount('ready_for_shipment') },
+      { key: 'shipped', label: 'Shipped', color: '#8B5CF6', dotClass: 'bg-info', count: getCount('shipped') },
+      { key: 'delivered', label: 'Delivered', color: '#10B981', dotClass: 'bg-success', count: getCount('delivered') },
+      { key: 'canceled', label: 'Canceled', color: '#EF4444', dotClass: 'bg-destructive', count: getCount('canceled') },
     ];
   }, [isImporterRole, sellerOrders, overviewStats.orderStatusCounts]);
 
@@ -1779,43 +1787,43 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   ];
 
   return (
-    <div className={`h-screen overflow-hidden bg-[#F8FAFA] font-sans text-slate-800 flex flex-col ${selectedInvoiceOrder ? 'print:hidden' : ''}`}>
+    <div className={`h-screen overflow-hidden bg-muted/40 font-sans text-foreground flex flex-col ${selectedInvoiceOrder ? 'print:hidden' : ''}`}>
       
       {/* Suspended Account Blocking Modal */}
       {sellerStatus === 'suspended' && (
-        <div className="fixed inset-0 z-50 bg-slate-900/85 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-rose-200 text-center space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto shadow-2xs">
-              <Lock className="w-8 h-8 text-rose-600" />
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-card rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-destructive/30 text-center space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 rounded-2xl bg-destructive/8 text-destructive border border-destructive/20 flex items-center justify-center mx-auto shadow-2xs">
+              <Lock className="w-8 h-8 text-destructive" />
             </div>
             <div>
-              <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 uppercase tracking-widest">
+              <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-destructive/14 text-destructive uppercase tracking-widest">
                 Security Lockout
               </span>
-              <h3 className="text-xl font-black text-slate-900 mt-2 font-display">
+              <h3 className="text-xl font-black text-foreground mt-2 font-display">
                 Seller Account Suspended
               </h3>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Your seller account has been suspended by the AR Market BD authority due to a policy or verification issue. Please contact support or wait until your account is reviewed and reactivated.
             </p>
             <div className="pt-2 flex flex-col gap-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   onShowToast('Support email: support@armarketbd.com | Helpline: +8809612345678');
                 }}
-                className="w-full py-3 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-colors cursor-pointer"
+                size="lg" className="w-full"
               >
                 Contact Support
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={handleLogout}
-                className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                variant="secondary" size="lg" className="w-full"
               >
                 Logout Seller Account
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -1823,39 +1831,39 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
       {/* Seller Profile Locked Popup Modal */}
       {isAccountLocked && isLockModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/85 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-rose-200 text-center space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto shadow-2xs">
-              <Lock className="w-8 h-8 text-rose-600" />
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-card rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-destructive/30 text-center space-y-4 animate-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 rounded-2xl bg-destructive/8 text-destructive border border-destructive/20 flex items-center justify-center mx-auto shadow-2xs">
+              <Lock className="w-8 h-8 text-destructive" />
             </div>
             <div>
-              <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 uppercase tracking-widest">
+              <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-destructive/14 text-destructive uppercase tracking-widest">
                 Authority Restricted
               </span>
-              <h3 className="text-xl font-black text-slate-900 mt-2 font-display">
+              <h3 className="text-xl font-black text-foreground mt-2 font-display">
                 Seller Profile Locked
               </h3>
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Your seller profile is currently locked by the AR Market BD authority. You cannot access seller features until your profile is unlocked. Please contact support or wait for the review to be completed.
             </p>
             <div className="pt-2 flex items-center gap-3">
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   onShowToast('Support email: support@armarketbd.com | Helpline: +880 1711-000000');
                 }}
-                className="flex-1 py-3 bg-[#008080] hover:bg-[#006666] text-white text-xs font-extrabold rounded-xl shadow-md transition-colors cursor-pointer"
+                size="lg" className="flex-1"
               >
                 Contact Support
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={() => setIsLockModalOpen(false)}
-                className="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                variant="secondary" size="lg"
               >
                 Close
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -1863,18 +1871,17 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
       {/* Mobile Off-Canvas Navigation Drawer */}
       {isMobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity animate-in fade-in"
-            onClick={() => setIsMobileDrawerOpen(false)}
-          />
-          {/* Sliding Drawer Container */}
-          <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl flex flex-col justify-between z-50 animate-in slide-in-from-left duration-200 overflow-y-auto p-4">
+        <Sheet open onOpenChange={(open) => !open && setIsMobileDrawerOpen(false)}>
+          <SheetContent
+            side="left"
+            showCloseButton={false}
+            aria-describedby={undefined}
+            className="data-[side=left]:w-72 data-[side=left]:sm:max-w-[85vw] justify-between overflow-y-auto p-4 gap-0 lg:hidden"
+          >
             <div>
               {/* Drawer Brand Header */}
               {dashboardLogoUrl && !dashboardLogoError && (
-                <div className="pb-3 mb-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div className="pb-3 mb-3 border-b border-border flex items-center justify-between gap-2">
                   <img
                     src={dashboardLogoUrl}
                     alt="Platform Dashboard Logo"
@@ -1882,18 +1889,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     onError={() => setDashboardLogoError(true)}
                     className="h-8 w-auto max-w-[175px] object-contain"
                   />
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setIsMobileDrawerOpen(false)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    variant="ghost" size="icon-sm"
                   >
-                    <X className="w-4 h-4" />
-                  </button>
+                    <X />
+                  </Button>
                 </div>
               )}
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-4 border-b border-border">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5 overflow-hidden">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand to-brand-accent flex items-center justify-center text-brand-foreground font-extrabold text-sm shadow-md shadow-primary/20 shrink-0 mt-0.5 overflow-hidden">
                     {user?.avatar && user.avatar.trim() ? (
                       <OptimizedImage src={user.avatar} alt={user?.store_name || 'Logo'} className="w-full h-full object-cover" />
                     ) : (
@@ -1903,37 +1910,37 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     )}
                   </div>
                   <div className="min-w-0 flex flex-col">
-                    <h3 className="font-extrabold text-xs text-slate-900 leading-tight truncate">
+                    <SheetTitle className="font-extrabold text-xs text-foreground leading-tight truncate">
                       {user?.store_name || 'AR Market BD'}
-                    </h3>
-                    <span className="text-[10px] font-semibold text-teal-800 mt-0.5 leading-tight">{portalTitle}</span>
+                    </SheetTitle>
+                    <span className="text-[10px] font-semibold text-primary mt-0.5 leading-tight">{portalTitle}</span>
                     <div className="mt-1">
-                      <button
+                      <Button
                         type="button"
                         onClick={handleCopyShopId}
                         title="Click to copy Shop ID"
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold text-black bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer group shadow-2xs"
+                        variant="outline" size="xs" className="group"
                       >
-                        <span className="text-black font-bold tracking-tight">{effectiveShopId}</span>
-                        <Copy className="w-2.5 h-2.5 text-slate-700 group-hover:text-black shrink-0" />
-                      </button>
+                        <span className="text-foreground font-bold tracking-tight">{effectiveShopId}</span>
+                        <Copy data-icon="inline-end" className="group-hover:text-foreground" />
+                      </Button>
                     </div>
                   </div>
                 </div>
                 {!(dashboardLogoUrl && !dashboardLogoError) && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setIsMobileDrawerOpen(false)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    variant="ghost" size="icon-sm"
                   >
-                    <X className="w-4 h-4" />
-                  </button>
+                    <X />
+                  </Button>
                 )}
               </div>
 
               {/* 12 Navigation Items */}
               <div className="py-3 space-y-1">
-                <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="px-2 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                   Menu Navigation
                 </div>
                 {navigationItems.map((item) => {
@@ -1949,10 +1956,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           setIsMobileDrawerOpen(false);
                           handleLogout();
                         }}
-                        className="w-full flex items-center justify-between p-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer mt-3 border-t border-slate-100"
+                        className="w-full flex items-center justify-between p-2.5 rounded-xl text-xs font-bold text-destructive hover:bg-destructive/8 transition-colors cursor-pointer mt-3 border-t border-border"
                       >
                         <div className="flex items-center gap-2.5">
-                          <IconComp className="w-4 h-4 text-rose-500" />
+                          <IconComp className="w-4 h-4 text-destructive" />
                           <span>{item.label}</span>
                         </div>
                       </button>
@@ -1968,30 +1975,30 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       }}
                       className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                         isActive
-                          ? 'bg-[#008080] text-white shadow-sm font-bold'
+                          ? 'bg-primary text-primary-foreground shadow-sm font-bold'
                           : isLocked
-                          ? 'text-slate-400 bg-slate-50/50 cursor-not-allowed'
-                          : 'text-slate-700 hover:text-[#008080] hover:bg-slate-50'
+                          ? 'text-muted-foreground bg-muted/50 cursor-not-allowed'
+                          : 'text-foreground hover:text-primary hover:bg-muted'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <IconComp
                           className={`w-4 h-4 ${
-                            isActive ? 'text-white' : isLocked ? 'text-slate-400' : 'text-slate-400'
+                            isActive ? 'text-white' : isLocked ? 'text-muted-foreground' : 'text-muted-foreground'
                           }`}
                         />
                         <span>{item.label}</span>
                       </div>
                       {item.key === 'notifications_tab' ? (
                         unreadNotificationsCount > 0 ? (
-                          <span className={`min-w-5 h-5 px-1 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-rose-500'}`}>
+                          <span className={`min-w-5 h-5 px-1 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-destructive'}`}>
                             {unreadNotificationsCount}
                           </span>
                         ) : null
                       ) : isLocked ? (
-                        <Lock className="w-3 h-3 text-amber-500" />
+                        <Lock className="w-3 h-3 text-warning" />
                       ) : item.key === 'kyc' ? (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-teal-100 text-teal-800 uppercase">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded font-extrabold bg-primary/14 text-primary uppercase">
                           {sellerStatus === 'approved' ? 'APPROVED' : sellerStatus}
                         </span>
                       ) : null}
@@ -2002,32 +2009,32 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
 
             {/* Drawer Footer Storefront Link */}
-            <div className="pt-3 border-t border-slate-100">
-              <button
+            <div className="pt-3 border-t border-border">
+              <Button
                 type="button"
                 onClick={() => {
                   setIsMobileDrawerOpen(false);
                   onNavigateHome();
                 }}
-                className="w-full py-2.5 px-3 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 rounded-xl border border-[#008080]/20 flex items-center justify-center gap-2 cursor-pointer"
+                variant="outline" size="lg" className="w-full"
               >
-                <ShoppingBag className="w-4 h-4" />
+                <ShoppingBag data-icon="inline-start" />
                 <span>Visit Storefront</span>
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </SheetContent>
+        </Sheet>
       )}
 
       {/* Main Container Layout */}
       <div className="flex-1 w-full max-w-full px-4 sm:px-6 lg:px-8 py-3 sm:py-4 lg:py-5 flex flex-col lg:flex-row gap-4 sm:gap-6 h-full min-h-0 overflow-hidden">
         
         {/* ================= LEFT SIDEBAR (12 Items) Desktop ================= */}
-        <aside className="hidden lg:flex w-72 shrink-0 bg-white border border-slate-200/90 rounded-3xl shadow-xs overflow-hidden flex-col h-full p-4">
+        <aside className="hidden lg:flex w-72 shrink-0 bg-card border border-border rounded-3xl shadow-xs overflow-hidden flex-col h-full p-4">
           
           {/* Top Platform Brand Logo (when custom Dashboard Logo is configured) */}
           {dashboardLogoUrl && !dashboardLogoError && (
-            <div className="px-2 pb-3 mb-2 border-b border-slate-100 flex items-center shrink-0">
+            <div className="px-2 pb-3 mb-2 border-b border-border flex items-center shrink-0">
               <img
                 src={dashboardLogoUrl}
                 alt="Platform Dashboard Logo"
@@ -2040,7 +2047,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
           {/* Top Brand Monogram & Name */}
           <div className="flex items-start gap-3 px-2 py-2 mb-3 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#005B5B] to-[#008080] flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-[#008080]/20 shrink-0 mt-0.5 overflow-hidden">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand to-brand-accent flex items-center justify-center text-brand-foreground font-extrabold text-sm shadow-md shadow-primary/20 shrink-0 mt-0.5 overflow-hidden">
               {user?.avatar && user.avatar.trim() ? (
                 <OptimizedImage src={user.avatar} alt={user?.store_name || 'Logo'} className="w-full h-full object-cover" />
               ) : (
@@ -2051,7 +2058,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
             <div className="min-w-0 flex-1 flex flex-col">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="font-extrabold text-sm text-slate-900 tracking-tight leading-tight truncate">
+                <h1 className="font-extrabold text-sm text-foreground tracking-tight leading-tight truncate">
                   {user?.store_name || 'AR Market BD'}
                 </h1>
                 <SellerLevelBadge
@@ -2062,26 +2069,26 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   size="sm"
                 />
               </div>
-              <span className="text-[10px] text-teal-800 font-semibold mt-0.5 leading-tight">
+              <span className="text-[10px] text-primary font-semibold mt-0.5 leading-tight">
                 {portalTitle}
               </span>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <button
+                <Button
                   type="button"
                   onClick={handleCopyShopId}
                   title="Click to copy Shop ID"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold text-black bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer group shadow-2xs"
+                  variant="outline" size="sm" className="group"
                 >
-                  <span className="text-black font-bold tracking-tight">{effectiveShopId}</span>
-                  <Copy className="w-2.5 h-2.5 text-slate-700 group-hover:text-black shrink-0" />
-                </button>
+                  <span className="text-foreground font-bold tracking-tight">{effectiveShopId}</span>
+                  <Copy data-icon="inline-end" className="group-hover:text-foreground" />
+                </Button>
                 {(user?.is_verified || sellerLevelProgress?.kyc_verified) && (
                   <span
                     data-testid="seller-private-kyc-badge"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-success/8 text-success border border-success/30"
                     title="KYC Verification is strictly private to your Seller Dashboard and Admin Panel"
                   >
-                    <BadgeCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                    <BadgeCheck className="w-3 h-3 text-success shrink-0" />
                     <span>KYC Verified</span>
                   </span>
                 )}
@@ -2098,14 +2105,14 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
               if (item.isAction) {
                 return (
-                  <button
+                  <Button
                     key={item.key}
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer mt-1"
+                    variant="destructive" size="lg" className="w-full mt-1"
                   >
-                    <IconComp className="w-4 h-4 text-rose-500 shrink-0" />
+                    <IconComp data-icon="inline-start" />
                     <span>{item.label}</span>
-                  </button>
+                  </Button>
                 );
               }
 
@@ -2115,16 +2122,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   onClick={() => handleTabClick(item.key, isLocked)}
                   className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer group ${
                     isActive
-                      ? 'bg-[#008080] text-white shadow-sm shadow-[#008080]/30 font-bold'
+                      ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30 font-bold'
                       : isLocked
-                      ? 'text-slate-400 bg-slate-50/50 hover:bg-slate-100/80 cursor-not-allowed'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'text-muted-foreground bg-muted/50 hover:bg-muted cursor-not-allowed'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <IconComp
                       className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-white' : isLocked ? 'text-slate-400' : 'text-slate-400 group-hover:text-slate-700'
+                        isActive ? 'text-white' : isLocked ? 'text-muted-foreground' : 'text-muted-foreground group-hover:text-foreground'
                       }`}
                     />
                     <span className="truncate">{item.label}</span>
@@ -2132,21 +2139,21 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                   {item.key === 'notifications_tab' ? (
                     unreadNotificationsCount > 0 ? (
-                      <span className={`min-w-5 h-5 px-1 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-rose-500'}`}>
+                      <span className={`min-w-5 h-5 px-1 rounded-full text-white text-[10px] font-extrabold flex items-center justify-center shrink-0 ${isActive ? 'bg-white/30 text-white' : 'bg-destructive'}`}>
                         {unreadNotificationsCount}
                       </span>
                     ) : null
                   ) : isLocked ? (
-                    <span className="p-1 rounded-md bg-amber-100/80 text-amber-800 text-[9px] font-bold flex items-center gap-1">
-                      <Lock className="w-3 h-3 text-amber-600" />
+                    <span className="p-1 rounded-md bg-warning/11 text-warning text-[9px] font-bold flex items-center gap-1">
+                      <Lock className="w-3 h-3 text-warning" />
                       <span>Locked</span>
                     </span>
                   ) : item.key === 'kyc' ? (
                     <span
                       className={`px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 uppercase tracking-wider ${
                         sellerStatus === 'approved'
-                          ? (isActive ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700')
-                          : 'bg-amber-100 text-amber-700'
+                          ? (isActive ? 'bg-white/20 text-white' : 'bg-success/14 text-success')
+                          : 'bg-warning/14 text-warning'
                       }`}
                     >
                       {sellerStatus === 'approved' ? 'APPROVED' : sellerStatus.toUpperCase()}
@@ -2158,8 +2165,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           </div>
 
           {/* Bottom Card: "Grow Together" with Organic Waves */}
-          <div className="relative mt-3 overflow-hidden rounded-2xl bg-gradient-to-b from-[#F2FBF9] to-[#E4F5F1] border border-teal-100/60 p-4 shrink-0">
-            <h4 className="font-serif italic font-bold text-base text-slate-800">
+          <div className="relative mt-3 overflow-hidden rounded-2xl bg-gradient-to-b from-muted to-muted border border-primary/20 p-4 shrink-0">
+            <h4 className="font-serif italic font-bold text-base text-foreground">
               Grow Together”
             </h4>
             {dashboardLogoUrl && !dashboardLogoError ? (
@@ -2173,21 +2180,21 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 />
               </div>
             ) : (
-              <p className="text-xs font-bold text-slate-700 mt-1">AR Market BD</p>
+              <p className="text-xs font-bold text-foreground mt-1">AR Market BD</p>
             )}
-            <p className="text-[10px] text-slate-500 leading-tight mt-0.5">Your Success, Our Priority</p>
+            <p className="text-[10px] text-muted-foreground leading-tight mt-0.5">Your Success, Our Priority</p>
 
             {/* Organic Teal Waves Graphic */}
             <div className="mt-2 -mx-4 -mb-4">
               <svg viewBox="0 0 200 60" className="w-full h-12 block" preserveAspectRatio="none">
                 <path
                   d="M0 35 Q 50 15, 100 30 T 200 20 L 200 60 L 0 60 Z"
-                  fill="#0D9488"
+                  fill="var(--primary)"
                   opacity="0.85"
                 />
                 <path
                   d="M0 45 Q 60 25, 120 40 T 200 30 L 200 60 L 0 60 Z"
-                  fill="#005656"
+                  fill="var(--primary)"
                 />
               </svg>
             </div>
@@ -2199,17 +2206,17 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           
           {/* Top Header Bar */}
-          <header className="bg-white rounded-3xl border border-slate-200/90 px-4 sm:px-6 py-2.5 mb-3 sm:mb-4 flex items-center justify-between gap-4 shadow-xs shrink-0">
+          <header className="bg-card rounded-3xl border border-border px-4 sm:px-6 py-2.5 mb-3 sm:mb-4 flex items-center justify-between gap-4 shadow-xs shrink-0">
             {/* Mobile Hamburger Menu & Logo */}
             <div className="flex items-center gap-3 lg:hidden">
-              <button
+              <Button
                 type="button"
                 onClick={() => setIsMobileDrawerOpen(true)}
-                className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 cursor-pointer"
+                variant="ghost" size="icon"
                 aria-label="Open Navigation Menu"
               >
-                <Menu className="w-5 h-5 text-slate-800" />
-              </button>
+                <Menu />
+              </Button>
               <div className="flex items-center gap-2 min-w-0">
                 {dashboardLogoUrl && !dashboardLogoError && (
                   <img
@@ -2220,7 +2227,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     className="h-7 w-auto max-w-[115px] object-contain shrink-0"
                   />
                 )}
-                <div className="w-8 h-8 rounded-lg bg-[#008080] flex items-center justify-center text-white font-extrabold text-xs shrink-0 overflow-hidden">
+                <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground font-extrabold text-xs shrink-0 overflow-hidden">
                   {user?.avatar && user.avatar.trim() ? (
                     <OptimizedImage src={user.avatar} alt="Logo" className="w-full h-full object-cover" />
                   ) : (
@@ -2228,18 +2235,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   )}
                 </div>
                 <div className="leading-tight min-w-0 flex flex-col">
-                  <span className="font-extrabold text-xs text-slate-900 block truncate">{user?.store_name || 'AR Market BD'}</span>
-                  <span className="text-[9px] text-teal-800 font-semibold leading-tight">{portalTitle}</span>
+                  <span className="font-extrabold text-xs text-foreground block truncate">{user?.store_name || 'AR Market BD'}</span>
+                  <span className="text-[9px] text-primary font-semibold leading-tight">{portalTitle}</span>
                   <div className="mt-0.5">
-                    <button
+                    <Button
                       type="button"
                       onClick={handleCopyShopId}
                       title="Click to copy Shop ID"
-                      className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[8.5px] font-mono font-bold text-black bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors cursor-pointer group shadow-2xs"
+                      variant="outline" size="sm" className="group"
                     >
-                      <span className="text-black font-bold tracking-tight">{effectiveShopId}</span>
-                      <Copy className="w-2 h-2 text-slate-700 group-hover:text-black shrink-0" />
-                    </button>
+                      <span className="text-foreground font-bold tracking-tight">{effectiveShopId}</span>
+                      <Copy data-icon="inline-end" className="group-hover:text-foreground" />
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -2250,47 +2257,48 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
             {/* Right Controls: Notifications & Profile Pill */}
             <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+              <ThemeToggle />
               {/* Notification Bell */}
               <div className="relative">
-                <button
+                <Button
                   type="button"
                   onClick={() => setIsNotificationsOpen((prev) => !prev)}
-                  className="p-2.5 rounded-full hover:bg-slate-100 text-slate-600 relative transition-colors cursor-pointer"
+                  variant="ghost" size="icon-lg" className="relative"
                   title="Notifications"
                 >
-                  <Bell className="w-4 h-4 text-slate-600" />
+                  <Bell />
                   {unreadNotificationsCount > 0 && (
-                    <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                    <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-destructive text-destructive-foreground text-[9px] font-extrabold flex items-center justify-center ring-2 ring-destructive-foreground">
                       {unreadNotificationsCount}
                     </span>
                   )}
-                </button>
+                </Button>
 
                 {/* Popover */}
                 {isNotificationsOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsNotificationsOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-4 z-50 animate-in fade-in duration-150">
-                      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                        <h4 className="font-extrabold text-xs text-slate-900">Notifications</h4>
+                    <div className="absolute right-0 mt-2 w-80 bg-card rounded-2xl shadow-xl border border-border p-4 z-50 animate-in fade-in duration-150">
+                      <div className="flex items-center justify-between pb-3 border-b border-border">
+                        <h4 className="font-extrabold text-xs text-foreground">Notifications</h4>
                         <div className="flex items-center gap-2">
                           {unreadNotificationsCount > 0 && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleMarkSellerNotificationsRead()}
-                              className="text-[10px] font-bold text-[#008080] hover:underline cursor-pointer"
+                              variant="link" size="sm"
                             >
                               Mark all read
-                            </button>
+                            </Button>
                           )}
-                          <span className="text-[10px] font-bold text-[#008080] bg-[#008080]/10 px-2 py-0.5 rounded-md">
+                          <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
                             Real-time
                           </span>
                         </div>
                       </div>
                       <div className="py-2 space-y-2 max-h-64 overflow-y-auto">
                         {notifications.length === 0 ? (
-                          <div className="py-6 text-center text-xs text-slate-400">
+                          <div className="py-6 text-center text-xs text-muted-foreground">
                             No notifications at this time.
                           </div>
                         ) : (
@@ -2319,36 +2327,36 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 className={`p-2.5 rounded-xl border text-xs space-y-1 cursor-pointer transition-colors ${
                                   isStockAlert
                                     ? n.category === 'out_of_stock'
-                                      ? 'bg-rose-50/70 border-rose-200 hover:bg-rose-50'
-                                      : 'bg-amber-50/80 border-amber-200 hover:bg-amber-50'
+                                      ? 'bg-destructive/6 border-destructive/30 hover:bg-destructive/8'
+                                      : 'bg-warning/6 border-warning/30 hover:bg-warning/8'
                                     : isDeductionAlert
-                                    ? 'bg-amber-50/60 border-amber-200 hover:bg-amber-50'
+                                    ? 'bg-warning/5 border-warning/30 hover:bg-warning/8'
                                     : n.read
-                                    ? 'bg-slate-50 border-slate-100'
-                                    : 'bg-teal-50/60 border-teal-200/80'
+                                    ? 'bg-muted border-border'
+                                    : 'bg-primary/5 border-primary/30'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
+                                <div className="flex items-center justify-between gap-2 font-bold text-foreground">
                                   <span className="truncate">{n.title}</span>
-                                  <span className="text-[9px] font-normal text-slate-400 shrink-0">{n.time}</span>
+                                  <span className="text-[9px] font-normal text-muted-foreground shrink-0">{n.time}</span>
                                 </div>
-                                <p className="text-[11px] text-slate-600 leading-snug">{n.message}</p>
+                                <p className="text-[11px] text-muted-foreground leading-snug">{n.message}</p>
                                 {isStockAlert && n.product_id && (
                                   <div className="pt-1 flex items-center justify-between">
-                                    <span className="text-[10px] font-bold text-amber-800">
+                                    <span className="text-[10px] font-bold text-warning">
                                       Click to update stock
                                     </span>
-                                    <span className="text-[10px] font-extrabold text-[#008080]">
+                                    <span className="text-[10px] font-extrabold text-primary">
                                       Update Stock &rarr;
                                     </span>
                                   </div>
                                 )}
                                 {isDeductionAlert && (
                                   <div className="pt-1 flex items-center justify-between">
-                                    <span className="text-[10px] font-bold text-amber-800">
+                                    <span className="text-[10px] font-bold text-warning">
                                       {n.invoice_number ? `Invoice ${n.invoice_number}` : 'Deduction Ledger'}
                                     </span>
-                                    <span className="text-[10px] font-extrabold text-[#008080]">
+                                    <span className="text-[10px] font-extrabold text-primary">
                                       View / Download Invoice &rarr;
                                     </span>
                                   </div>
@@ -2369,9 +2377,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   type="button"
                   aria-label="Open profile menu"
                   onClick={() => setIsProfileDropdownOpen((prev) => !prev)}
-                  className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 hover:border-[#008080]/40 bg-slate-50/80 hover:bg-slate-100 transition-all cursor-pointer"
+                  className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-border hover:border-primary/40 bg-muted hover:bg-muted transition-all cursor-pointer"
                 >
-                  <div className="w-7 h-7 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-teal-600/30">
+                  <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-primary/30">
                     {user?.avatar && user.avatar.trim() ? (
                       <OptimizedImage src={user.avatar} alt={user?.store_name || user?.name || 'Avatar'} className="w-full h-full object-cover" />
                     ) : (
@@ -2379,23 +2387,23 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     )}
                   </div>
                   <div className="text-left hidden sm:block">
-                    <p className="text-xs font-bold text-slate-800 leading-none">
+                    <p className="text-xs font-bold text-foreground leading-none">
                       {user?.store_name || user?.name || 'Elena Rostova'}
                     </p>
-                    <p className="text-[10px] text-slate-400 font-medium leading-tight mt-0.5">
+                    <p className="text-[10px] text-muted-foreground font-medium leading-tight mt-0.5">
                       {businessType || 'Retailer'}
                     </p>
                   </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
+                  <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
                 </button>
 
                 {/* Dropdown */}
                 {isProfileDropdownOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsProfileDropdownOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in duration-150">
-                      <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-[#008080] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-teal-600/30">
+                    <div className="absolute right-0 mt-2 w-60 bg-card rounded-2xl shadow-xl border border-border py-2 z-50 animate-in fade-in duration-150">
+                      <div className="px-4 py-2.5 border-b border-border flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs overflow-hidden shrink-0 border border-primary/30">
                           {user?.avatar && user.avatar.trim() ? (
                             <OptimizedImage src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
                           ) : (
@@ -2403,11 +2411,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-slate-900 truncate">{user?.store_name || user?.name || 'Elena Rostova'}</p>
-                          <p className="text-[10px] text-slate-400 truncate">{user?.email || 'elena.rostova@armarketbd.com'}</p>
+                          <p className="text-xs font-bold text-foreground truncate">{user?.store_name || user?.name || 'Elena Rostova'}</p>
+                          <p className="text-[10px] text-muted-foreground truncate">{user?.email || 'elena.rostova@armarketbd.com'}</p>
                         </div>
                       </div>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => {
                           setIsProfileDropdownOpen(false);
@@ -2419,45 +2427,45 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             window.dispatchEvent(new PopStateEvent('popstate'));
                           }
                         }}
-                        className="w-full text-left px-4 py-2 text-xs font-semibold text-[#008080] hover:bg-teal-50/70 flex items-center gap-2 cursor-pointer"
+                        variant="ghost" className="w-full justify-start"
                       >
-                        <Eye className="w-3.5 h-3.5 text-[#008080]" />
+                        <Eye data-icon="inline-start" />
                         <span>View Profile</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
                         onClick={() => {
                           setIsProfileDropdownOpen(false);
                           setActiveTab('profile');
                         }}
-                        className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                        variant="ghost" className="w-full justify-start"
                       >
-                        <User className="w-3.5 h-3.5 text-slate-400" />
+                        <User data-icon="inline-start" />
                         <span>Shop Profile Settings</span>
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
                         onClick={() => {
                           setIsProfileDropdownOpen(false);
                           onNavigateHome();
                         }}
-                        className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                        variant="ghost" className="w-full justify-start"
                       >
-                        <Store className="w-3.5 h-3.5 text-slate-400" />
+                        <Store data-icon="inline-start" />
                         <span>Visit Marketplace Store</span>
-                      </button>
-                      <div className="border-t border-slate-100 mt-1 pt-1">
-                        <button
+                      </Button>
+                      <div className="border-t border-border mt-1 pt-1">
+                        <Button
                           type="button"
                           onClick={() => {
                             setIsProfileDropdownOpen(false);
                             handleLogout();
                           }}
-                          className="w-full text-left px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                          variant="destructive" className="w-full justify-start"
                         >
-                          <LogOut className="w-3.5 h-3.5 text-rose-500" />
+                          <LogOut data-icon="inline-start" />
                           <span>Logout</span>
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </>
@@ -2471,33 +2479,33 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           
           {/* Seller Profile Locked Alert Banner */}
           {isAccountLocked && (
-            <div className="mb-6 p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs animate-in fade-in">
+            <div className="mb-6 p-4 rounded-2xl bg-destructive/8 border-2 border-destructive/30 text-destructive flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs animate-in fade-in">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-rose-100 text-rose-600 shrink-0">
+                <div className="p-2.5 rounded-xl bg-destructive/14 text-destructive shrink-0">
                   <Lock className="w-5 h-5" />
                 </div>
                 <div>
                   <h4 className="font-black text-sm">Seller Profile Locked</h4>
-                  <p className="text-xs text-rose-700 mt-0.5">
+                  <p className="text-xs text-destructive mt-0.5">
                     Your seller profile is currently locked by the AR Market BD authority. You cannot access seller features until your profile is unlocked. Please contact support or wait for the review to be completed.
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                <button
+                <Button
                   type="button"
                   onClick={() => setIsLockModalOpen(true)}
-                  className="px-3.5 py-1.5 text-xs font-bold bg-white hover:bg-rose-100/50 text-rose-700 border border-rose-300 rounded-xl cursor-pointer"
+                  variant="outline" size="sm"
                 >
                   View Details
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   onClick={() => onShowToast('Support email: support@armarketbd.com | Helpline: +880 1711-000000')}
-                  className="px-3.5 py-1.5 text-xs font-extrabold bg-[#008080] hover:bg-[#006666] text-white rounded-xl shadow-xs cursor-pointer"
+                  size="sm"
                 >
                   Contact Support
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -2507,52 +2515,52 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             <div className="space-y-8">
               
               {/* Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
                 <div>
                   <div className="flex items-center gap-2 mb-2 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#008080]/10 text-[#008080] border border-[#008080]/20 uppercase tracking-wider">
-                      <BadgeCheck className="w-3.5 h-3.5 text-[#008080]" />
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
+                      <BadgeCheck className="w-3.5 h-3.5 text-primary" />
                       <span>Merchant Verification Portal</span>
                     </div>
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-extrabold bg-slate-900 text-teal-300 border border-teal-500/30 shadow-2xs">
-                      <Store className="w-3 h-3 text-teal-400" />
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-extrabold bg-foreground text-background/85 border border-primary/30 shadow-2xs">
+                      <Store className="w-3 h-3 text-background/85" />
                       <span>Shop ID: {shopId}</span>
                     </div>
                   </div>
-                  <h1 className="text-2xl font-bold text-slate-900 font-display">
+                  <h1 className="text-2xl font-bold text-foreground font-display">
                     KYC Verification Center
                   </h1>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Upload official government identity documents to activate your {businessType} seller account (Shop ID: <strong className="font-mono text-slate-800">{shopId}</strong>).
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Upload official government identity documents to activate your {businessType} seller account (Shop ID: <strong className="font-mono text-foreground">{shopId}</strong>).
                   </p>
                 </div>
 
                 {/* Status Indicator Card */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 shrink-0 text-center min-w-[200px]">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                <div className="p-4 rounded-2xl bg-muted border border-border shrink-0 text-center min-w-[200px]">
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1">
                     Verification Status
                   </span>
                   {sellerStatus === 'unverified' && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">
-                      <Lock className="w-3.5 h-3.5 text-rose-600" />
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-destructive/14 text-destructive">
+                      <Lock className="w-3.5 h-3.5 text-destructive" />
                       <span>UNVERIFIED</span>
                     </div>
                   )}
                   {sellerStatus === 'pending' && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">
-                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-warning/14 text-warning">
+                      <Clock className="w-3.5 h-3.5 text-warning" />
                       <span>PENDING VERIFICATION</span>
                     </div>
                   )}
                   {sellerStatus === 'approved' && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-success/14 text-success">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                       <span>APPROVED & UNLOCKED</span>
                     </div>
                   )}
                   {sellerStatus === 'rejected' && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800">
-                      <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-destructive/14 text-destructive">
+                      <XCircle className="w-3.5 h-3.5 text-destructive" />
                       <span>REJECTED</span>
                     </div>
                   )}
@@ -2561,30 +2569,30 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
               {/* Status Banners & Conditional Form Visibility */}
               {sellerStatus === 'pending' && (
-                <div className="bg-amber-50 border border-amber-200 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-sm my-4">
-                  <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto shadow-2xs">
-                    <Clock className="w-8 h-8 text-amber-600 animate-pulse" />
+                <div className="bg-warning/8 border border-warning/30 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-sm my-4">
+                  <div className="w-16 h-16 rounded-2xl bg-warning/14 text-warning flex items-center justify-center mx-auto shadow-2xs">
+                    <Clock className="w-8 h-8 text-warning animate-pulse" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-amber-200/80 text-amber-900 uppercase tracking-widest">
+                    <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-warning/18 text-warning uppercase tracking-widest">
                       Pending Verification
                     </span>
-                    <h3 className="text-lg font-black text-slate-900 mt-2 font-display">
+                    <h3 className="text-lg font-black text-foreground mt-2 font-display">
                       Under Authority Review
                     </h3>
                   </div>
-                  <p className="text-xs text-amber-900 leading-relaxed max-w-lg mx-auto font-medium">
+                  <p className="text-xs text-warning leading-relaxed max-w-lg mx-auto font-medium">
                     Your KYC has been submitted successfully. Our authority will review your documents and approve your seller account after verification.
                   </p>
                 </div>
               )}
 
               {sellerStatus === 'need_docs' && (
-                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1 flex items-start gap-3 my-4">
-                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="p-4 rounded-2xl bg-warning/8 border border-warning/30 text-warning text-xs space-y-1 flex items-start gap-3 my-4">
+                  <AlertCircle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
                   <div>
                     <h4 className="font-bold">Additional Documents Required</h4>
-                    <p className="text-amber-800 text-[11px] mt-0.5">
+                    <p className="text-warning text-[11px] mt-0.5">
                       The authority requested additional documents or corrections. Please update your KYC submission below and re-submit.
                     </p>
                   </div>
@@ -2592,11 +2600,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               )}
 
               {sellerStatus === 'rejected' && (
-                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-1 flex items-start gap-3 my-4">
-                  <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                <div className="p-4 rounded-2xl bg-destructive/8 border border-destructive/30 text-destructive text-xs space-y-1 flex items-start gap-3 my-4">
+                  <XCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
                   <div>
                     <h4 className="font-bold">KYC Verification Rejected</h4>
-                    <p className="text-rose-800 text-[11px] mt-0.5">
+                    <p className="text-destructive text-[11px] mt-0.5">
                       Your previous submission was not approved. Please review your documents, make corrections, and submit again.
                     </p>
                   </div>
@@ -2604,11 +2612,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               )}
 
               {sellerStatus === 'approved' && (
-                <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200 text-teal-900 text-xs space-y-1 flex items-start gap-3 my-4">
-                  <CheckCircle2 className="w-5 h-5 text-[#008080] shrink-0 mt-0.5" />
+                <div className="p-4 rounded-2xl bg-primary/8 border border-primary/30 text-primary text-xs space-y-1 flex items-start gap-3 my-4">
+                  <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" />
                   <div>
                     <h4 className="font-bold">Account Unlocked & Verified</h4>
-                    <p className="text-teal-800 text-[11px] mt-0.5">
+                    <p className="text-primary text-[11px] mt-0.5">
                       Your KYC has been verified successfully. All seller tools and dashboard features are fully active.
                     </p>
                   </div>
@@ -2621,8 +2629,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 
                 {/* Section 1: NID Upload */}
                 <div className="space-y-4 pt-2">
-                  <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-[#008080]" />
+                  <h3 className="text-sm font-bold text-foreground border-b border-border pb-2 flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-primary" />
                     <span>1. National ID (NID) Upload (Mandatory)</span>
                   </h3>
 
@@ -2653,12 +2661,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 {/* Section 2: Trade License (Visible ONLY for Wholeseller & Importer) */}
                 {showTradeLicenseField && (
                   <div className="space-y-4 pt-2">
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-[#008080]" />
+                    <div className="flex items-center justify-between border-b border-border pb-2">
+                      <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-primary" />
                         <span>2. Trade License Upload (Required for {businessType})</span>
                       </h3>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-warning/14 text-warning border border-warning/30">
                         Wholesaler / Importer Mandatory
                       </span>
                     </div>
@@ -2680,8 +2688,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                 {/* Section: Own Photo Upload */}
                 <div className="space-y-4 pt-2">
-                  <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-2">
-                    <Camera className="w-4 h-4 text-[#008080]" />
+                  <h3 className="text-sm font-bold text-foreground border-b border-border pb-2 flex items-center gap-2">
+                    <Camera className="w-4 h-4 text-primary" />
                     <span>{showTradeLicenseField ? '3' : '2'}. Own Photo Upload (Mandatory)</span>
                   </h3>
 
@@ -2701,48 +2709,46 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                 {/* Section: Address Verification */}
                 <div className="space-y-4 pt-2">
-                  <h3 className="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-[#008080]" />
+                  <h3 className="text-sm font-bold text-foreground border-b border-border pb-2 flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-primary" />
                     <span>{showTradeLicenseField ? '4' : '3'}. Present & Permanent Address</span>
                   </h3>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Present Address <span className="text-rose-500">*</span>
+                      <label className="block text-xs font-bold text-foreground mb-1">
+                        Present Address <span className="text-destructive">*</span>
                       </label>
-                      <textarea
+                      <Textarea
                         required
                         rows={3}
                         value={presentAddress}
                         onChange={(e) => setPresentAddress(e.target.value)}
                         placeholder="House / Road / Thana / District"
-                        className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-white"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Permanent Address <span className="text-rose-500">*</span>
+                      <label className="block text-xs font-bold text-foreground mb-1">
+                        Permanent Address <span className="text-destructive">*</span>
                       </label>
-                      <textarea
+                      <Textarea
                         required
                         rows={3}
                         value={permanentAddress}
                         onChange={(e) => setPermanentAddress(e.target.value)}
                         placeholder="House / Road / Thana / District"
-                        className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-white"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Action Submit Button */}
-                <div className="pt-4 border-t border-slate-100">
-                  <button
+                <div className="pt-4 border-t border-border">
+                  <Button
                     type="submit"
                     disabled={isSubmittingKyc}
-                    className="w-full py-3.5 px-6 bg-[#008080] hover:bg-[#006666] text-white font-extrabold text-sm rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    size="lg" className="w-full"
                   >
                     {isSubmittingKyc ? (
                       <span>Submitting KYC Verification Documents...</span>
@@ -2752,7 +2758,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
 
               </form>
@@ -2765,30 +2771,30 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {activeTab === 'my_profile' && (
             <div className="space-y-6">
               {/* Header */}
-              <div className="border-b border-slate-200 pb-4 flex items-center justify-between">
+              <div className="border-b border-border pb-4 flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 font-display flex items-center gap-2">
-                    <User className="w-5 h-5 text-[#008080]" />
+                  <h2 className="text-xl font-bold text-foreground font-display flex items-center gap-2">
+                    <User className="w-5 h-5 text-primary" />
                     <span>My Profile</span>
                   </h2>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Public seller storefront profile preview and account details.
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() => setActiveTab('profile')}
-                  className="px-3.5 py-2 text-xs font-bold text-[#008080] bg-[#008080]/10 hover:bg-[#008080]/20 border border-[#008080]/30 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5"
+                  variant="outline"
                 >
-                  <Settings className="w-3.5 h-3.5" />
+                  <Settings data-icon="inline-start" />
                   <span>Edit Shop Profile</span>
-                </button>
+                </Button>
               </div>
 
               {/* Profile Card Container */}
-              <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-2xs">
+              <div className="bg-card rounded-3xl border border-border overflow-hidden shadow-2xs">
                 {/* 1. Cover Photo Banner */}
-                <div className="h-44 sm:h-56 w-full bg-linear-to-r from-[#008080] via-teal-700 to-slate-900 relative overflow-hidden">
+                <div className="h-44 sm:h-56 w-full bg-linear-to-r from-brand-accent via-brand-accent to-brand relative overflow-hidden">
                   {user?.cover_photo && user.cover_photo.trim() ? (
                     <OptimizedImage
                       src={user.cover_photo}
@@ -2796,8 +2802,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="absolute inset-0 bg-linear-to-r from-[#008080]/90 to-slate-900/90 flex items-center justify-center">
-                      <div className="text-center text-white/30 p-4">
+                    <div className="absolute inset-0 bg-linear-to-r from-brand-accent/90 to-black/90 flex items-center justify-center">
+                      <div className="text-center text-brand-foreground/30 p-4">
                         <Store className="w-12 h-12 mx-auto" />
                         <span className="text-xs font-bold block mt-1">AR Market BD Verified Storefront</span>
                       </div>
@@ -2805,8 +2811,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   )}
                   {/* Status Overlay Badge */}
                   <div className="absolute top-4 right-4">
-                    <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-white/90 backdrop-blur-xs text-[#008080] shadow-sm flex items-center gap-1.5">
-                      <Store className="w-3.5 h-3.5 text-[#008080]" />
+                    <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-card/90 backdrop-blur-xs text-primary shadow-sm flex items-center gap-1.5">
+                      <Store className="w-3.5 h-3.5 text-primary" />
                       <span>{businessType} Merchant</span>
                     </span>
                   </div>
@@ -2817,7 +2823,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-16 sm:-mt-20 mb-6">
                     {/* 2. Shop/Seller Profile Picture */}
                     <div className="relative shrink-0">
-                      <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-white bg-slate-100 shadow-xl overflow-hidden flex items-center justify-center text-[#008080] font-black text-3xl">
+                      <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-card bg-muted shadow-xl overflow-hidden flex items-center justify-center text-primary font-black text-3xl">
                         {user?.avatar && user.avatar.trim() ? (
                           <OptimizedImage
                             src={user.avatar}
@@ -2828,19 +2834,19 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <span>{(user?.store_name || user?.name || 'S').charAt(0)}</span>
                         )}
                       </div>
-                      <div className="absolute bottom-2 right-2 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white shadow-2xs" title="Online & Active Seller" />
+                      <div className="absolute bottom-2 right-2 w-5 h-5 rounded-full bg-success border-2 border-success-foreground shadow-2xs" title="Online & Active Seller" />
                     </div>
 
                     {/* Followers & Following Counters */}
-                    <div className="flex items-center gap-6 bg-slate-50 border border-slate-200 px-5 py-3 rounded-2xl self-start sm:self-auto">
+                    <div className="flex items-center gap-6 bg-muted border border-border px-5 py-3 rounded-2xl self-start sm:self-auto">
                       <div className="text-center">
-                        <p className="text-base sm:text-lg font-black text-slate-900 font-mono">1.2k</p>
-                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Followers</p>
+                        <p className="text-base sm:text-lg font-black text-foreground font-mono">1.2k</p>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Followers</p>
                       </div>
-                      <div className="w-px h-8 bg-slate-200" />
+                      <div className="w-px h-8 bg-accent" />
                       <div className="text-center">
-                        <p className="text-base sm:text-lg font-black text-slate-900 font-mono">45</p>
-                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Following</p>
+                        <p className="text-base sm:text-lg font-black text-foreground font-mono">45</p>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Following</p>
                       </div>
                     </div>
                   </div>
@@ -2848,65 +2854,65 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   {/* Title & Email & ID */}
                   <div className="space-y-3">
                     <div>
-                      <h3 className="text-2xl font-black text-slate-900 font-display flex items-center gap-2">
+                      <h3 className="text-2xl font-black text-foreground font-display flex items-center gap-2">
                         <span>{user?.store_name || user?.name || 'Seller Store'}</span>
-                        <BadgeCheck className="w-5 h-5 text-[#008080]" />
+                        <BadgeCheck className="w-5 h-5 text-primary" />
                       </h3>
-                      <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-500 flex-wrap">
+                      <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground flex-wrap">
                         <span className="flex items-center gap-1 font-medium">
-                          <Mail className="w-3.5 h-3.5 text-slate-400" />
+                          <Mail className="w-3.5 h-3.5 text-muted-foreground" />
                           <span>{user?.email}</span>
                         </span>
                         <span>•</span>
-                        <span className="font-mono font-bold text-[#008080] bg-[#008080]/10 px-2 py-0.5 rounded-md">
+                        <span className="font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-md">
                           Shop ID: {shopId}
                         </span>
                         <span>•</span>
-                        <span className="capitalize font-semibold text-slate-600">
+                        <span className="capitalize font-semibold text-muted-foreground">
                           {businessType} Portal
                         </span>
                       </div>
                     </div>
 
                     {/* 3. Profile Bio (Seller Summary / Description) */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    <div className="p-4 rounded-2xl bg-muted border border-border">
+                      <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
                         Seller Bio & Description
                       </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         {user?.bio || user?.store_description || `Official verified ${businessType} seller on AR Market BD platform. Delivering high quality wholesale & retail items with fast dispatch across Bangladesh.`}
                       </p>
                     </div>
 
                     {/* Store Quick Metadata */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                      <div className="p-3.5 rounded-2xl bg-teal-50/60 border border-teal-100 flex items-center gap-3">
-                        <div className="p-2 rounded-xl bg-[#008080]/10 text-[#008080]">
+                      <div className="p-3.5 rounded-2xl bg-primary/5 border border-primary/20 flex items-center gap-3">
+                        <div className="p-2 rounded-xl bg-primary/10 text-primary">
                           <Store className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[10px] font-bold text-slate-500 uppercase">Verification</p>
-                          <p className="text-xs font-bold text-[#008080]">KYC Verified Merchant</p>
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase">Verification</p>
+                          <p className="text-xs font-bold text-primary">KYC Verified Merchant</p>
                         </div>
                       </div>
 
-                      <div className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-100 flex items-center gap-3">
-                        <div className="p-2 rounded-xl bg-amber-500/10 text-amber-700">
+                      <div className="p-3.5 rounded-2xl bg-warning/5 border border-warning/20 flex items-center gap-3">
+                        <div className="p-2 rounded-xl bg-warning/10 text-warning">
                           <Star className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[10px] font-bold text-slate-500 uppercase">Seller Rating</p>
-                          <p className="text-xs font-bold text-amber-800">4.9 / 5.0 (280+ Reviews)</p>
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase">Seller Rating</p>
+                          <p className="text-xs font-bold text-warning">4.9 / 5.0 (280+ Reviews)</p>
                         </div>
                       </div>
 
-                      <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-100 flex items-center gap-3">
-                        <div className="p-2 rounded-xl bg-blue-500/10 text-blue-700">
+                      <div className="p-3.5 rounded-2xl bg-info/5 border border-info/20 flex items-center gap-3">
+                        <div className="p-2 rounded-xl bg-info/10 text-info">
                           <ShoppingBag className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-[10px] font-bold text-slate-500 uppercase">Active Catalog</p>
-                          <p className="text-xs font-bold text-blue-800">18 Listed Products</p>
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase">Active Catalog</p>
+                          <p className="text-xs font-bold text-info">18 Listed Products</p>
                         </div>
                       </div>
                     </div>
@@ -2921,47 +2927,47 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {activeTab === 'profile' && (
             <div className="space-y-6">
               {/* Clean Header */}
-              <div className="border-b border-slate-200 pb-4">
-                <h2 className="text-xl font-bold text-slate-900 font-display flex items-center gap-2">
-                  <User className="w-5 h-5 text-[#008080]" />
+              <div className="border-b border-border pb-4">
+                <h2 className="text-xl font-bold text-foreground font-display flex items-center gap-2">
+                  <User className="w-5 h-5 text-primary" />
                   <span>Shop Profile Settings</span>
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Manage your store identity, logo icon, and shop cover banner visible to buyers.
                 </p>
               </div>
 
               {/* Shop Profile Card Form */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-6">
+              <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-2xs space-y-6">
                 <form onSubmit={handleSaveProfile} className="space-y-6">
                   {/* 1. Shop Name Input */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                      Shop Name <span className="text-rose-500">*</span>
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
+                      Shop Name <span className="text-destructive">*</span>
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <Store className="w-4 h-4 text-[#008080]" />
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-foreground">
+                        <Store className="w-4 h-4 text-primary" />
                       </div>
-                      <input
+                      <Input
                         type="text"
                         required
                         value={shopName}
                         onChange={(e) => setShopName(e.target.value)}
                         placeholder="Enter your official shop/store name"
-                        className="w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-white text-slate-900 font-semibold"
+                        className="pl-10"
                       />
                     </div>
                   </div>
 
                   {/* 2. Shop Logo / Avatar Upload */}
-                  <div className="pt-2 border-t border-slate-100">
-                    <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                  <div className="pt-2 border-t border-border">
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
                       Shop Profile Picture / Logo
                     </label>
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                       {/* Logo Preview */}
-                      <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs relative group">
+                      <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-border bg-muted flex items-center justify-center overflow-hidden shrink-0 shadow-2xs relative group">
                         {shopLogo && shopLogo.trim() ? (
                           <OptimizedImage
                             src={shopLogo}
@@ -2970,8 +2976,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           />
                         ) : (
                           <div className="text-center p-2">
-                            <Store className="w-7 h-7 text-[#008080]/60 mx-auto" />
-                            <span className="text-[9px] font-bold text-slate-400 block mt-0.5">No Logo</span>
+                            <Store className="w-7 h-7 text-primary/60 mx-auto" />
+                            <span className="text-[9px] font-bold text-muted-foreground block mt-0.5">No Logo</span>
                           </div>
                         )}
                       </div>
@@ -2979,8 +2985,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       {/* Upload File Control */}
                       <div className="space-y-2 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <label className="px-4 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
-                            <Camera className="w-3.5 h-3.5 text-[#008080]" />
+                          <label className="px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
+                            <Camera className="w-3.5 h-3.5 text-primary" />
                             <span>Upload Logo Image</span>
                             <input
                               id="seller-shop-logo-file-input"
@@ -2991,21 +2997,21 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             />
                           </label>
                           {shopLogo && shopLogo.trim() !== '' && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => {
                                 setShopLogo('');
                                 const el = document.getElementById('seller-shop-logo-file-input') as HTMLInputElement;
                                 if (el) el.value = '';
                               }}
-                              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                              variant="destructive"
                             >
-                              <X className="w-3.5 h-3.5" />
+                              <X data-icon="inline-start" />
                               <span>Remove</span>
-                            </button>
+                            </Button>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-muted-foreground">
                           Recommended: Square image 400x400px (PNG, JPG, WebP max 5MB).
                         </p>
                       </div>
@@ -3013,13 +3019,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   </div>
 
                   {/* 3. Shop Cover Photo / Banner Upload */}
-                  <div className="pt-4 border-t border-slate-100">
-                    <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                  <div className="pt-4 border-t border-border">
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
                       Shop Cover Photo / Banner
                     </label>
                     <div className="space-y-3">
                       {/* Banner Preview */}
-                      <div className="w-full h-32 sm:h-40 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shadow-2xs relative group">
+                      <div className="w-full h-32 sm:h-40 rounded-2xl border-2 border-dashed border-border bg-muted flex items-center justify-center overflow-hidden shadow-2xs relative group">
                         {shopCover && shopCover.trim() ? (
                           <OptimizedImage
                             src={shopCover}
@@ -3028,11 +3034,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           />
                         ) : (
                           <div className="text-center p-4">
-                            <ImageIcon className="w-8 h-8 text-[#008080]/60 mx-auto" />
-                            <span className="text-xs font-bold text-slate-400 block mt-1">
+                            <ImageIcon className="w-8 h-8 text-primary/60 mx-auto" />
+                            <span className="text-xs font-bold text-muted-foreground block mt-1">
                               No Cover Banner Uploaded
                             </span>
-                            <span className="text-[10px] text-slate-400 block">
+                            <span className="text-[10px] text-muted-foreground block">
                               Add a banner to personalize your shop page
                             </span>
                           </div>
@@ -3041,8 +3047,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                       {/* Cover Photo Upload Button */}
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <label className="px-4 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
-                          <ImageIcon className="w-3.5 h-3.5 text-[#008080]" />
+                        <label className="px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
+                          <ImageIcon className="w-3.5 h-3.5 text-primary" />
                           <span>Upload Cover Banner</span>
                           <input
                             id="seller-shop-cover-file-input"
@@ -3054,56 +3060,55 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         </label>
 
                         {shopCover && shopCover.trim() !== '' && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => {
                               setShopCover('');
                               const el = document.getElementById('seller-shop-cover-file-input') as HTMLInputElement;
                               if (el) el.value = '';
                             }}
-                            className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
+                            variant="destructive"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X data-icon="inline-start" />
                             <span>Remove Cover Banner</span>
-                          </button>
+                          </Button>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-muted-foreground">
                         Recommended: High-resolution landscape banner 1200x400px (PNG, JPG, WebP max 10MB).
                       </p>
                     </div>
                   </div>
 
                   {/* 4. Shop Bio / Store Description */}
-                  <div className="pt-4 border-t border-slate-100">
-                    <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                  <div className="pt-4 border-t border-border">
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
                       Shop Bio / Description
                     </label>
-                    <textarea
+                    <Textarea
                       rows={3}
                       value={shopBio}
                       onChange={(e) => setShopBio(e.target.value)}
                       placeholder="Write a short bio or store description for your buyers..."
-                      className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-white text-slate-800 font-medium leading-relaxed resize-y"
                     />
-                    <p className="text-[11px] text-slate-400 mt-1">
+                    <p className="text-[11px] text-muted-foreground mt-1">
                       Brief summary about your store identity, specialties, or brand description shown on your profile.
                     </p>
                   </div>
 
                   {/* 5. Action Buttons */}
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-                    <button
+                  <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
+                    <Button
                       type="submit"
                       disabled={isSavingProfile}
-                      className="px-6 py-2.5 text-xs font-extrabold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                      size="lg"
                     >
                       {isSavingProfile ? (
                         <span>Saving Profile Changes...</span>
                       ) : (
                         <span>Save Profile Changes</span>
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </div>
@@ -3114,142 +3119,142 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {activeTab === 'security' && (
             <div className="space-y-6">
               {/* Clean Header */}
-              <div className="border-b border-slate-200 pb-4">
-                <h2 className="text-xl font-bold text-slate-900 font-display flex items-center gap-2">
-                  <Settings className="w-5 h-5 text-[#008080]" />
+              <div className="border-b border-border pb-4">
+                <h2 className="text-xl font-bold text-foreground font-display flex items-center gap-2">
+                  <Settings className="w-5 h-5 text-primary" />
                   <span>Security Settings</span>
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Manage your seller account login credentials, password, and email address safely.
                 </p>
               </div>
 
               {/* Note Alert Box */}
-              <div className="p-4 rounded-2xl bg-teal-50/80 border border-teal-200/80 flex items-start gap-3 shadow-2xs">
-                <div className="p-2 rounded-xl bg-[#008080]/10 text-[#008080] shrink-0 mt-0.5">
+              <div className="p-4 rounded-2xl bg-primary/6 border border-primary/30 flex items-start gap-3 shadow-2xs">
+                <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0 mt-0.5">
                   <Key className="w-4 h-4" />
                 </div>
-                <div className="text-xs text-slate-700 leading-relaxed">
-                  <p className="font-bold text-slate-900 mb-0.5">Seller Credentials Note:</p>
+                <div className="text-xs text-foreground leading-relaxed">
+                  <p className="font-bold text-foreground mb-0.5">Seller Credentials Note:</p>
                   <p>You can update your account email and password at any time.</p>
                 </div>
               </div>
 
               {/* Password & Security Form Card */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
+              <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-2xs space-y-5">
                 <form onSubmit={handleUpdateSecurity} className="space-y-5">
                   {/* Seller Email Input */}
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Seller Email Address <span className="text-slate-400 font-normal">(Can be changed anytime)</span>
+                    <label className="block text-xs font-bold text-foreground mb-1">
+                      Seller Email Address <span className="text-muted-foreground font-normal">(Can be changed anytime)</span>
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-foreground">
                         <Mail className="w-4 h-4" />
                       </div>
-                      <input
+                      <Input
                         type="email"
                         required
                         value={securityEmail}
                         onChange={(e) => setSecurityEmail(e.target.value)}
                         placeholder="Enter seller email address"
-                        className="w-full pl-10 pr-3.5 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-white text-slate-800 font-medium"
+                        className="pl-10"
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-border">
                     {/* Current Password */}
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Current Password <span className="text-rose-500">*</span>
+                      <label className="block text-xs font-bold text-foreground mb-1">
+                        Current Password <span className="text-destructive">*</span>
                       </label>
                       <div className="relative">
-                        <input
+                        <Input
                           type={showCurrentPassword ? 'text' : 'password'}
                           required
                           value={currentPassword}
                           onChange={(e) => setCurrentPassword(e.target.value)}
                           placeholder="Enter current password"
-                          className="w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-white text-slate-800 font-medium"
+                          className="pr-10"
                         />
-                        <button
+                        <Button
                           type="button"
                           onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          variant="ghost" size="icon" className="absolute right-3 top-1/2 -translate-y-1/2"
                         >
-                          {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
+                          {showCurrentPassword ? <EyeOff /> : <Eye />}
+                        </Button>
                       </div>
                     </div>
 
                     {/* New Password */}
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        New Password <span className="text-slate-400 font-normal">(Optional)</span>
+                      <label className="block text-xs font-bold text-foreground mb-1">
+                        New Password <span className="text-muted-foreground font-normal">(Optional)</span>
                       </label>
                       <div className="relative">
-                        <input
+                        <Input
                           type={showNewPassword ? 'text' : 'password'}
                           value={newPassword}
                           onChange={(e) => setNewPassword(e.target.value)}
                           placeholder="Min. 8 characters"
-                          className="w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-white text-slate-800 font-medium"
+                          className="pr-10"
                         />
-                        <button
+                        <Button
                           type="button"
                           onClick={() => setShowNewPassword(!showNewPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          variant="ghost" size="icon" className="absolute right-3 top-1/2 -translate-y-1/2"
                         >
-                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
+                          {showNewPassword ? <EyeOff /> : <Eye />}
+                        </Button>
                       </div>
                     </div>
 
                     {/* Confirm New Password */}
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label className="block text-xs font-bold text-foreground mb-1">
                         Confirm New Password
                       </label>
                       <div className="relative">
-                        <input
+                        <Input
                           type={showConfirmPassword ? 'text' : 'password'}
                           value={confirmNewPassword}
                           onChange={(e) => setConfirmNewPassword(e.target.value)}
                           placeholder="Confirm new password"
-                          className="w-full pl-3.5 pr-10 py-2.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-[#008080] focus:ring-1 focus:ring-[#008080] bg-white text-slate-800 font-medium"
+                          className="pr-10"
                         />
-                        <button
+                        <Button
                           type="button"
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                          variant="ghost" size="icon" className="absolute right-3 top-1/2 -translate-y-1/2"
                         >
-                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
+                          {showConfirmPassword ? <EyeOff /> : <Eye />}
+                        </Button>
                       </div>
                     </div>
                   </div>
 
                   {/* Form Action Buttons */}
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-                    <button
+                  <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
+                    <Button
                       type="button"
                       onClick={handleCancelSecurity}
-                      className="px-5 py-2.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                      variant="secondary" size="lg"
                     >
                       Cancel
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="submit"
                       disabled={isUpdatingSecurity}
-                      className="px-6 py-2.5 text-xs font-extrabold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-md shadow-[#008080]/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                      size="lg"
                     >
                       {isUpdatingSecurity ? (
                         <span>Updating Credentials...</span>
                       ) : (
                         <span>Update Password & Email</span>
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </div>
@@ -3261,40 +3266,40 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             <div className="space-y-4 sm:space-y-5">
               <PickupReminder onOpen={() => setActiveTab('pickup')} />
               {/* ================= HERO WELCOME BANNER ================= */}
-              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#005252] via-[#008080] to-[#0A9E9E] p-5 sm:p-7 text-white shadow-lg shadow-[#008080]/15">
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand via-brand-accent to-brand-accent p-5 sm:p-7 text-brand-foreground shadow-lg shadow-primary/15">
                 {/* Date Badge Top Right */}
-                <div className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-semibold text-teal-100 border border-white/20 shadow-xs">
+                <div className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-foreground/15 backdrop-blur-md text-[11px] font-semibold text-brand-foreground/90 border border-brand-foreground/20 shadow-xs">
                   <span>📅</span>
                   <span>Oct 26, 2026</span>
                 </div>
 
                 <div className="relative z-10 max-w-xl pr-0 sm:pr-48">
-                  <span className="text-xs sm:text-sm font-medium text-teal-100 flex items-center gap-1.5">
+                  <span className="text-xs sm:text-sm font-medium text-brand-foreground/90 flex items-center gap-1.5">
                     <span>Hello, {user?.store_name || user?.name || 'Shop Owner'}</span>
                     <span>👋</span>
                   </span>
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1 font-display tracking-tight">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-brand-foreground mt-1 font-display tracking-tight">
                     Welcome Back!
                   </h2>
-                  <p className="text-xs sm:text-sm text-teal-100/90 mt-1 font-normal">
+                  <p className="text-xs sm:text-sm text-brand-foreground/90 mt-1 font-normal">
                     Let's make your business bigger and better.
                   </p>
 
                   {/* 4 Feature Tags */}
                   <div className="flex items-center gap-2 mt-4 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 shadow-2xs">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-foreground/15 backdrop-blur-md text-[11px] font-medium text-brand-foreground border border-brand-foreground/20 shadow-2xs">
                       <span>🏷️</span>
                       <span>Sell More</span>
                     </div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 shadow-2xs">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-foreground/15 backdrop-blur-md text-[11px] font-medium text-brand-foreground border border-brand-foreground/20 shadow-2xs">
                       <span>📋</span>
                       <span>Manage Orders</span>
                     </div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 shadow-2xs">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-foreground/15 backdrop-blur-md text-[11px] font-medium text-brand-foreground border border-brand-foreground/20 shadow-2xs">
                       <span>📈</span>
                       <span>Grow Faster</span>
                     </div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-medium text-white border border-white/20 shadow-2xs">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-foreground/15 backdrop-blur-md text-[11px] font-medium text-brand-foreground border border-brand-foreground/20 shadow-2xs">
                       <span>🌿</span>
                       <span>AR Market BD</span>
                     </div>
@@ -3315,12 +3320,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               {sellerLevelProgress && (
                 <div
                   data-testid="seller-level-progress-card"
-                  className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4"
+                  className="bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs space-y-4"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5">
                       {sellerLevelProgress.badge_url ? (
-                        <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center p-2 shrink-0">
+                        <div className="w-14 h-14 rounded-2xl bg-muted border border-border flex items-center justify-center p-2 shrink-0">
                           <img
                             src={sellerLevelProgress.badge_url}
                             alt={sellerLevelProgress.current_level_label}
@@ -3328,26 +3333,26 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           />
                         </div>
                       ) : (
-                        <div className="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 shrink-0">
+                        <div className="w-14 h-14 rounded-2xl bg-muted border border-border flex items-center justify-center text-muted-foreground shrink-0">
                           <Crown className="w-6 h-6" />
                         </div>
                       )}
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#008080]">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
                             Seller Level Status
                           </span>
                           {(user?.is_verified || sellerLevelProgress.kyc_verified) && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-success/8 text-success border border-success/30">
                               <BadgeCheck className="w-3 h-3" />
                               <span>KYC Verified (Private)</span>
                             </span>
                           )}
                         </div>
-                        <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">
+                        <h3 className="text-lg font-extrabold text-foreground mt-0.5">
                           {sellerLevelProgress.current_level_label}
                         </h3>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted-foreground">
                           {sellerLevelProgress.next_level
                             ? `Next Tier: ${sellerLevelProgress.next_level_label}`
                             : 'Maximum Gold Seller Tier Achieved'}
@@ -3356,13 +3361,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     </div>
 
                     <div className="sm:text-right min-w-[160px]">
-                      <div className="flex items-center sm:justify-end justify-between gap-2 text-xs font-bold text-slate-700 mb-1">
+                      <div className="flex items-center sm:justify-end justify-between gap-2 text-xs font-bold text-foreground mb-1">
                         <span>Overall Progress</span>
-                        <span className="text-[#008080] tabular-nums">{sellerLevelProgress.overall_progress}%</span>
+                        <span className="text-primary tabular-nums">{sellerLevelProgress.overall_progress}%</span>
                       </div>
-                      <div className="w-full sm:w-44 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="w-full sm:w-44 h-2.5 rounded-full bg-muted overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#008080] transition-all duration-500"
+                          className="h-full rounded-full bg-primary transition-all duration-500"
                           style={{ width: `${sellerLevelProgress.overall_progress}%` }}
                         />
                       </div>
@@ -3370,8 +3375,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   </div>
 
                   {sellerLevelProgress.in_grace_period && sellerLevelProgress.grace_expires_at && (
-                    <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <div className="p-3 rounded-2xl bg-warning/8 border border-warning/30 text-xs text-warning flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
                       <span>
                         <strong>Downgrade Grace Period Active:</strong> Maintain required metrics by{' '}
                         <strong>{new Date(sellerLevelProgress.grace_expires_at).toLocaleDateString()}</strong> to retain your{' '}
@@ -3387,30 +3392,30 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       { key: 'averageRating', item: sellerLevelProgress.requirements.averageRating, suffix: ' ★' },
                       { key: 'accountAgeDays', item: sellerLevelProgress.requirements.accountAgeDays, suffix: ' days' },
                     ] as const).map(({ key, item, suffix }) => (
-                      <div key={key} className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+                      <div key={key} className="p-3.5 rounded-2xl bg-muted border border-border space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-slate-700">{item.label}</span>
+                          <span className="text-[11px] font-bold text-foreground">{item.label}</span>
                           {item.completed ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                           ) : (
-                            <span className="text-[10px] font-bold text-[#008080] tabular-nums">{item.percent}%</span>
+                            <span className="text-[10px] font-bold text-primary tabular-nums">{item.percent}%</span>
                           )}
                         </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                        <div className="w-full h-1.5 rounded-full bg-accent overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
-                              item.completed ? 'bg-emerald-500' : 'bg-[#008080]'
+                              item.completed ? 'bg-success' : 'bg-primary'
                             }`}
                             style={{ width: `${item.percent}%` }}
                           />
                         </div>
-                        <div className="flex items-center justify-between text-[11px] text-slate-600 tabular-nums">
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
                           <span>
                             <strong>{item.current}</strong> / {item.target}
                             {suffix}
                           </span>
                           {!item.completed && (
-                            <span className="text-[10px] font-semibold text-amber-700">
+                            <span className="text-[10px] font-semibold text-warning">
                               Need {item.remaining}
                               {suffix}
                             </span>
@@ -3423,32 +3428,32 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               )}
 
               {activeCommissionFreeStatus?.isActive && activeCommissionFreeStatus.endAt && (
-                <div className="bg-white rounded-2xl border border-teal-200/90 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="bg-card rounded-2xl border border-primary/30 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start sm:items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] border border-teal-200 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary border border-primary/30 flex items-center justify-center shrink-0">
                       <Sparkles className="w-5 h-5" />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-extrabold text-slate-900">
+                        <span className="text-sm font-extrabold text-foreground">
                           New Seller Commission-Free Period Active
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-md bg-teal-50 text-[#008080] border border-teal-200 text-[11px] font-black tabular-nums">
+                        <span className="px-2.5 py-0.5 rounded-md bg-primary/8 text-primary border border-primary/30 text-[11px] font-black tabular-nums">
                           0% Platform Commission
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Orders placed during this window incur 0% Category, Seller, and Platform commission. COD &amp; Delivery charges still apply normally.
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-col sm:items-end shrink-0 bg-teal-50/70 px-3.5 py-2 rounded-xl border border-teal-200/80">
-                    <span className="text-xs font-black text-[#008080] tabular-nums">
+                  <div className="flex flex-col sm:items-end shrink-0 bg-primary/6 px-3.5 py-2 rounded-xl border border-primary/30">
+                    <span className="text-xs font-black text-primary tabular-nums">
                       {activeCommissionFreeStatus.remainingDays > 0
                         ? `${activeCommissionFreeStatus.remainingDays} ${activeCommissionFreeStatus.remainingDays === 1 ? 'Day' : 'Days'} Remaining`
                         : `${activeCommissionFreeStatus.remainingHours} ${activeCommissionFreeStatus.remainingHours === 1 ? 'Hour' : 'Hours'} Remaining`}
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-600">
+                    <span className="text-[11px] font-semibold text-muted-foreground">
                       Ends on{' '}
                       {new Date(activeCommissionFreeStatus.endAt).toLocaleDateString('en-GB', {
                         day: '2-digit',
@@ -3462,40 +3467,39 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
               {/* Low Stock & Out-of-Stock Action Banner */}
               {(lowStockCount > 0 || stockOutCount > 0) && (
-                <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+                <div className="bg-warning/7 border border-warning/30 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-warning/14 text-warning border border-warning/30 flex items-center justify-center shrink-0">
                         <AlertTriangle className="w-5 h-5" />
                       </div>
                       <div>
-                        <h3 className="text-sm font-extrabold text-slate-900">
+                        <h3 className="text-sm font-extrabold text-foreground">
                           Inventory Stock Attention Needed
                         </h3>
-                        <p className="text-xs text-slate-600 mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {lowStockCount > 0 && (
                             <span>
-                              <strong className="text-amber-800 tabular-nums">{lowStockCount}</strong> product{lowStockCount === 1 ? '' : 's'} at or below {LOW_STOCK_THRESHOLD} units.{' '}
+                              <strong className="text-warning tabular-nums">{lowStockCount}</strong> product{lowStockCount === 1 ? '' : 's'} at or below {LOW_STOCK_THRESHOLD} units.{' '}
                             </span>
                           )}
                           {stockOutCount > 0 && (
                             <span>
-                              <strong className="text-rose-700 tabular-nums">{stockOutCount}</strong> Out of Stock (auto-hidden from marketplace until restocked).
+                              <strong className="text-destructive tabular-nums">{stockOutCount}</strong> Out of Stock (auto-hidden from marketplace until restocked).
                             </span>
                           )}
                         </p>
                       </div>
                     </div>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => {
                         setProductCatalogFilter(lowStockCount > 0 ? 'low_stock' : 'stock_out');
                         setActiveTab('products');
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
                     >
                       Review in Catalog
-                    </button>
+                    </Button>
                   </div>
 
                   {lowStockCatalogProducts.length > 0 && (
@@ -3503,21 +3507,21 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       {lowStockCatalogProducts.slice(0, 3).map((lp) => (
                         <div
                           key={lp.id}
-                          className="bg-white rounded-xl border border-amber-200/80 px-3 py-2.5 flex items-center justify-between gap-2"
+                          className="bg-card rounded-xl border border-warning/30 px-3 py-2.5 flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-900 truncate">{lp.title}</p>
-                            <p className="text-[11px] font-bold text-amber-700 tabular-nums">
+                            <p className="text-xs font-bold text-foreground truncate">{lp.title}</p>
+                            <p className="text-[11px] font-bold text-warning tabular-nums">
                               {lp.stock} units remaining
                             </p>
                           </div>
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleOpenProductStockEditor(lp.id)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#008080]/10 hover:bg-[#008080] text-[#008080] hover:text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                            variant="secondary" size="sm"
                           >
                             Update Stock
-                          </button>
+                          </Button>
                         </div>
                       ))}
                     </div>
@@ -3531,34 +3535,34 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 {/* Card 1: Current Amount (Withdrawable Balance) */}
                 <div
                   onClick={() => setActiveTab('earnings')}
-                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-teal-300 transition-all cursor-pointer group select-none"
+                  className="bg-card rounded-3xl border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-primary/30 transition-all cursor-pointer group select-none"
                   title="Click to view Earnings & Withdrawal"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-10 h-10 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <Wallet className="w-5 h-5 text-[#008080]" />
+                      <div className="w-10 h-10 rounded-2xl bg-primary/8 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Wallet className="w-5 h-5 text-primary" />
                       </div>
-                      <button
+                      <Button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setIsWithdrawModalOpen(true);
                         }}
-                        className="text-[11px] font-bold text-white bg-[#008080] hover:bg-[#006666] px-3 py-1 rounded-full shadow-2xs transition-colors cursor-pointer"
+                        size="xs"
                       >
                         Withdraw
-                      </button>
+                      </Button>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-500">Current Amount</span>
+                      <span className="text-xs font-semibold text-muted-foreground">Current Amount</span>
                       {Number(overviewStats.totalOutstandingDeduction || 0) > 0 ? (
                         <span
                           onClick={(e) => {
                             e.stopPropagation();
                             setActiveTab('deductions');
                           }}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-destructive bg-destructive/8 border border-destructive/30 px-2 py-0.5 rounded-md font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer"
                           title="Click to view Outstanding Deduction Ledger"
                         >
                           <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
@@ -3566,7 +3570,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         </span>
                       ) : overviewStats.escrowLockedAmount > 0 ? (
                         <span
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md font-mono tabular-nums whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-warning bg-warning/8 border border-warning/30 px-2 py-0.5 rounded-md font-mono tabular-nums whitespace-nowrap shrink-0"
                           title="Pre-delivery order funds are securely locked in escrow until marked Delivered"
                         >
                           <Lock className="w-2.5 h-2.5 shrink-0" />
@@ -3574,33 +3578,33 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         </span>
                       ) : null}
                     </div>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight tabular-nums">
+                    <p className="text-xl sm:text-2xl font-extrabold text-foreground mt-1 font-display tracking-tight tabular-nums">
                       ৳ {overviewStats.currentAmount.toLocaleString('en-BD')}
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
                       {overviewStats.currentAmount > 0 ? (
-                        <span className="font-bold text-[#008080]">Net ready for payout</span>
+                        <span className="font-bold text-primary">Net ready for payout</span>
                       ) : overviewStats.escrowOrdersCount > 0 ? (
-                        <span className="font-semibold text-amber-700 inline-flex items-center gap-1">
+                        <span className="font-semibold text-warning inline-flex items-center gap-1">
                           <Lock className="w-3 h-3 shrink-0" />
                           <span>{overviewStats.escrowOrdersCount} awaiting delivery</span>
                         </span>
                       ) : (
-                        <span className="font-semibold text-slate-500 inline-flex items-center gap-1">
-                          <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span className="font-semibold text-muted-foreground inline-flex items-center gap-1">
+                          <Lock className="w-3 h-3 text-muted-foreground shrink-0" />
                           <span>Unlocks on delivery</span>
                         </span>
                       )}
-                      <button
+                      <Button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setIsWithdrawModalOpen(true);
                         }}
-                        className="text-slate-500 hover:text-[#008080] font-semibold transition-colors cursor-pointer"
+                        variant="ghost" size="sm"
                       >
                         Details &rarr;
-                      </button>
+                      </Button>
                     </div>
                   </div>
                   {/* Teal SVG Sparkline */}
@@ -3609,7 +3613,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <path
                         d="M 0 18 Q 20 22, 35 15 T 70 17 T 100 8"
                         fill="none"
-                        stroke="#008080"
+                        stroke="var(--primary)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                       />
@@ -3620,27 +3624,27 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 {/* Card 2: Total Orders */}
                 <div
                   onClick={() => setActiveTab('orders')}
-                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-sky-300 transition-all cursor-pointer group select-none"
+                  className="bg-card rounded-3xl border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-info/30 transition-all cursor-pointer group select-none"
                   title="Click to view Orders Management"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <FileText className="w-5 h-5 text-sky-600" />
+                      <div className="w-10 h-10 rounded-2xl bg-info/8 text-info flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <FileText className="w-5 h-5 text-info" />
                       </div>
-                      <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-100">
+                      <span className="text-[10px] font-bold text-info bg-info/8 px-2.5 py-0.5 rounded-full border border-info/20">
                         Orders
                       </span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-500 block">Total Orders</span>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                    <span className="text-xs font-semibold text-muted-foreground block">Total Orders</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-foreground mt-1 font-display tracking-tight">
                       {overviewStats.totalOrders}
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
-                      <span className="font-bold text-sky-600">
+                      <span className="font-bold text-info">
                         {overviewStats.deliveredOrdersCount || 0} delivered
                       </span>
-                      <span className="text-slate-400 group-hover:text-sky-600 transition-colors">Manage &rarr;</span>
+                      <span className="text-muted-foreground group-hover:text-info transition-colors">Manage &rarr;</span>
                     </div>
                   </div>
                   {/* Blue SVG Sparkline */}
@@ -3649,7 +3653,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <path
                         d="M 0 19 Q 25 10, 50 18 T 80 14 T 100 6"
                         fill="none"
-                        stroke="#0284C7"
+                        stroke="var(--info)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                       />
@@ -3660,29 +3664,29 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 {/* Card 3: Net Revenue (All Time) */}
                 <div
                   onClick={() => setActiveTab('earnings')}
-                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-emerald-300 transition-all cursor-pointer group select-none"
+                  className="bg-card rounded-3xl border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-success/30 transition-all cursor-pointer group select-none"
                   title="Click to view Revenue Breakdown"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <TrendingUp className="w-5 h-5 text-emerald-600" />
+                      <div className="w-10 h-10 rounded-2xl bg-success/8 text-success flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <TrendingUp className="w-5 h-5 text-success" />
                       </div>
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
+                      <span className="text-[10px] font-bold text-success bg-success/8 px-2.5 py-0.5 rounded-full border border-success/20">
                         Earnings
                       </span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-500 block">Net Revenue</span>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight tabular-nums">
+                    <span className="text-xs font-semibold text-muted-foreground block">Net Revenue</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-foreground mt-1 font-display tracking-tight tabular-nums">
                       ৳ {overviewStats.netRevenue.toLocaleString('en-BD')}
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
-                      <span className="font-bold text-emerald-600">
+                      <span className="font-bold text-success">
                         {overviewStats.deliveredOrdersCount > 0
                           ? 'Delivered net (after commission & COD)'
                           : 'Unlocks on delivery'}
                       </span>
-                      <span className="text-slate-400 group-hover:text-emerald-600 transition-colors">Ledger &rarr;</span>
+                      <span className="text-muted-foreground group-hover:text-success transition-colors">Ledger &rarr;</span>
                     </div>
                   </div>
                   {/* Emerald SVG Sparkline */}
@@ -3691,7 +3695,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <path
                         d="M 0 16 Q 20 20, 45 13 T 75 16 T 100 7"
                         fill="none"
-                        stroke="#10B981"
+                        stroke="var(--primary)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                       />
@@ -3705,25 +3709,25 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     setProductCatalogFilter('live');
                     setActiveTab('products');
                   }}
-                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-indigo-300 transition-all cursor-pointer group select-none"
+                  className="bg-card rounded-3xl border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-info/30 transition-all cursor-pointer group select-none"
                   title="Click to view Live Products in Catalog"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <Layers className="w-5 h-5 text-indigo-600" />
+                      <div className="w-10 h-10 rounded-2xl bg-info/8 text-info flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Layers className="w-5 h-5 text-info" />
                       </div>
-                      <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+                      <span className="text-[10px] font-bold text-info bg-info/8 px-2.5 py-0.5 rounded-full border border-info/20">
                         Active
                       </span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-500 block">Total Live Products</span>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                    <span className="text-xs font-semibold text-muted-foreground block">Total Live Products</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-foreground mt-1 font-display tracking-tight">
                       {overviewStats.totalLiveProducts > 0 ? overviewStats.totalLiveProducts : liveProductCount}
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
-                      <span className="font-bold text-indigo-600">Active in marketplace</span>
-                      <span className="text-slate-400 group-hover:text-indigo-600 transition-colors">Catalog &rarr;</span>
+                      <span className="font-bold text-info">Active in marketplace</span>
+                      <span className="text-muted-foreground group-hover:text-info transition-colors">Catalog &rarr;</span>
                     </div>
                   </div>
                   {/* Indigo SVG Sparkline */}
@@ -3732,7 +3736,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <path
                         d="M 0 18 Q 30 12, 55 19 T 80 13 T 100 8"
                         fill="none"
-                        stroke="#6366F1"
+                        stroke="var(--info)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                       />
@@ -3746,26 +3750,26 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     setProductCatalogFilter('all');
                     setActiveTab('products');
                   }}
-                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-amber-300 transition-all cursor-pointer group select-none"
+                  className="bg-card rounded-3xl border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-warning/30 transition-all cursor-pointer group select-none"
                   title="Click to view Total Stock Units in Catalog"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <Boxes className="w-5 h-5 text-amber-600" />
+                      <div className="w-10 h-10 rounded-2xl bg-warning/8 text-warning flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <Boxes className="w-5 h-5 text-warning" />
                       </div>
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-100">
+                      <span className="text-[10px] font-bold text-warning bg-warning/8 px-2.5 py-0.5 rounded-full border border-warning/20">
                         Inventory
                       </span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-500 block">Total Stock Products</span>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                    <span className="text-xs font-semibold text-muted-foreground block">Total Stock Products</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-foreground mt-1 font-display tracking-tight">
                       {(overviewStats.totalStockProducts > 0 ? overviewStats.totalStockProducts : totalStockCount).toLocaleString('en-BD')}{' '}
-                      <span className="text-xs font-medium text-slate-400">units</span>
+                      <span className="text-xs font-medium text-muted-foreground">units</span>
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
-                      <span className="font-bold text-amber-600">Available units</span>
-                      <span className="text-slate-400 group-hover:text-amber-600 transition-colors">Inspect &rarr;</span>
+                      <span className="font-bold text-warning">Available units</span>
+                      <span className="text-muted-foreground group-hover:text-warning transition-colors">Inspect &rarr;</span>
                     </div>
                   </div>
                   {/* Amber SVG Sparkline */}
@@ -3774,7 +3778,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <path
                         d="M 0 17 Q 25 21, 50 14 T 75 16 T 100 9"
                         fill="none"
-                        stroke="#F59E0B"
+                        stroke="var(--warning)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                       />
@@ -3788,32 +3792,32 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     setProductCatalogFilter('stock_out');
                     setActiveTab('products');
                   }}
-                  className="bg-white rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-rose-300 transition-all cursor-pointer group select-none"
+                  className="bg-card rounded-3xl border border-border p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:shadow-md hover:border-destructive/30 transition-all cursor-pointer group select-none"
                   title="Click to filter 0-stock products requiring restock"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-105 transition-transform">
-                        <AlertTriangle className="w-5 h-5 text-rose-600" />
+                      <div className="w-10 h-10 rounded-2xl bg-destructive/8 text-destructive flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <AlertTriangle className="w-5 h-5 text-destructive" />
                       </div>
                       <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
                         (overviewStats.stockOutProducts > 0 || stockOutCount > 0)
-                          ? 'text-rose-700 bg-rose-50 border-rose-200'
-                          : 'text-slate-600 bg-slate-50 border-slate-200'
+                          ? 'text-destructive bg-destructive/8 border-destructive/30'
+                          : 'text-muted-foreground bg-muted border-border'
                       }`}>
                         {(overviewStats.stockOutProducts > 0 || stockOutCount > 0) ? 'Action Required' : 'Healthy'}
                       </span>
                     </div>
-                    <span className="text-xs font-semibold text-slate-500 block">Stock Out Products</span>
-                    <p className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1 font-display tracking-tight">
+                    <span className="text-xs font-semibold text-muted-foreground block">Stock Out Products</span>
+                    <p className="text-xl sm:text-2xl font-extrabold text-foreground mt-1 font-display tracking-tight">
                       {overviewStats.stockOutProducts > 0 ? overviewStats.stockOutProducts : stockOutCount}{' '}
-                      <span className="text-xs font-medium text-rose-500">items</span>
+                      <span className="text-xs font-medium text-destructive">items</span>
                     </p>
                     <div className="flex items-center justify-between text-[11px] mt-2">
-                      <span className="font-bold text-rose-600">
+                      <span className="font-bold text-destructive">
                         {(overviewStats.stockOutProducts > 0 || stockOutCount > 0) ? 'Needs restocking' : 'All items in stock'}
                       </span>
-                      <span className="text-slate-400 group-hover:text-rose-600 transition-colors">Filter &rarr;</span>
+                      <span className="text-muted-foreground group-hover:text-destructive transition-colors">Filter &rarr;</span>
                     </div>
                   </div>
                   {/* Rose SVG Sparkline */}
@@ -3822,7 +3826,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <path
                         d="M 0 10 Q 25 18, 50 12 T 75 20 T 100 17"
                         fill="none"
-                        stroke="#E11D48"
+                        stroke="var(--destructive)"
                         strokeWidth="2.5"
                         strokeLinecap="round"
                       />
@@ -3836,20 +3840,20 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
                 
                 {/* Sales Overview Line Chart (7 Cols) */}
-                <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+                <div className="lg:col-span-7 bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                  <div className="flex items-center justify-between pb-3 border-b border-border gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center">
-                        <TrendingUp className="w-4 h-4 text-[#008080]" />
+                      <div className="w-8 h-8 rounded-xl bg-primary/8 text-primary flex items-center justify-center">
+                        <TrendingUp className="w-4 h-4 text-primary" />
                       </div>
                       <div>
-                        <h3 className="font-extrabold text-sm text-slate-900">Sales Overview</h3>
-                        <p className="text-[11px] text-slate-400">Your sales performance at a glance</p>
+                        <h3 className="font-extrabold text-sm text-foreground">Sales Overview</h3>
+                        <p className="text-[11px] text-muted-foreground">Your sales performance at a glance</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-200 text-xs text-slate-600 bg-slate-50 cursor-pointer font-medium">
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-border text-xs text-muted-foreground bg-muted cursor-pointer font-medium">
                       <span>Last 7 Days</span>
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                      <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
                     </div>
                   </div>
 
@@ -3858,26 +3862,26 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <svg viewBox="0 0 520 200" className="w-full h-52 sm:h-56 overflow-visible">
                       <defs>
                         <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#008080" stopOpacity="0.28" />
-                          <stop offset="100%" stopColor="#008080" stopOpacity="0.0" />
+                          <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.28" />
+                          <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.0" />
                         </linearGradient>
                       </defs>
 
                       {/* Horizontal Grid Lines & Y-Labels */}
-                      <g className="text-[10px] fill-slate-400 font-medium font-sans">
-                        <line x1="55" y1="20" x2="510" y2="20" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                      <g className="text-[10px] fill-muted-foreground font-medium font-sans">
+                        <line x1="55" y1="20" x2="510" y2="20" stroke="var(--border)" strokeWidth="1" strokeDasharray="3 3" />
                         <text x="15" y="24">৳60K</text>
 
-                        <line x1="55" y1="58" x2="510" y2="58" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                        <line x1="55" y1="58" x2="510" y2="58" stroke="var(--border)" strokeWidth="1" strokeDasharray="3 3" />
                         <text x="15" y="62">৳45K</text>
 
-                        <line x1="55" y1="95" x2="510" y2="95" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                        <line x1="55" y1="95" x2="510" y2="95" stroke="var(--border)" strokeWidth="1" strokeDasharray="3 3" />
                         <text x="15" y="99">৳30K</text>
 
-                        <line x1="55" y1="133" x2="510" y2="133" stroke="#F1F5F9" strokeWidth="1" strokeDasharray="3 3" />
+                        <line x1="55" y1="133" x2="510" y2="133" stroke="var(--border)" strokeWidth="1" strokeDasharray="3 3" />
                         <text x="15" y="137">৳15K</text>
 
-                        <line x1="55" y1="170" x2="510" y2="170" stroke="#E2E8F0" strokeWidth="1" />
+                        <line x1="55" y1="170" x2="510" y2="170" stroke="var(--border)" strokeWidth="1" />
                         <text x="25" y="174">৳0</text>
                       </g>
 
@@ -3891,29 +3895,29 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <path
                             d="M 70 135 Q 120 120, 140 128 T 210 115 T 280 125 T 350 100 T 420 85 T 490 40"
                             fill="none"
-                            stroke="#008080"
+                            stroke="var(--primary)"
                             strokeWidth="3"
                             strokeLinecap="round"
                           />
 
                           {/* Data Points */}
-                          <circle cx="70" cy="135" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
-                          <circle cx="140" cy="128" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
-                          <circle cx="210" cy="115" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
-                          <circle cx="280" cy="125" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
-                          <circle cx="350" cy="100" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
-                          <circle cx="420" cy="85" r="4" fill="#008080" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="70" cy="135" r="4" fill="var(--primary)" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="140" cy="128" r="4" fill="var(--primary)" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="210" cy="115" r="4" fill="var(--primary)" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="280" cy="125" r="4" fill="var(--primary)" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="350" cy="100" r="4" fill="var(--primary)" stroke="#ffffff" strokeWidth="2" />
+                          <circle cx="420" cy="85" r="4" fill="var(--primary)" stroke="#ffffff" strokeWidth="2" />
                           
                           {/* Active Peak Point with Tooltip */}
-                          <circle cx="490" cy="40" r="6" fill="#008080" stroke="#ffffff" strokeWidth="3" className="drop-shadow-md" />
+                          <circle cx="490" cy="40" r="6" fill="var(--primary)" stroke="#ffffff" strokeWidth="3" className="drop-shadow-md" />
                           
                           {/* Tooltip Tag */}
                           <g transform="translate(425, 0)">
-                            <rect x="0" y="0" width="85" height="26" rx="8" fill="#043E3E" className="drop-shadow-lg" />
-                            <text x="42" y="12" textAnchor="middle" className="text-[9px] font-extrabold fill-teal-200">
+                            <rect x="0" y="0" width="85" height="26" rx="8" fill="var(--primary)" className="drop-shadow-lg" />
+                            <text x="42" y="12" textAnchor="middle" className="text-[9px] font-extrabold fill-primary">
                               ৳ {overviewStats.totalSales.toLocaleString()}
                             </text>
-                            <text x="42" y="21" textAnchor="middle" className="text-[8px] font-medium fill-slate-300">
+                            <text x="42" y="21" textAnchor="middle" className="text-[8px] font-medium fill-muted-foreground">
                               Oct 26
                             </text>
                           </g>
@@ -3924,18 +3928,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           <path
                             d="M 70 170 L 490 170"
                             fill="none"
-                            stroke="#CBD5E1"
+                            stroke="var(--border)"
                             strokeWidth="2"
                             strokeDasharray="4 4"
                           />
-                          <text x="280" y="100" textAnchor="middle" className="text-xs font-semibold fill-slate-400">
+                          <text x="280" y="100" textAnchor="middle" className="text-xs font-semibold fill-muted-foreground">
                             No sales activity recorded in this period yet
                           </text>
                         </>
                       )}
 
                       {/* X-Axis Date Labels */}
-                      <g className="text-[10px] fill-slate-400 font-medium font-sans">
+                      <g className="text-[10px] fill-muted-foreground font-medium font-sans">
                         <text x="70" y="190" textAnchor="middle">Oct 20</text>
                         <text x="140" y="190" textAnchor="middle">Oct 21</text>
                         <text x="210" y="190" textAnchor="middle">Oct 22</text>
@@ -3949,20 +3953,20 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </div>
 
                 {/* Order Status Donut Chart (5 Cols) */}
-                <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+                <div className="lg:col-span-5 bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+                  <div className="flex items-center justify-between pb-3 border-b border-border gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center">
-                        <Package className="w-4 h-4 text-[#008080]" />
+                      <div className="w-8 h-8 rounded-xl bg-primary/8 text-primary flex items-center justify-center">
+                        <Package className="w-4 h-4 text-primary" />
                       </div>
                       <div>
-                        <h3 className="font-extrabold text-sm text-slate-900">Order Status</h3>
-                        <p className="text-[11px] text-slate-400">Current order processing status</p>
+                        <h3 className="font-extrabold text-sm text-foreground">Order Status</h3>
+                        <p className="text-[11px] text-muted-foreground">Current order processing status</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-200 text-xs text-slate-600 bg-slate-50 cursor-pointer font-medium">
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-border text-xs text-muted-foreground bg-muted cursor-pointer font-medium">
                       <span>This Week</span>
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                      <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
                     </div>
                   </div>
 
@@ -3971,7 +3975,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <div className="relative w-36 h-36 shrink-0 flex items-center justify-center">
                       <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                         {/* Background track */}
-                        <circle cx="50" cy="50" r="38" fill="transparent" stroke="#F1F5F9" strokeWidth="12" />
+                        <circle cx="50" cy="50" r="38" fill="transparent" stroke="var(--border)" strokeWidth="12" />
                         
                         {totalBreakdownOrders > 0 ? (
                           (() => {
@@ -3998,16 +4002,16 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                             });
                           })()
                         ) : (
-                          <circle cx="50" cy="50" r="38" fill="transparent" stroke="#E2E8F0" strokeWidth="12" />
+                          <circle cx="50" cy="50" r="38" fill="transparent" stroke="var(--border)" strokeWidth="12" />
                         )}
                       </svg>
 
                       {/* Center Summary Counter */}
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                        <span className="text-2xl font-black text-slate-900 leading-none">
+                        <span className="text-2xl font-black text-foreground leading-none">
                           {totalBreakdownOrders}
                         </span>
-                        <span className="text-[9px] font-bold text-slate-400 tracking-tight mt-1">
+                        <span className="text-[9px] font-bold text-muted-foreground tracking-tight mt-1">
                           Total Orders
                         </span>
                       </div>
@@ -4026,11 +4030,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
                                 style={{ backgroundColor: item.color }}
                               />
-                              <span className="text-slate-600 font-medium truncate">{item.label}</span>
+                              <span className="text-muted-foreground font-medium truncate">{item.label}</span>
                             </div>
                             <div className="flex items-center gap-3 shrink-0">
-                              <span className="font-bold text-slate-800">{item.count}</span>
-                              <span className="text-slate-400 w-10 text-right">
+                              <span className="font-bold text-foreground">{item.count}</span>
+                              <span className="text-muted-foreground w-10 text-right">
                                 {pct}%
                               </span>
                             </div>
@@ -4047,20 +4051,20 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 sm:gap-5">
                 
                 {/* Column 1: Top Selling Products (4 Cols) */}
-                <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200/90 p-5 shadow-xs flex flex-col justify-between">
+                <div className="lg:col-span-4 bg-card rounded-3xl border border-border p-5 shadow-xs flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+                    <div className="flex items-center justify-between pb-3 border-b border-border mb-3">
                       <div className="flex items-center gap-2">
-                        <Crown className="w-4 h-4 text-amber-500" />
-                        <h3 className="font-extrabold text-sm text-slate-900">Top Selling Products</h3>
+                        <Crown className="w-4 h-4 text-warning" />
+                        <h3 className="font-extrabold text-sm text-foreground">Top Selling Products</h3>
                       </div>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setActiveTab('products')}
-                        className="text-xs font-bold text-[#008080] hover:underline cursor-pointer"
+                        variant="link" size="sm"
                       >
                         View All
-                      </button>
+                      </Button>
                     </div>
 
                     <div className="space-y-3">
@@ -4070,7 +4074,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       ).map((prod: any, idx: number) => (
                         <div key={prod.id || idx} className="flex items-center justify-between gap-3 text-xs">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-10 h-10 rounded-xl bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center border border-slate-100">
+                            <div className="w-10 h-10 rounded-xl bg-muted overflow-hidden shrink-0 flex items-center justify-center border border-border">
                               {prod.image_url || prod.image ? (
                                 <OptimizedImage
                                   src={prod.image_url || prod.image}
@@ -4078,20 +4082,20 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <Package className="w-5 h-5 text-slate-400" />
+                                <Package className="w-5 h-5 text-muted-foreground" />
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-slate-800 truncate leading-tight">
+                              <p className="font-bold text-foreground truncate leading-tight">
                                 {prod.name || prod.title || 'Product'}
                               </p>
-                              <p className="text-[11px] text-slate-400 mt-0.5">
+                              <p className="text-[11px] text-muted-foreground mt-0.5">
                                 {prod.sold_count ?? 0} sold • ৳{Number(prod.price || 0).toLocaleString()}
                               </p>
                             </div>
                           </div>
 
-                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 shrink-0">
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-success/8 text-success shrink-0">
                             <span>↑</span>
                             <span>{prod.trend || '15%'}</span>
                           </span>
@@ -4099,8 +4103,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       ))}
 
                       {overviewStats.topProducts.length === 0 && sellerProducts.length === 0 && (
-                        <div className="py-6 text-center text-xs text-slate-400 space-y-1">
-                          <p className="font-semibold text-slate-600">No products recorded yet</p>
+                        <div className="py-6 text-center text-xs text-muted-foreground space-y-1">
+                          <p className="font-semibold text-muted-foreground">No products recorded yet</p>
                           <p className="text-[11px]">List your products to start tracking top sales</p>
                         </div>
                       )}
@@ -4109,34 +4113,34 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </div>
 
                 {/* Column 2: Recent Orders Table (5 Cols) */}
-                <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 p-5 shadow-xs flex flex-col justify-between">
+                <div className="lg:col-span-5 bg-card rounded-3xl border border-border p-5 shadow-xs flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-2">
+                    <div className="flex items-center justify-between pb-3 border-b border-border mb-2">
                       <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-[#008080]" />
-                        <h3 className="font-extrabold text-sm text-slate-900">Recent Orders</h3>
+                        <FileText className="w-4 h-4 text-primary" />
+                        <h3 className="font-extrabold text-sm text-foreground">Recent Orders</h3>
                       </div>
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setActiveTab('orders')}
-                        className="text-xs font-bold text-[#008080] hover:underline cursor-pointer"
+                        variant="link" size="sm"
                       >
                         View All
-                      </button>
+                      </Button>
                     </div>
 
                     {overviewStats.recentOrders.length > 0 || sellerOrders.length > 0 ? (
                       <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead>
-                            <tr className="text-slate-400 font-semibold text-[10px] uppercase border-b border-slate-100">
-                              <th className="py-2 pr-2">#</th>
-                              <th className="py-2 px-2">Customer</th>
-                              <th className="py-2 px-2">Amount</th>
-                              <th className="py-2 pl-2 text-right">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>#</TableHead>
+                              <TableHead>Customer</TableHead>
+                              <TableHead>Amount</TableHead>
+                              <TableHead className="text-right">Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
                             {(overviewStats.recentOrders.length > 0
                               ? overviewStats.recentOrders
                               : sellerOrders.slice(0, 4)
@@ -4144,49 +4148,49 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                               const orderNum = o.order_number || o.id?.slice(-4) || String(1020 + idx);
                               const st = (o.status || 'confirmed').toLowerCase();
                               return (
-                                <tr key={o.id || idx} className="hover:bg-slate-50/70 transition-colors">
-                                  <td className="py-2.5 pr-2 font-mono font-bold text-slate-500 text-[11px]">
+                                <TableRow key={o.id || idx}>
+                                  <TableCell className="font-mono font-bold text-muted-foreground whitespace-normal">
                                     #{orderNum}
-                                  </td>
-                                  <td className="py-2.5 px-2">
+                                  </TableCell>
+                                  <TableCell className="whitespace-normal">
                                     <div className="min-w-0">
-                                      <p className="font-bold text-slate-800 truncate leading-tight">
+                                      <p className="font-bold text-foreground truncate leading-tight">
                                         {o.customer_name || o.buyer_name || 'Customer'}
                                       </p>
-                                      <p className="text-[10px] text-slate-400">
+                                      <p className="text-[10px] text-muted-foreground">
                                         {o.customer_city || 'Dhaka'}
                                       </p>
                                     </div>
-                                  </td>
-                                  <td className="py-2.5 px-2 font-bold text-slate-900">
+                                  </TableCell>
+                                  <TableCell className="font-bold text-foreground whitespace-normal">
                                     ৳{Number(o.amount || o.total_amount || 0).toLocaleString()}
-                                  </td>
-                                  <td className="py-2.5 pl-2 text-right">
+                                  </TableCell>
+                                  <TableCell className="text-right whitespace-normal">
                                     <span
                                       className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold capitalize ${
                                         st === 'confirmed'
-                                          ? 'bg-emerald-100 text-emerald-800'
+                                          ? 'bg-success/14 text-success'
                                           : st === 'processing'
-                                          ? 'bg-blue-100 text-blue-800'
+                                          ? 'bg-info/14 text-info'
                                           : st === 'shipped'
-                                          ? 'bg-purple-100 text-purple-800'
+                                          ? 'bg-info/14 text-info'
                                           : st === 'pending'
-                                          ? 'bg-amber-100 text-amber-800'
-                                          : 'bg-teal-100 text-teal-800'
+                                          ? 'bg-warning/14 text-warning'
+                                          : 'bg-primary/14 text-primary'
                                       }`}
                                     >
                                       {st.replace(/_/g, ' ')}
                                     </span>
-                                  </td>
-                                </tr>
+                                  </TableCell>
+                                </TableRow>
                               );
                             })}
-                          </tbody>
-                        </table>
+                          </TableBody>
+                        </Table>
                       </div>
                     ) : (
-                      <div className="py-8 text-center text-xs text-slate-400 space-y-1">
-                        <p className="font-semibold text-slate-600">No orders received yet</p>
+                      <div className="py-8 text-center text-xs text-muted-foreground space-y-1">
+                        <p className="font-semibold text-muted-foreground">No orders received yet</p>
                         <p className="text-[11px]">Confirmed orders will appear here automatically</p>
                       </div>
                     )}
@@ -4194,7 +4198,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 </div>
 
                 {/* Column 3: Better Sales Bigger Dreams Promotional Card (3 Cols) */}
-                <div className="lg:col-span-3 rounded-3xl bg-gradient-to-b from-[#E7F6F3] via-[#DCF1ED] to-[#C9ECE5] border border-teal-100/70 p-5 shadow-xs flex flex-col justify-between overflow-hidden relative min-h-[220px]">
+                <div className="lg:col-span-3 rounded-3xl bg-gradient-to-b from-muted via-muted to-primary/15 border border-primary/20 p-5 shadow-xs flex flex-col justify-between overflow-hidden relative min-h-[220px]">
                   {/* 3D Parcel Box Center */}
                   <div className="w-full h-32 flex items-center justify-center relative">
                     <OptimizedImage
@@ -4206,14 +4210,14 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                   {/* Typography & Brand Tag */}
                   <div className="relative z-10 pt-2 text-left">
-                    <h3 className="text-lg font-black text-[#004747] leading-tight font-display tracking-tight">
+                    <h3 className="text-lg font-black text-primary leading-tight font-display tracking-tight">
                       Better Sales<br />Bigger Dreams
                     </h3>
                     <div className="flex items-center gap-1.5 mt-3">
-                      <div className="w-5 h-5 rounded-md bg-[#008080] flex items-center justify-center text-white font-extrabold text-[10px]">
+                      <div className="w-5 h-5 rounded-md bg-primary flex items-center justify-center text-primary-foreground font-extrabold text-[10px]">
                         AR
                       </div>
-                      <span className="text-[10px] font-bold text-teal-900 tracking-wide">
+                      <span className="text-[10px] font-bold text-primary tracking-wide">
                         AR Market BD Retailer Portal
                       </span>
                     </div>
@@ -4224,7 +4228,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <svg viewBox="0 0 100 24" className="w-full h-7 block" preserveAspectRatio="none">
                       <path
                         d="M 0 15 Q 30 8, 60 16 T 100 10 L 100 24 L 0 24 Z"
-                        fill="#008080"
+                        fill="var(--primary)"
                         opacity="0.15"
                       />
                     </svg>
@@ -4241,57 +4245,41 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 font-display">Product Catalog</h2>
-                  <p className="text-xs text-slate-500">Manage your product catalog, stock counts, and list new products.</p>
+                  <h2 className="text-xl font-bold text-foreground font-display">Product Catalog</h2>
+                  <p className="text-xs text-muted-foreground">Manage your product catalog, stock counts, and list new products.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <div className="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-xl text-xs font-semibold border border-slate-200/80">
-                    <button
+                  <div className="inline-flex flex-wrap items-center bg-muted p-1 rounded-xl text-xs font-semibold border border-border">
+                    <Button
                       type="button"
                       onClick={() => setProductCatalogFilter('all')}
-                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                        productCatalogFilter === 'all'
-                          ? 'bg-white text-slate-900 shadow-xs font-bold'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      variant={productCatalogFilter === 'all' ? 'outline' : 'ghost'} size="sm"
                     >
                       All ({sellerProducts.length})
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       onClick={() => setProductCatalogFilter('live')}
-                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                        productCatalogFilter === 'live'
-                          ? 'bg-white text-indigo-700 shadow-xs font-bold'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      variant={productCatalogFilter === 'live' ? 'outline' : 'ghost'} size="sm"
                     >
                       Live ({liveProductCount})
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       onClick={() => setProductCatalogFilter('low_stock')}
-                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                        productCatalogFilter === 'low_stock'
-                          ? 'bg-white text-amber-700 shadow-xs font-bold'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      variant={productCatalogFilter === 'low_stock' ? 'outline' : 'ghost'} size="sm"
                     >
                       Low Stock ({lowStockCount})
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       onClick={() => setProductCatalogFilter('stock_out')}
-                      className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                        productCatalogFilter === 'stock_out'
-                          ? 'bg-white text-rose-700 shadow-xs font-bold'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      variant={productCatalogFilter === 'stock_out' ? 'outline' : 'ghost'} size="sm"
                     >
                       Stock Out ({stockOutCount})
-                    </button>
+                    </Button>
                   </div>
-                  <button
+                  <Button
                     onClick={() => {
                       if (onNavigatePage) {
                         const bType = (businessType || '').toLowerCase();
@@ -4305,107 +4293,107 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         onShowToast('Routing system not fully linked.');
                       }
                     }}
-                    className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer select-none"
+                    size="lg"
                   >
                     <span className="text-sm">+</span>
                     <span>Add New Product</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               {lowStockCount > 0 && (
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="bg-warning/8 border border-warning/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-700 mt-0.5 shrink-0" />
-                    <p className="text-xs text-amber-900">
+                    <AlertTriangle className="w-4 h-4 text-warning mt-0.5 shrink-0" />
+                    <p className="text-xs text-warning">
                       <strong className="font-extrabold">{lowStockCount} product{lowStockCount === 1 ? '' : 's'}</strong> reached Low Stock (&le; {LOW_STOCK_THRESHOLD} units). Increase stock above {LOW_STOCK_THRESHOLD} to automatically clear the alert.
                     </p>
                   </div>
                   {productCatalogFilter !== 'low_stock' && (
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setProductCatalogFilter('low_stock')}
-                      className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer shrink-0"
+                      size="sm"
                     >
                       Show Low Stock
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
 
               {isLoadingProducts ? (
                 <div className="space-y-3 py-6">
-                  <div className="h-10 bg-slate-100 animate-pulse rounded-lg w-full"></div>
-                  <div className="h-16 bg-slate-50 animate-pulse rounded-xl w-full"></div>
-                  <div className="h-16 bg-slate-50 animate-pulse rounded-xl w-full"></div>
+                  <div className="h-10 bg-muted animate-pulse rounded-lg w-full"></div>
+                  <div className="h-16 bg-muted animate-pulse rounded-xl w-full"></div>
+                  <div className="h-16 bg-muted animate-pulse rounded-xl w-full"></div>
                 </div>
               ) : sellerProducts.length === 0 ? (
-                <div className="text-center py-12 px-4 border border-dashed border-slate-200 rounded-2xl bg-white space-y-4">
-                  <div className="w-12 h-12 bg-teal-50 text-[#008080] flex items-center justify-center rounded-2xl mx-auto">
+                <div className="text-center py-12 px-4 border border-dashed border-border rounded-2xl bg-card space-y-4">
+                  <div className="w-12 h-12 bg-primary/8 text-primary flex items-center justify-center rounded-2xl mx-auto">
                     <Package className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
-                    <h3 className="font-bold text-slate-950 text-sm">No products found</h3>
-                    <p className="text-xs text-slate-500 max-w-xs mx-auto">You haven't listed any retail products yet. Click the button above to add your first product.</p>
+                    <h3 className="font-bold text-foreground text-sm">No products found</h3>
+                    <p className="text-xs text-muted-foreground max-w-xs mx-auto">You haven't listed any retail products yet. Click the button above to add your first product.</p>
                   </div>
-                  <button
+                  <Button
                     onClick={() => onNavigatePage?.('seller-add-product', '/retailer/products/add-new')}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#008080] hover:underline"
+                    variant="link" size="sm"
                   >
                     Add your first product &rarr;
-                  </button>
+                  </Button>
                 </div>
               ) : (
-                <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+                <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-2xs">
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                          <th className="py-3 px-4">Product Details</th>
-                          <th className="py-3 px-4">SKU / Code</th>
-                          <th className="py-3 px-4">Category</th>
-                          <th className="py-3 px-4 text-right">Price</th>
-                          <th className="py-3 px-4 text-center">Stock</th>
-                          <th className="py-3 px-4 text-center">Weight</th>
-                          <th className="py-3 px-4 text-center">Badges</th>
-                          <th className="py-3 px-4 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Product Details</TableHead>
+                          <TableHead>SKU / Code</TableHead>
+                          <TableHead>Category</TableHead>
+                          <TableHead className="text-right">Price</TableHead>
+                          <TableHead className="text-center">Stock</TableHead>
+                          <TableHead className="text-center">Weight</TableHead>
+                          <TableHead className="text-center">Badges</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {displayedCatalogProducts.length === 0 ? (
-                          <tr>
-                            <td colSpan={8} className="py-12 text-center text-slate-500">
-                              <p className="font-semibold text-sm text-slate-700">
+                          <TableRow>
+                            <TableCell colSpan={8} className="text-center text-muted-foreground whitespace-normal">
+                              <p className="font-semibold text-sm text-foreground">
                                 No products found matching &ldquo;{productCatalogFilter === 'stock_out' ? 'Stock Out' : productCatalogFilter === 'low_stock' ? 'Low Stock' : 'Live'}&rdquo; filter.
                               </p>
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => setProductCatalogFilter('all')}
-                                className="mt-2 text-xs font-bold text-[#008080] hover:underline cursor-pointer"
+                                variant="link" size="sm" className="mt-2"
                               >
                                 View all {sellerProducts.length} products &rarr;
-                              </button>
-                            </td>
-                          </tr>
+                              </Button>
+                            </TableCell>
+                          </TableRow>
                         ) : paginatedCatalogProducts.map((p) => (
-                            <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
-                            <td className="py-3.5 px-4 flex items-center gap-3">
+                            <TableRow key={p.id}>
+                            <TableCell className="flex whitespace-normal">
                               <OptimizedImage
                                 src={p.image_url || p.image_urls?.[0] || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=80&q=80'}
                                 alt={p.title}
-                                className="w-10 h-10 rounded-lg object-cover bg-slate-100 border border-slate-200 shrink-0"
+                                className="w-10 h-10 rounded-lg object-cover bg-muted border border-border shrink-0"
                               />
                               <div className="min-w-0">
-                                <h4 className="font-bold text-slate-900 truncate max-w-[200px]" title={p.title}>
+                                <h4 className="font-bold text-foreground truncate max-w-[200px]" title={p.title}>
                                   {p.title}
                                 </h4>
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className={`text-[10px] font-semibold ${
                                     (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
-                                      ? 'text-rose-600'
+                                      ? 'text-destructive'
                                       : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
-                                      ? 'text-amber-700'
-                                      : 'text-slate-400 capitalize'
+                                      ? 'text-warning'
+                                      : 'text-muted-foreground capitalize'
                                   }`}>
                                     {(parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
                                       ? 'Out of Stock · Hidden'
@@ -4414,33 +4402,33 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                       : p.status || 'active'}
                                   </span>
                                   {(p.image_urls?.length || 0) > 1 && (
-                                    <span className="text-[9px] font-bold text-[#008080] bg-teal-50 px-1.5 py-0.2 rounded">
+                                    <span className="text-[9px] font-bold text-primary bg-primary/8 px-1.5 py-0.2 rounded">
                                       {p.image_urls.length} photos
                                     </span>
                                   )}
                                 </div>
                               </div>
-                            </td>
-                            <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500">
+                            </TableCell>
+                            <TableCell className="font-mono text-muted-foreground whitespace-normal">
                               {p.sku || `SKU-${p.id.slice(-6).toUpperCase()}`}
-                            </td>
-                            <td className="py-3.5 px-4 text-slate-600">
+                            </TableCell>
+                            <TableCell className="text-muted-foreground whitespace-normal">
                               {p.category}
-                            </td>
-                            <td className="py-3.5 px-4 text-right">
-                              <div className="font-mono tabular-nums text-slate-900">৳{p.price}</div>
+                            </TableCell>
+                            <TableCell className="text-right whitespace-normal">
+                              <div className="font-mono tabular-nums text-foreground">৳{p.price}</div>
                               {p.old_price && (
-                                <div className="font-mono tabular-nums text-[10px] text-slate-400 line-through">৳{p.old_price}</div>
+                                <div className="font-mono tabular-nums text-[10px] text-muted-foreground line-through">৳{p.old_price}</div>
                               )}
-                            </td>
-                            <td className="py-3.5 px-4 text-center">
+                            </TableCell>
+                            <TableCell className="text-center whitespace-normal">
                               <span
                                 className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded-lg text-[10px] font-bold tabular-nums border ${
                                   (parseInt(String(p.stock), 10) || 0) <= 0 || p.status === 'out_of_stock'
-                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    ? 'bg-destructive/8 text-destructive border-destructive/30'
                                     : (parseInt(String(p.stock), 10) || 0) <= LOW_STOCK_THRESHOLD
-                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    ? 'bg-warning/8 text-warning border-warning/30'
+                                    : 'bg-success/8 text-success border-success/30'
                                 }`}
                               >
                                 {(parseInt(String(p.stock), 10) || 0) <= 0
@@ -4449,53 +4437,43 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                   ? `${p.stock} units · Low`
                                   : `${p.stock} units`}
                               </span>
-                            </td>
-                            <td className="py-3.5 px-4 text-center text-slate-500">
+                            </TableCell>
+                            <TableCell className="text-center text-muted-foreground whitespace-normal">
                               {p.weight_kg ? `${p.weight_kg} kg` : '0.5 kg'}
-                            </td>
-                            <td className="py-3.5 px-4 text-center">
+                            </TableCell>
+                            <TableCell className="text-center whitespace-normal">
                               <div className="flex flex-wrap justify-center gap-1">
                                 {p.badge && (
-                                  <span className="inline-flex px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-[#008080] text-white shadow-2xs">
+                                  <span className="inline-flex px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-primary text-primary-foreground shadow-2xs">
                                     {p.badge}
                                   </span>
                                 )}
-                                <button
+                                <Button
                                   type="button"
                                   onClick={() => handleToggleSellerFeatured(p)}
                                   disabled={togglingFeaturedProductId === p.id}
                                   aria-pressed={Boolean(p.is_featured)}
                                   aria-label={`Toggle Featured Product Listing for ${p.title}`}
                                   title="Toggle Featured Product Listing"
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-black uppercase border transition-all cursor-pointer disabled:opacity-50 ${
-                                    p.is_featured
-                                      ? 'bg-amber-500 text-white border-amber-600 shadow-2xs hover:bg-amber-600'
-                                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:border-[#008080] hover:text-[#008080] hover:bg-teal-50'
-                                  }`}
+                                  variant={p.is_featured ? 'default' : 'outline'} size="xs" className="uppercase"
                                 >
-                                  <Star className={`w-2.5 h-2.5 ${p.is_featured ? 'fill-white text-white' : ''}`} />
+                                  <Star data-icon="inline-start" className={cn(p.is_featured ? 'fill-white' : '')} />
                                   <span>{p.is_featured ? 'FEATURED ON' : 'SET FEATURED'}</span>
-                                </button>
+                                </Button>
                               </div>
-                            </td>
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap">
                               <div className="relative inline-block text-right">
-                                <button
+                                <Button
                                   type="button"
                                   onClick={(e) => handleToggleProductDropdown(e, p.id)}
-                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer shadow-2xs ${
-                                    activeProductDropdownId === p.id
-                                      ? 'bg-teal-50 text-[#008080] border-teal-300 ring-2 ring-[#008080]/15'
-                                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-transparent hover:border-slate-300'
-                                  }`}
+                                  variant={activeProductDropdownId === p.id ? 'outline' : 'secondary'} size="sm"
                                 >
                                   <span>Actions</span>
                                   <ChevronDown
-                                    className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                                      activeProductDropdownId === p.id ? 'rotate-180 text-[#008080]' : 'text-slate-500'
-                                    }`}
+                                    data-icon="inline-end" className={cn('transition-transform', activeProductDropdownId === p.id ? 'rotate-180' : '')}
                                   />
-                                </button>
+                                </Button>
 
                                 {activeProductDropdownId === p.id && productDropdownPosition && (
                                   <>
@@ -4513,57 +4491,57 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                         bottom: productDropdownPosition.bottom !== undefined ? `${productDropdownPosition.bottom}px` : 'auto',
                                         right: `${productDropdownPosition.right}px`,
                                       }}
-                                      className={`w-44 rounded-2xl bg-white shadow-2xl border border-slate-200 z-50 py-1.5 text-left animate-in fade-in zoom-in-95 duration-100 ${
+                                      className={`w-44 rounded-2xl bg-card shadow-2xl border border-border z-50 py-1.5 text-left animate-in fade-in zoom-in-95 duration-100 ${
                                         productDropdownPosition.openUpward ? 'origin-bottom-right' : 'origin-top-right'
                                       }`}
                                     >
-                                      <button
+                                      <Button
                                         type="button"
                                         onClick={() => {
                                           setActiveProductDropdownId(null);
                                           setProductDropdownPosition(null);
                                           handleOpenEditProduct(p);
                                         }}
-                                        className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-teal-50 hover:text-[#008080] flex items-center gap-2 transition-colors cursor-pointer"
+                                        variant="ghost" className="w-full"
                                       >
-                                        <Edit2 className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#008080]" />
+                                        <Edit2 data-icon="inline-start" className="group-hover:text-primary" />
                                         <span>Edit Product</span>
-                                      </button>
-                                      <button
+                                      </Button>
+                                      <Button
                                         type="button"
                                         onClick={() => {
                                           setActiveProductDropdownId(null);
                                           setProductDropdownPosition(null);
                                           handleToggleSellerFeatured(p);
                                         }}
-                                        className="w-full px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                                        variant="outline" className="w-full"
                                       >
-                                        <Star className={`w-3.5 h-3.5 ${p.is_featured ? 'fill-amber-500 text-amber-500' : 'text-slate-500'}`} />
+                                        <Star data-icon="inline-start" className={cn(p.is_featured ? 'fill-rating' : '')} />
                                         <span>{p.is_featured ? 'Remove Featured' : 'Featured Listing'}</span>
-                                      </button>
-                                      <button
+                                      </Button>
+                                      <Button
                                         type="button"
                                         onClick={() => {
                                           setActiveProductDropdownId(null);
                                           setProductDropdownPosition(null);
                                           setProductToDelete(p);
                                         }}
-                                        className="w-full px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer border-t border-slate-100"
+                                        variant="destructive" className="w-full"
                                       >
-                                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                                        <Trash2 data-icon="inline-start" />
                                         <span>Delete Product</span>
-                                      </button>
+                                      </Button>
                                     </div>
                                   </>
                                 )}
                               </div>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
-                  <div className="p-3 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-400 font-bold text-center">
+                  <div className="p-3 bg-muted border-t border-border text-[10px] text-muted-foreground font-bold text-center">
                     Displaying {displayedCatalogProducts.length} of {sellerProducts.length} premium products listed in your seller account.
                   </div>
                   <PaginationControl
@@ -4584,24 +4562,24 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {/* 3. Order Management View (Unlocked) */}
           {activeTab === 'orders' && isApproved && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between flex-wrap gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between flex-wrap gap-4 bg-card p-5 rounded-2xl border border-border shadow-xs">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900 font-display flex items-center gap-2">
-                    <ShoppingBag className="w-5 h-5 text-[#008080]" />
+                  <h2 className="text-lg font-bold text-foreground font-display flex items-center gap-2">
+                    <ShoppingBag className="w-5 h-5 text-primary" />
                     Confirmed Customer Orders
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     Retail orders appear here automatically once confirmed via IVR call. Manage step-by-step dispatch below.
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() => fetchSellerOrders(true)}
-                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  variant="secondary"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loadingOrders ? 'animate-spin' : ''}`} />
+                  <RefreshCw data-icon="inline-start" className={cn(loadingOrders ? 'animate-spin' : '')} />
                   <span>Refresh Orders</span>
-                </button>
+                </Button>
               </div>
 
               {/* 1. Stat Cards: Total Orders, Delivered, Cancel */}
@@ -4611,25 +4589,25 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   onClick={() => setOrderFilterTab('all')}
                   className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer shadow-xs hover:shadow-sm ${
                     orderFilterTab === 'all'
-                      ? 'bg-teal-50/50 border-[#008080] ring-2 ring-[#008080]/15'
-                      : 'bg-white border-slate-200 hover:border-teal-200'
+                      ? 'bg-primary/4 border-primary ring-2 ring-ring/15'
+                      : 'bg-card border-border hover:border-primary/30'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-semibold text-slate-500">Total Orders</p>
-                      <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-display mt-1">
+                      <p className="text-xs font-semibold text-muted-foreground">Total Orders</p>
+                      <p className="text-2xl sm:text-3xl font-extrabold text-foreground font-display mt-1">
                         {totalOrdersCount}
                       </p>
                     </div>
-                    <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center shadow-2xs">
+                    <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shadow-2xs">
                       <ShoppingBag className="w-6 h-6" />
                     </div>
                   </div>
-                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-slate-500">
+                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-muted-foreground">
                     <span>All shop customer orders</span>
                     {orderFilterTab === 'all' && (
-                      <span className="text-[#008080] font-bold">Active filter</span>
+                      <span className="text-primary font-bold">Active filter</span>
                     )}
                   </div>
                 </div>
@@ -4639,22 +4617,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   onClick={() => setOrderFilterTab(orderFilterTab === 'delivered' ? 'all' : 'delivered')}
                   className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer shadow-xs hover:shadow-sm ${
                     orderFilterTab === 'delivered'
-                      ? 'bg-emerald-50/50 border-emerald-500 ring-2 ring-emerald-500/15'
-                      : 'bg-white border-slate-200 hover:border-emerald-200'
+                      ? 'bg-success/4 border-success ring-2 ring-success/15'
+                      : 'bg-card border-border hover:border-success/30'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-semibold text-slate-500">Delivered</p>
-                      <p className="text-2xl sm:text-3xl font-extrabold text-emerald-700 font-display mt-1">
+                      <p className="text-xs font-semibold text-muted-foreground">Delivered</p>
+                      <p className="text-2xl sm:text-3xl font-extrabold text-success font-display mt-1">
                         {deliveredOrdersCount}
                       </p>
                     </div>
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-2xs border border-emerald-100">
+                    <div className="w-12 h-12 rounded-2xl bg-success/8 text-success flex items-center justify-center shadow-2xs border border-success/20">
                       <CheckCircle2 className="w-6 h-6" />
                     </div>
                   </div>
-                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-emerald-700/80">
+                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-success/80">
                     <span>Successfully fulfilled</span>
                     {orderFilterTab === 'delivered' && (
                       <span className="font-bold">Active filter (click to reset)</span>
@@ -4667,22 +4645,22 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   onClick={() => setOrderFilterTab(orderFilterTab === 'cancel' ? 'all' : 'cancel')}
                   className={`p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer shadow-xs hover:shadow-sm ${
                     orderFilterTab === 'cancel'
-                      ? 'bg-rose-50/50 border-rose-500 ring-2 ring-rose-500/15'
-                      : 'bg-white border-slate-200 hover:border-rose-200'
+                      ? 'bg-destructive/4 border-destructive ring-2 ring-destructive/15'
+                      : 'bg-card border-border hover:border-destructive/30'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-semibold text-slate-500">Cancel</p>
-                      <p className="text-2xl sm:text-3xl font-extrabold text-rose-600 font-display mt-1">
+                      <p className="text-xs font-semibold text-muted-foreground">Cancel</p>
+                      <p className="text-2xl sm:text-3xl font-extrabold text-destructive font-display mt-1">
                         {cancelledOrdersCount}
                       </p>
                     </div>
-                    <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shadow-2xs border border-rose-100">
+                    <div className="w-12 h-12 rounded-2xl bg-destructive/8 text-destructive flex items-center justify-center shadow-2xs border border-destructive/20">
                       <XCircle className="w-6 h-6" />
                     </div>
                   </div>
-                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-rose-600/80">
+                  <div className="flex items-center justify-between mt-3 text-[11px] font-medium text-destructive/80">
                     <span>Cancelled customer orders</span>
                     {orderFilterTab === 'cancel' && (
                       <span className="font-bold">Active filter (click to reset)</span>
@@ -4692,44 +4670,44 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               </div>
 
               {orderFilterTab !== 'all' && (
-                <div className="flex items-center justify-between bg-teal-50/60 border border-teal-200/80 px-4 py-2.5 rounded-xl text-xs">
-                  <span className="text-slate-700 font-medium">
-                    Filtered by: <span className="font-extrabold text-[#008080] uppercase">{orderFilterTab}</span> ({displayedOrders.length} orders)
+                <div className="flex items-center justify-between bg-primary/5 border border-primary/30 px-4 py-2.5 rounded-xl text-xs">
+                  <span className="text-foreground font-medium">
+                    Filtered by: <span className="font-extrabold text-primary uppercase">{orderFilterTab}</span> ({displayedOrders.length} orders)
                   </span>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setOrderFilterTab('all')}
-                    className="text-[#008080] font-bold hover:underline cursor-pointer"
+                    variant="link" size="sm"
                   >
                     Clear Filter
-                  </button>
+                  </Button>
                 </div>
               )}
 
               {loadingOrders ? (
                 <div className="py-16 text-center">
-                  <div className="w-8 h-8 border-3 border-[#008080] border-t-transparent rounded-full animate-spin mx-auto"></div>
-                  <p className="text-xs text-slate-500 mt-2">Loading orders...</p>
+                  <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin mx-auto"></div>
+                  <p className="text-xs text-muted-foreground mt-2">Loading orders...</p>
                 </div>
               ) : sellerOrders.length === 0 ? (
-                <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+                <div className="bg-card p-12 rounded-2xl border border-border text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-warning/8 text-warning flex items-center justify-center mx-auto">
                     <Clock className="w-6 h-6" />
                   </div>
-                  <h3 className="text-base font-bold text-slate-900">No Confirmed Orders Yet</h3>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  <h3 className="text-base font-bold text-foreground">No Confirmed Orders Yet</h3>
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
                     Pending retail orders are held in the IVR Confirmation queue. Once customers confirm via phone call, they will appear here instantly.
                   </p>
                 </div>
               ) : displayedOrders.length === 0 ? (
-                <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
+                <div className="bg-card p-12 rounded-2xl border border-border text-center space-y-3">
                   <div
                     className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto ${
                       orderFilterTab === 'cancel'
-                        ? 'bg-rose-50 text-rose-600'
+                        ? 'bg-destructive/8 text-destructive'
                         : orderFilterTab === 'delivered'
-                        ? 'bg-emerald-50 text-emerald-600'
-                        : 'bg-slate-50 text-slate-500'
+                        ? 'bg-success/8 text-success'
+                        : 'bg-muted text-muted-foreground'
                     }`}
                   >
                     {orderFilterTab === 'cancel' ? (
@@ -4740,14 +4718,14 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       <Clock className="w-6 h-6" />
                     )}
                   </div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-foreground">
                     {orderFilterTab === 'cancel'
                       ? 'No Cancelled Orders'
                       : orderFilterTab === 'delivered'
                       ? 'No Delivered Orders'
                       : 'No Orders Found'}
                   </h3>
-                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
                     {orderFilterTab === 'cancel'
                       ? 'There are currently no cancelled orders for your seller account. All orders are active or fulfilled.'
                       : orderFilterTab === 'delivered'
@@ -4779,23 +4757,23 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                       if (allImport) {
                         if (commonStatus === 'confirmed' || commonStatus === 'processing') {
-                          bulkNextStep = { status: 'import_processing', label: '1. Start Import Processing', colorClass: 'bg-sky-600 hover:bg-sky-700', icon: Globe };
+                          bulkNextStep = { status: 'import_processing', label: '1. Start Import Processing', colorClass: 'bg-info hover:bg-info/90', icon: Globe };
                         } else if (commonStatus === 'import_processing') {
-                          bulkNextStep = { status: 'packing', label: '2. Mark as Packing', colorClass: 'bg-amber-600 hover:bg-amber-700', icon: Package };
+                          bulkNextStep = { status: 'packing', label: '2. Mark as Packing', colorClass: 'bg-warning hover:bg-warning/90', icon: Package };
                         } else if (commonStatus === 'packing') {
-                          bulkNextStep = { status: 'awaiting_bangladesh_shipment', label: '3. Awaiting BD Shipment', colorClass: 'bg-indigo-600 hover:bg-indigo-700', icon: Truck };
+                          bulkNextStep = { status: 'awaiting_bangladesh_shipment', label: '3. Awaiting BD Shipment', colorClass: 'bg-info hover:bg-info/90', icon: Truck };
                         } else if (commonStatus === 'awaiting_bangladesh_shipment') {
-                          bulkNextStep = { status: 'ready_for_bangladesh_delivery', label: '4. Ready for BD Delivery', colorClass: 'bg-[#008080] hover:bg-[#006666]', icon: Truck };
+                          bulkNextStep = { status: 'ready_for_bangladesh_delivery', label: '4. Ready for BD Delivery', colorClass: 'bg-primary hover:bg-primary/90', icon: Truck };
                         } else if (commonStatus === 'ready_for_bangladesh_delivery') {
-                          bulkNextStep = { status: 'shipped', label: '5. Mark as Shipped', colorClass: 'bg-purple-600 hover:bg-purple-700', icon: CheckCircle2 };
+                          bulkNextStep = { status: 'shipped', label: '5. Mark as Shipped', colorClass: 'bg-info hover:bg-info/90', icon: CheckCircle2 };
                         }
                       } else if (!anyImport) {
                         if (commonStatus === 'confirmed' || commonStatus === 'processing') {
-                          bulkNextStep = { status: 'packing', label: 'Mark as Packing', colorClass: 'bg-amber-600 hover:bg-amber-700', icon: Package };
+                          bulkNextStep = { status: 'packing', label: 'Mark as Packing', colorClass: 'bg-warning hover:bg-warning/90', icon: Package };
                         } else if (commonStatus === 'packing') {
-                          bulkNextStep = { status: 'ready_for_shipment', label: 'Ready For Shipment', colorClass: 'bg-indigo-600 hover:bg-indigo-700', icon: Truck };
+                          bulkNextStep = { status: 'ready_for_shipment', label: 'Ready For Shipment', colorClass: 'bg-info hover:bg-info/90', icon: Truck };
                         } else if (commonStatus === 'ready_for_shipment') {
-                          bulkNextStep = { status: 'shipped', label: 'Mark as Shipped', colorClass: 'bg-[#008080] hover:bg-[#006666]', icon: CheckCircle2 };
+                          bulkNextStep = { status: 'shipped', label: 'Mark as Shipped', colorClass: 'bg-primary hover:bg-primary/90', icon: CheckCircle2 };
                         }
                       }
                     }
@@ -4805,17 +4783,17 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       paginatedDisplayedOrders.every((o) => selectedOrderIds.includes(o.id));
 
                     return (
-                      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between flex-wrap gap-3">
+                      <div className="bg-card p-3.5 sm:p-4 rounded-2xl border border-border shadow-xs flex items-center justify-between flex-wrap gap-3">
                         <div className="flex items-center gap-3">
-                          <button
+                          <Button
                             type="button"
                             onClick={handleSelectAllOrders}
-                            className="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-[#008080] transition-colors cursor-pointer"
+                            variant="ghost" size="sm"
                           >
                             {allSelected ? (
-                              <CheckSquare className="w-5 h-5 text-[#008080]" />
+                              <CheckSquare data-icon="inline-start" />
                             ) : (
-                              <Square className="w-5 h-5 text-slate-400" />
+                              <Square data-icon="inline-start" />
                             )}
                             <span>
                               {selectedOrderIds.length === 0
@@ -4824,9 +4802,9 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 ? 'Deselect All'
                                 : `Selected ${selectedOrderIds.length} of ${paginatedDisplayedOrders.length}`}
                             </span>
-                          </button>
+                          </Button>
                           {selectedOrderIds.length > 0 && (
-                            <span className="text-[11px] font-semibold bg-teal-50 text-[#008080] border border-teal-200 px-2.5 py-0.5 rounded-full">
+                            <span className="text-[11px] font-semibold bg-primary/8 text-primary border border-primary/30 px-2.5 py-0.5 rounded-full">
                               {selectedOrderIds.length} selected
                             </span>
                           )}
@@ -4836,8 +4814,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           {selectedOrderIds.length > 0 && (
                             <>
                               {hasMixedStatuses ? (
-                                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl text-xs font-semibold">
-                                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-warning/8 text-warning border border-warning/30 rounded-xl text-xs font-semibold">
+                                  <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
                                   <span>
                                     Mixed status selection ({uniqueStatuses.map((s) => s.replace(/_/g, ' ')).join(', ')}). Select identical status orders for bulk update.
                                   </span>
@@ -4859,18 +4837,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                   </span>
                                 </button>
                               ) : (
-                                <div className="text-xs text-slate-500 italic bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                                <div className="text-xs text-muted-foreground italic bg-muted px-3 py-1.5 rounded-xl border border-border">
                                   Selected orders are at final status or cannot be updated further.
                                 </div>
                               )}
 
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => setSelectedOrderIds([])}
-                                className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl font-medium transition-colors cursor-pointer"
+                                variant="secondary" size="sm"
                               >
                                 Clear Selection
-                              </button>
+                              </Button>
                             </>
                           )}
                         </div>
@@ -4905,42 +4883,42 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     return (
                       <div
                         key={order.id}
-                        className={`bg-white p-5 rounded-2xl border transition-all shadow-xs space-y-4 ${
-                          isSelected ? 'border-[#008080] ring-2 ring-[#008080]/10 bg-teal-50/10' : 'border-slate-200'
+                        className={`bg-card p-5 rounded-2xl border transition-all shadow-xs space-y-4 ${
+                          isSelected ? 'border-primary ring-2 ring-ring/10 bg-primary/4' : 'border-border'
                         }`}
                       >
-                        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
+                        <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-border">
                           <div className="flex items-center gap-2.5">
                             {/* Multi-Select Checkbox */}
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleToggleSelectOrder(order.id)}
-                              className="p-1 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                              variant="ghost" size="icon-xs"
                               title={isSelected ? 'Deselect order' : 'Select order'}
                             >
                               {isSelected ? (
-                                <CheckSquare className="w-5 h-5 text-[#008080]" />
+                                <CheckSquare />
                               ) : (
-                                <Square className="w-5 h-5 text-slate-400 hover:text-slate-600" />
+                                <Square />
                               )}
-                            </button>
+                            </Button>
 
-                            <span className="font-mono font-bold text-sm text-[#008080] bg-[#008080]/10 px-2.5 py-1 rounded-lg">
+                            <span className="font-mono font-bold text-sm text-primary bg-primary/10 px-2.5 py-1 rounded-lg">
                               {order.id}
                             </span>
                             {isImportOrder && (
-                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-info/8 text-info border border-info/30 flex items-center gap-1">
                                 <Globe className="w-3 h-3" />
                                 <span>Import Order</span>
                               </span>
                             )}
                             {isWholesaleOrder && (
-                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-warning/8 text-warning border border-warning/30 flex items-center gap-1">
                                 <Store className="w-3 h-3" />
                                 <span>Wholesale Order</span>
                               </span>
                             )}
-                            <span className="text-xs text-slate-500 flex items-center gap-1">
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <Clock className="w-3.5 h-3.5" />
                               {new Date(order.created_at).toLocaleString()}
                             </span>
@@ -4948,33 +4926,33 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                           <div className="flex items-center gap-2.5">
                             {/* View Invoice Button */}
-                            <button
+                            <Button
                               type="button"
                               onClick={() => setSelectedInvoiceOrder(order)}
-                              className="px-3 py-1.5 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center gap-1.5 border border-[#008080]/30 hover:border-[#008080]/50 active:scale-95 shadow-2xs"
+                              variant="outline" size="sm"
                               title="View, Print & Download Invoice"
                             >
-                              <FileText className="w-3.5 h-3.5 text-[#008080]" />
+                              <FileText data-icon="inline-start" />
                               <span>View Invoice</span>
-                            </button>
+                            </Button>
 
                             <span
                               className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${
                                 status === 'confirmed'
-                                  ? 'bg-blue-100 text-blue-700'
+                                  ? 'bg-info/14 text-info'
                                   : status === 'import_processing'
-                                  ? 'bg-sky-100 text-sky-800 border border-sky-300'
+                                  ? 'bg-info/14 text-info border border-info/30'
                                   : status === 'packing'
-                                  ? 'bg-amber-100 text-amber-800'
+                                  ? 'bg-warning/14 text-warning'
                                   : status === 'awaiting_bangladesh_shipment'
-                                  ? 'bg-indigo-100 text-indigo-700'
+                                  ? 'bg-info/14 text-info'
                                   : status === 'ready_for_bangladesh_delivery' || status === 'ready_for_shipment'
-                                  ? 'bg-teal-100 text-[#008080] border border-teal-300 font-black animate-pulse'
+                                  ? 'bg-primary/14 text-primary border border-primary/30 font-black animate-pulse'
                                   : status === 'shipped'
-                                  ? 'bg-purple-100 text-purple-700'
+                                  ? 'bg-info/14 text-info'
                                   : status === 'delivered' || status === 'completed'
-                                  ? 'bg-emerald-100 text-emerald-700'
-                                  : 'bg-rose-100 text-rose-700'
+                                  ? 'bg-success/14 text-success'
+                                  : 'bg-destructive/14 text-destructive'
                               }`}
                             >
                               {status.replace(/_/g, ' ')}
@@ -4984,27 +4962,27 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                           <div>
-                            <p className="text-slate-400 font-semibold mb-0.5">Customer Details</p>
-                            <p className="font-bold text-slate-800 text-sm">{order.buyer_name}</p>
-                            <p className="text-slate-500 mt-1">{order.buyer_address}, {order.buyer_district}</p>
+                            <p className="text-muted-foreground font-semibold mb-0.5">Customer Details</p>
+                            <p className="font-bold text-foreground text-sm">{order.buyer_name}</p>
+                            <p className="text-muted-foreground mt-1">{order.buyer_address}, {order.buyer_district}</p>
                             {order.customer_level_summary && (
-                              <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-xl bg-teal-50/80 border border-teal-200/80 text-[11px]">
-                                <span className="font-bold text-[#008080]">
+                              <div className="mt-2 inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-xl bg-primary/6 border border-primary/30 text-[11px]">
+                                <span className="font-bold text-primary">
                                   Customer Level: {order.customer_level_summary.level_label}
                                 </span>
-                                <span className="text-slate-400">·</span>
-                                <span className="text-slate-600">
+                                <span className="text-muted-foreground">·</span>
+                                <span className="text-muted-foreground">
                                   Orders: <strong>{order.customer_level_summary.completed_orders}</strong>
                                 </span>
-                                <span className="text-slate-400">·</span>
-                                <span className="text-slate-700">
+                                <span className="text-muted-foreground">·</span>
+                                <span className="text-foreground">
                                   Purchase: <strong>৳{Math.round(order.customer_level_summary.total_purchase).toLocaleString()}</strong>
                                 </span>
                               </div>
                             )}
                           </div>
                           <div>
-                            <p className="text-slate-400 font-semibold mb-0.5">Order Items & Total</p>
+                            <p className="text-muted-foreground font-semibold mb-0.5">Order Items & Total</p>
                             <div className="flex items-start gap-3 mt-1">
                               {/* Product Image(s) side-by-side with Order Items & Total */}
                               <div className="flex items-center gap-1.5 shrink-0">
@@ -5013,10 +4991,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                   return (
                                     <div
                                       key={idx}
-                                      className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 shrink-0 overflow-hidden flex items-center justify-center relative shadow-2xs group"
+                                      className="w-12 h-12 rounded-lg bg-muted border border-border shrink-0 overflow-hidden flex items-center justify-center relative shadow-2xs group"
                                       title={`${item.title || 'Product'} (Qty: ${item.quantity || item.qty || 1})`}
                                     >
-                                      <Package className="w-5 h-5 text-slate-300 absolute inset-auto" />
+                                      <Package className="w-5 h-5 text-muted-foreground absolute inset-auto" />
                                       {itemImg ? (
                                         <OptimizedImage
                                           src={itemImg}
@@ -5028,7 +5006,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                         />
                                       ) : null}
                                       {(item.quantity > 1 || item.qty > 1) && (
-                                        <span className="absolute bottom-0 right-0 bg-[#008080] text-white text-[9px] font-extrabold px-1 rounded-tl z-2 leading-none py-0.5">
+                                        <span className="absolute bottom-0 right-0 bg-primary text-primary-foreground text-[9px] font-extrabold px-1 rounded-tl z-2 leading-none py-0.5">
                                           x{item.quantity || item.qty}
                                         </span>
                                       )}
@@ -5036,17 +5014,17 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                   );
                                 })}
                                 {(order.items?.length || 0) > 3 && (
-                                  <div className="w-12 h-12 rounded-lg bg-teal-50 border border-teal-200 shrink-0 flex items-center justify-center text-[11px] font-bold text-[#008080]">
+                                  <div className="w-12 h-12 rounded-lg bg-primary/8 border border-primary/30 shrink-0 flex items-center justify-center text-[11px] font-bold text-primary">
                                     +{(order.items?.length || 0) - 3}
                                   </div>
                                 )}
                               </div>
 
                               <div className="min-w-0 flex-1">
-                                <p className="font-bold text-slate-900 text-sm">৳{Number(order.total_amount).toLocaleString()}</p>
-                                <p className="text-slate-500 mt-0.5">{order.payment_method}</p>
+                                <p className="font-bold text-foreground text-sm">৳{Number(order.total_amount).toLocaleString()}</p>
+                                <p className="text-muted-foreground mt-0.5">{order.payment_method}</p>
                                 <p
-                                  className="text-xs font-semibold text-slate-600 mt-1 line-clamp-2"
+                                  className="text-xs font-semibold text-muted-foreground mt-1 line-clamp-2"
                                   title={(order.items || [])
                                     .map((i: any) => {
                                       const parts = [
@@ -5077,127 +5055,119 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         </div>
 
                         {/* Order Action Buttons */}
-                        <div className="pt-3 border-t border-slate-100 flex items-center justify-end flex-wrap gap-2">
+                        <div className="pt-3 border-t border-border flex items-center justify-end flex-wrap gap-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             {/* IMPORT ORDERS STEP-BY-STEP PROGRESSION */}
                             {isImportConfirmed && (
-                              <button
+                              <Button
                                 type="button"
                                 disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'import_processing')}
-                                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />}
+                                {isUpdatingThis ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <Globe data-icon="inline-start" />}
                                 <span>1. Start Import Processing</span>
-                              </button>
+                              </Button>
                             )}
 
                             {isImportProcessing && (
-                              <button
+                              <Button
                                 type="button"
                                 disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'packing')}
-                                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Package className="w-3.5 h-3.5" />}
+                                {isUpdatingThis ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <Package data-icon="inline-start" />}
                                 <span>2. Mark as Packing</span>
-                              </button>
+                              </Button>
                             )}
 
                             {isImportPacking && (
-                              <button
+                              <Button
                                 type="button"
                                 disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'awaiting_bangladesh_shipment')}
-                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
+                                {isUpdatingThis ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <Truck data-icon="inline-start" />}
                                 <span>3. Awaiting Bangladesh Shipment</span>
-                              </button>
+                              </Button>
                             )}
 
                             {isImportAwaitingShipment && (
-                              <button
+                              <Button
                                 type="button"
                                 disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'ready_for_bangladesh_delivery')}
-                                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
+                                {isUpdatingThis ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <Truck data-icon="inline-start" />}
                                 <span>4. Ready for BD Delivery</span>
-                              </button>
+                              </Button>
                             )}
 
                             {isImportReadyDelivery && (
-                              <button
+                              <Button
                                 type="button"
                                 disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'shipped')}
-                                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                                {isUpdatingThis ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <CheckCircle2 data-icon="inline-start" />}
                                 <span>5. Mark as Shipped</span>
-                              </button>
+                              </Button>
                             )}
 
                             {/* RETAIL & WHOLESALE STEP-BY-STEP PROGRESSION */}
                             {isConfirmed && (
-                              <button
+                              <Button
                                 type="button"
                                 disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'packing')}
-                                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Package className="w-3.5 h-3.5" />}
+                                {isUpdatingThis ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <Package data-icon="inline-start" />}
                                 <span>1. Mark as Packing</span>
-                              </button>
+                              </Button>
                             )}
 
                             {isPacking && (
-                              <button
+                              <Button
                                 type="button"
                                 disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'ready_for_shipment')}
-                                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
+                                {isUpdatingThis ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <Truck data-icon="inline-start" />}
                                 <span>2. Ready For Shipment</span>
-                              </button>
+                              </Button>
                             )}
 
                             {isReady && (
-                              <button
+                              <Button
                                 type="button"
                                 disabled={isUpdatingThis}
                                 onClick={() => handleUpdateOrderStatus(order.id, 'shipped')}
-                                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
                               >
-                                {isUpdatingThis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                                {isUpdatingThis ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <CheckCircle2 data-icon="inline-start" />}
                                 <span>3. Mark as Shipped</span>
-                              </button>
+                              </Button>
                             )}
 
                             {/* FINAL STATUSES & SELLER PERMISSION LOCK */}
                             {status === 'delivered' || status === 'completed' ? (
-                              <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-xs rounded-xl flex items-center gap-1.5">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="px-3 py-1.5 bg-success/8 text-success border border-success/30 font-semibold text-xs rounded-xl flex items-center gap-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                                 <span>Delivered: Order fulfilled & closed</span>
                               </span>
                             ) : status === 'cancelled' ? (
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-xs rounded-xl flex items-center gap-1.5">
-                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+                                <span className="px-3 py-1.5 bg-destructive/8 text-destructive border border-destructive/30 font-semibold text-xs rounded-xl flex items-center gap-1.5">
+                                  <AlertTriangle className="w-3.5 h-3.5 text-destructive" />
                                   <span>Cancelled: Order voided</span>
                                 </span>
                                 {order.cancellation_reason && (
-                                  <span className="text-[11px] text-rose-600 bg-rose-50/50 px-2.5 py-1 rounded-lg border border-rose-100 font-medium">
+                                  <span className="text-[11px] text-destructive bg-destructive/4 px-2.5 py-1 rounded-lg border border-destructive/20 font-medium">
                                     Reason: {order.cancellation_reason}
                                   </span>
                                 )}
                               </div>
                             ) : isShippedOrBeyond ? (
-                              <span className="px-3 py-1.5 bg-slate-100 text-slate-600 font-semibold text-xs rounded-xl flex items-center gap-1.5">
-                                <Lock className="w-3.5 h-3.5 text-slate-500" />
+                              <span className="px-3 py-1.5 bg-muted text-muted-foreground font-semibold text-xs rounded-xl flex items-center gap-1.5">
+                                <Lock className="w-3.5 h-3.5 text-muted-foreground" />
                                 <span>Locked: Managed by Admin after shipment</span>
                               </span>
                             ) : null}
@@ -5206,7 +5176,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                       </div>
                     );
                   })}
-                  <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                  <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
                     <PaginationControl
                       page={ordersPagination.page}
                       totalPages={ordersPagination.totalPages}
@@ -5227,47 +5197,47 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {/* 4. Notifications View */}
           {activeTab === 'notifications_tab' && isApproved && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between flex-wrap gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between flex-wrap gap-4 bg-card p-5 rounded-2xl border border-border shadow-xs">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900 font-display flex items-center gap-2">
-                    <Bell className="w-5 h-5 text-[#008080]" />
+                  <h2 className="text-lg font-bold text-foreground font-display flex items-center gap-2">
+                    <Bell className="w-5 h-5 text-primary" />
                     Real-time Notifications & Alerts
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     Live notifications for verified retail orders, customer confirmations, and store activity.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   {unreadNotificationsCount > 0 && (
-                    <button
+                    <Button
                       type="button"
                       onClick={() => handleMarkSellerNotificationsRead()}
-                      className="px-3.5 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                      variant="secondary"
                     >
                       Mark all read
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button
                     type="button"
                     onClick={fetchSellerNotifications}
-                    className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                    variant="secondary"
                   >
-                    <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                    <RefreshCw data-icon="inline-start" />
                     <span>Refresh</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               {notifications.length === 0 ? (
-                <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-teal-50 text-[#008080] flex items-center justify-center mx-auto">
+                <div className="bg-card p-12 rounded-2xl border border-border text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-primary/8 text-primary flex items-center justify-center mx-auto">
                     <Bell className="w-6 h-6" />
                   </div>
-                  <h3 className="text-base font-bold text-slate-900">No Notifications</h3>
-                  <p className="text-xs text-slate-500">You are all caught up with your latest store notifications.</p>
+                  <h3 className="text-base font-bold text-foreground">No Notifications</h3>
+                  <p className="text-xs text-muted-foreground">You are all caught up with your latest store notifications.</p>
                 </div>
               ) : (
-                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100 shadow-xs">
+                <div className="bg-card rounded-2xl border border-border overflow-hidden divide-y divide-border shadow-xs">
                   {notifications.map((n) => {
                     const isStockAlert =
                       (n.category === 'low_stock' || n.category === 'out_of_stock') && Boolean(n.product_id);
@@ -5289,18 +5259,18 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         }}
                         className={`p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                           isStockAlert || isDeductionAlert
-                            ? 'bg-amber-50/40 hover:bg-amber-50/80 cursor-pointer'
-                            : 'hover:bg-slate-50/80'
+                            ? 'bg-warning/4 hover:bg-warning/6 cursor-pointer'
+                            : 'hover:bg-muted'
                         }`}
                       >
                         <div className="flex items-start gap-3.5">
                           <div
                             className={`p-2.5 rounded-xl mt-0.5 shrink-0 ${
                               n.category === 'out_of_stock'
-                                ? 'bg-rose-50 text-rose-600'
+                                ? 'bg-destructive/8 text-destructive'
                                 : n.category === 'low_stock' || isDeductionAlert
-                                ? 'bg-amber-100 text-amber-700'
-                                : 'bg-teal-50 text-[#008080]'
+                                ? 'bg-warning/14 text-warning'
+                                : 'bg-primary/8 text-primary'
                             }`}
                           >
                             {isStockAlert || isDeductionAlert ? (
@@ -5311,31 +5281,30 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           </div>
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="text-sm font-bold text-slate-900">{n.title}</h4>
+                              <h4 className="text-sm font-bold text-foreground">{n.title}</h4>
                               {!n.read && (
-                                <span className="text-[10px] bg-rose-100 text-rose-700 font-bold px-2 py-0.5 rounded-full">
+                                <span className="text-[10px] bg-destructive/14 text-destructive font-bold px-2 py-0.5 rounded-full">
                                   New
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-slate-600 mt-1 leading-relaxed">{n.message}</p>
+                            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{n.message}</p>
                           </div>
                         </div>
                         <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
                           {isStockAlert && n.product_id && (
-                            <button
+                            <Button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleOpenProductStockEditor(n.product_id, n.id);
                               }}
-                              className="px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                             >
                               Update Stock
-                            </button>
+                            </Button>
                           )}
                           {isDeductionAlert && (
-                            <button
+                            <Button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -5345,12 +5314,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                 }
                                 setActiveTab('deductions');
                               }}
-                              className="px-3.5 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                             >
                               {n.invoice_number ? 'View / Download Invoice' : 'View Deductions'}
-                            </button>
+                            </Button>
                           )}
-                          <span className="text-[11px] text-slate-400 whitespace-nowrap">{n.time}</span>
+                          <span className="text-[11px] text-muted-foreground whitespace-nowrap">{n.time}</span>
                         </div>
                       </div>
                     );
@@ -5381,38 +5349,38 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {/* 5. Earnings & Withdraw View */}
           {activeTab === 'earnings' && isApproved && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between flex-wrap gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div className="flex items-center justify-between flex-wrap gap-4 bg-card p-5 rounded-2xl border border-border shadow-xs">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900 font-display flex items-center gap-2">
-                    <DollarSign className="w-5 h-5 text-[#008080]" />
+                  <h2 className="text-lg font-bold text-foreground font-display flex items-center gap-2">
+                    <DollarSign className="w-5 h-5 text-primary" />
                     Earnings & Payout Overview
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     Delivery-gated financial balance — unlocks after commission &amp; COD fee deduction only when orders are marked Delivered.
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() => {
                     fetchOverviewStats(true);
                     fetchSellerWithdrawals(true);
                   }}
-                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  variant="secondary"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${overviewStats.isLoading || isLoadingWithdrawals ? 'animate-spin' : ''}`} />
+                  <RefreshCw data-icon="inline-start" className={cn(overviewStats.isLoading || isLoadingWithdrawals ? 'animate-spin' : '')} />
                   <span>Refresh</span>
-                </button>
+                </Button>
               </div>
 
               {activeCommissionFreeStatus?.isActive && activeCommissionFreeStatus.endAt && (
-                <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 font-bold text-[#006666]">
-                    <Clock className="w-4 h-4 text-[#008080] shrink-0" />
+                <div className="p-4 rounded-2xl bg-primary/6 border border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-primary">
+                    <Clock className="w-4 h-4 text-primary shrink-0" />
                     <span>
                       Commission-Free Period Active: 0% Platform / Category / Seller Commission (COD &amp; Delivery charges apply normally)
                     </span>
                   </div>
-                  <span className="font-black text-[#008080] tabular-nums shrink-0">
+                  <span className="font-black text-primary tabular-nums shrink-0">
                     {activeCommissionFreeStatus.remainingDays > 0
                       ? `${activeCommissionFreeStatus.remainingDays}d left`
                       : `${activeCommissionFreeStatus.remainingHours}h left`}{' '}
@@ -5428,35 +5396,35 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {/* Card 1: Current Amount */}
-                <div className="p-5 rounded-2xl bg-teal-50 border border-teal-200/80 flex flex-col justify-between">
+                <div className="p-5 rounded-2xl bg-primary/8 border border-primary/30 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-teal-800 font-bold">Current Amount</span>
-                      <button
+                      <span className="text-xs text-primary font-bold">Current Amount</span>
+                      <Button
                         type="button"
                         onClick={() => setIsWithdrawModalOpen(true)}
-                        className="text-[11px] font-bold text-white bg-[#008080] hover:bg-[#006666] px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                        size="xs"
                       >
                         Withdraw
-                      </button>
+                      </Button>
                     </div>
-                    <p className="text-2xl font-extrabold text-[#008080] mt-2 font-mono tabular-nums">
+                    <p className="text-2xl font-extrabold text-primary mt-2 font-mono tabular-nums">
                       ৳ {overviewStats.currentAmount.toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between mt-3 pt-2 border-t border-teal-200/60">
-                    <span className="text-[11px] text-teal-700/90 font-medium">
+                  <div className="flex items-center justify-between mt-3 pt-2 border-t border-primary/30">
+                    <span className="text-[11px] text-primary/90 font-medium">
                       {overviewStats.currentAmount > 0
                         ? 'Available withdrawable balance'
                         : 'Escrow protected until Delivered'}
                     </span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setIsWithdrawModalOpen(true)}
-                      className="text-[11px] font-bold text-[#008080] hover:underline cursor-pointer whitespace-nowrap"
+                      variant="link" size="sm"
                     >
                       Details &rarr;
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -5466,29 +5434,29 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   onClick={() => handleToggleWithdrawalFilter('pending')}
                   className={`text-left p-5 rounded-2xl border transition-all flex flex-col justify-between cursor-pointer group ${
                     withdrawalHistoryFilter === 'pending'
-                      ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-400/25 shadow-xs'
-                      : 'bg-amber-50/70 border-amber-200/80 hover:border-amber-400 hover:bg-amber-50'
+                      ? 'bg-warning/8 border-warning/30 ring-2 ring-warning/25 shadow-xs'
+                      : 'bg-warning/6 border-warning/30 hover:border-warning/30 hover:bg-warning/8'
                   }`}
                 >
                   <div className="w-full">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-amber-800 font-bold flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      <span className="text-xs text-warning font-bold flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-warning" />
                         <span>Pending Amount</span>
                       </span>
-                      <span className="text-[11px] font-semibold text-amber-700 font-mono tabular-nums">
+                      <span className="text-[11px] font-semibold text-warning font-mono tabular-nums">
                         {withdrawalHistory.length > 0 ? withdrawalAggregates.pendingCount : overviewStats.pendingCount} req
                       </span>
                     </div>
-                    <p className="text-2xl font-extrabold text-amber-800 mt-2 font-mono tabular-nums">
+                    <p className="text-2xl font-extrabold text-warning mt-2 font-mono tabular-nums">
                       ৳ {(withdrawalHistory.length > 0 ? withdrawalAggregates.pendingAmount : overviewStats.pendingAmount).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between w-full mt-3 pt-2 border-t border-amber-200/60 text-[11px]">
-                    <span className="text-amber-700/90 font-medium">
+                  <div className="flex items-center justify-between w-full mt-3 pt-2 border-t border-warning/30 text-[11px]">
+                    <span className="text-warning/90 font-medium">
                       Awaiting admin payout
                     </span>
-                    <span className="font-bold text-amber-800 group-hover:underline whitespace-nowrap">
+                    <span className="font-bold text-warning group-hover:underline whitespace-nowrap">
                       {withdrawalHistoryFilter === 'pending' ? 'Filtered ✓' : 'View Pending →'}
                     </span>
                   </div>
@@ -5500,57 +5468,56 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   onClick={() => handleToggleWithdrawalFilter('paid')}
                   className={`text-left p-5 rounded-2xl border transition-all flex flex-col justify-between cursor-pointer group ${
                     withdrawalHistoryFilter === 'paid'
-                      ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/25 shadow-xs'
-                      : 'bg-emerald-50/70 border-emerald-200/80 hover:border-emerald-400 hover:bg-emerald-50'
+                      ? 'bg-success/8 border-success ring-2 ring-success/25 shadow-xs'
+                      : 'bg-success/6 border-success/30 hover:border-success/30 hover:bg-success/8'
                   }`}
                 >
                   <div className="w-full">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-emerald-800 font-bold flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="text-xs text-success font-bold flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                         <span>Paid Amount</span>
                       </span>
-                      <span className="text-[11px] font-semibold text-emerald-700 font-mono tabular-nums">
+                      <span className="text-[11px] font-semibold text-success font-mono tabular-nums">
                         {withdrawalHistory.length > 0 ? withdrawalAggregates.paidCount : overviewStats.paidCount} paid
                       </span>
                     </div>
-                    <p className="text-2xl font-extrabold text-emerald-800 mt-2 font-mono tabular-nums">
+                    <p className="text-2xl font-extrabold text-success mt-2 font-mono tabular-nums">
                       ৳ {(withdrawalHistory.length > 0 ? withdrawalAggregates.paidAmount : overviewStats.paidAmount).toLocaleString('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between w-full mt-3 pt-2 border-t border-emerald-200/60 text-[11px]">
-                    <span className="text-emerald-700/90 font-medium">
+                  <div className="flex items-center justify-between w-full mt-3 pt-2 border-t border-success/30 text-[11px]">
+                    <span className="text-success/90 font-medium">
                       Total settled payouts
                     </span>
-                    <span className="font-bold text-emerald-800 group-hover:underline whitespace-nowrap">
+                    <span className="font-bold text-success group-hover:underline whitespace-nowrap">
                       {withdrawalHistoryFilter === 'paid' ? 'Filtered ✓' : 'View Paid →'}
                     </span>
                   </div>
                 </button>
               </div>
 
-              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                  <h3 className="text-sm font-bold text-slate-900">Withdrawal Request</h3>
+              <div className="bg-card p-6 rounded-2xl border border-border shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
+                  <h3 className="text-sm font-bold text-foreground">Withdrawal Request</h3>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs font-semibold text-[#008080] font-mono tabular-nums">
+                    <span className="text-xs font-semibold text-primary font-mono tabular-nums">
                       Available: ৳ {overviewStats.currentAmount.toLocaleString('en-BD')}
                     </span>
-                    <button
+                    <Button
                       type="button"
                       onClick={() => setIsWithdrawModalOpen(true)}
-                      className="px-4 py-2 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
-                      <Wallet className="w-3.5 h-3.5" />
+                      <Wallet data-icon="inline-start" />
                       <span>Withdraw Funds</span>
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 {/* Configured Payout Account Summary */}
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-4 rounded-xl bg-muted border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
-                    <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <CreditCard className="w-4 h-4 text-[#008080]" />
+                    <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <CreditCard className="w-4 h-4 text-primary" />
                       <span>Configured Withdrawal Account</span>
                     </div>
                     {sellerPaymentMethods.length > 0 ? (
@@ -5560,13 +5527,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         const prov = primary.provider || primary.type || 'bKash';
                         const num = primary.account_number || primary.number || '';
                         return (
-                          <p className="text-xs text-slate-600">
-                            <span className="font-bold text-[#008080]">{prov}</span>
+                          <p className="text-xs text-muted-foreground">
+                            <span className="font-bold text-primary">{prov}</span>
                             {primary.account_type ? ` (${primary.account_type})` : ''} —{' '}
-                            <span className="font-mono font-bold text-slate-900">{num}</span>
+                            <span className="font-mono font-bold text-foreground">{num}</span>
                             {primary.bank_name ? ` · ${primary.bank_name}` : ''}
                             {sellerPaymentMethods.length > 1 && (
-                              <span className="text-slate-400 ml-1">
+                              <span className="text-muted-foreground ml-1">
                                 (+{sellerPaymentMethods.length - 1} more)
                               </span>
                             )}
@@ -5574,24 +5541,24 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         );
                       })()
                     ) : (
-                      <p className="text-xs text-amber-700 font-medium">
+                      <p className="text-xs text-warning font-medium">
                         No payout account configured yet. Add bKash, Nagad, Rocket, or Bank Account to receive withdrawals.
                       </p>
                     )}
                   </div>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => setActiveTab('payment_methods')}
-                    className="px-3.5 py-2 bg-[#008080]/10 hover:bg-[#008080]/20 text-[#008080] border border-[#008080]/30 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 self-start sm:self-auto whitespace-nowrap"
+                    variant="outline" className="self-start sm:self-auto"
                   >
                     {sellerPaymentMethods.length > 0 ? 'Manage Payment Methods' : 'Add Payment Method'}
-                  </button>
+                  </Button>
                 </div>
 
                 {overviewStats.currentAmount <= 0 ? (
                   overviewStats.escrowLockedAmount <= 0 ? (
-                    <p className="text-xs text-slate-500 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-warning shrink-0" />
                       <span>
                         No available balance for withdrawal right now. Once customer orders reach Delivered status, your net payout (after commission &amp; COD fee) unlocks automatically.
                       </span>
@@ -5599,12 +5566,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                   ) : null
                 ) : (
                   <div className="space-y-3">
-                    <p className="text-xs text-slate-600">
-                      Your store has an available balance of <span className="font-bold text-[#008080] font-mono tabular-nums">৳ {overviewStats.currentAmount.toLocaleString('en-BD')}</span>. Click <span className="font-bold text-slate-900">Withdraw Funds</span> above to submit a payout request directly to your saved account.
+                    <p className="text-xs text-muted-foreground">
+                      Your store has an available balance of <span className="font-bold text-primary font-mono tabular-nums">৳ {overviewStats.currentAmount.toLocaleString('en-BD')}</span>. Click <span className="font-bold text-foreground">Withdraw Funds</span> above to submit a payout request directly to your saved account.
                     </p>
-                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between">
-                      <span className="text-slate-600 font-medium">Payout Eligibility:</span>
-                      <span className="font-bold text-emerald-600">Ready for instant withdrawal request</span>
+                    <div className="p-3.5 bg-muted rounded-xl border border-border text-xs flex items-center justify-between">
+                      <span className="text-muted-foreground font-medium">Payout Eligibility:</span>
+                      <span className="font-bold text-success">Ready for instant withdrawal request</span>
                     </div>
                   </div>
                 )}
@@ -5613,100 +5580,88 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               {/* Withdrawal History Table */}
               <div
                 ref={withdrawalHistorySectionRef}
-                className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 scroll-mt-4"
+                className="bg-card p-6 rounded-2xl border border-border shadow-xs space-y-4 scroll-mt-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <h3 className="text-sm font-bold text-foreground">
                       Withdrawal History
                       {withdrawalHistoryFilter === 'pending' && ' — Pending Requests'}
                       {withdrawalHistoryFilter === 'paid' && ' — Paid Payouts'}
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
                       Unique Payment Request IDs, submission timestamps, and settlement paid dates.
                     </p>
                   </div>
 
                   {/* Synced Filter Tabs (All | Pending | Paid) */}
-                  <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
-                    <button
+                  <div className="flex items-center gap-1 p-1 bg-muted rounded-xl">
+                    <Button
                       type="button"
                       onClick={() => setWithdrawalHistoryFilter('all')}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                        withdrawalHistoryFilter === 'all'
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      variant={withdrawalHistoryFilter === 'all' ? 'outline' : 'ghost'} size="sm"
                     >
                       All ({withdrawalHistory.length})
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       onClick={() => setWithdrawalHistoryFilter('pending')}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                        withdrawalHistoryFilter === 'pending'
-                          ? 'bg-amber-500 text-white shadow-2xs'
-                          : 'text-slate-600 hover:text-amber-700'
-                      }`}
+                      variant={withdrawalHistoryFilter === 'pending' ? 'default' : 'ghost'} size="sm"
                     >
                       Pending ({withdrawalAggregates.pendingCount})
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
                       onClick={() => setWithdrawalHistoryFilter('paid')}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                        withdrawalHistoryFilter === 'paid'
-                          ? 'bg-[#008080] text-white shadow-2xs'
-                          : 'text-slate-600 hover:text-[#008080]'
-                      }`}
+                      variant={withdrawalHistoryFilter === 'paid' ? 'default' : 'ghost'} size="sm"
                     >
                       Paid ({withdrawalAggregates.paidCount})
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
                 {filteredWithdrawalHistory.length === 0 ? (
                   <div className="py-8 text-center space-y-2.5">
-                    <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <div className="w-11 h-11 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
                       <Wallet className="w-5 h-5" />
                     </div>
-                    <p className="text-xs font-bold text-slate-700">
+                    <p className="text-xs font-bold text-foreground">
                       {withdrawalHistoryFilter === 'pending'
                         ? 'No pending withdrawal requests'
                         : withdrawalHistoryFilter === 'paid'
                         ? 'No paid payouts completed yet'
                         : 'No withdrawal requests yet'}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-muted-foreground">
                       {withdrawalHistoryFilter === 'all'
                         ? 'Submit a withdrawal request from your Current Amount card to see payout records here.'
                         : 'Click Show All Requests to view your complete withdrawal history.'}
                     </p>
                     {withdrawalHistoryFilter !== 'all' && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setWithdrawalHistoryFilter('all')}
-                        className="mt-1 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                        variant="secondary" size="sm" className="mt-1"
                       >
                         Show All Requests
-                      </button>
+                      </Button>
                     )}
                   </div>
                 ) : (
                   <>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-slate-100 text-[11px] font-bold text-slate-500 tracking-wide">
-                          <th className="py-2.5 pr-4 whitespace-nowrap">Payment Request ID</th>
-                          <th className="py-2.5 pr-4 whitespace-nowrap">Payout Account</th>
-                          <th className="py-2.5 pr-4 whitespace-nowrap">Payment Request Date</th>
-                          <th className="py-2.5 pr-4 whitespace-nowrap">Payment Paid Date</th>
-                          <th className="py-2.5 pr-4 text-right whitespace-nowrap">Amount</th>
-                          <th className="py-2.5 text-right whitespace-nowrap">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-xs">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="whitespace-nowrap">Payment Request ID</TableHead>
+                          <TableHead className="whitespace-nowrap">Payout Account</TableHead>
+                          <TableHead className="whitespace-nowrap">Payment Request Date</TableHead>
+                          <TableHead className="whitespace-nowrap">Payment Paid Date</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">Amount</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {paginatedWithdrawalHistory.map((wd, idx) => {
                           const statusLower = (wd.status || 'pending').toLowerCase();
                           const isPaid =
@@ -5719,36 +5674,36 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                           const requestIdDisplay =
                             wd.request_code || `WR-${10000 + filteredWithdrawalHistory.length - (withdrawalPagination.startIndex + idx)}`;
                           const statusClass = isPaid
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-success/8 text-success border-success/30'
                             : isReady
-                            ? 'bg-teal-50 text-[#008080] border-teal-200'
+                            ? 'bg-primary/8 text-primary border-primary/30'
                             : isRejected
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : 'bg-amber-50 text-amber-700 border-amber-200';
+                            ? 'bg-destructive/8 text-destructive border-destructive/30'
+                            : 'bg-warning/8 text-warning border-warning/30';
 
                           return (
-                            <tr key={wd.id} className="hover:bg-slate-50/70 transition-colors">
-                              <td className="py-3 pr-4 whitespace-nowrap">
-                                <span className="font-mono tabular-nums font-bold text-[#008080]">
+                            <TableRow key={wd.id}>
+                              <TableCell className="whitespace-nowrap">
+                                <span className="font-mono tabular-nums font-bold text-primary">
                                   {requestIdDisplay}
                                 </span>
                                 {(wd.admin_note || wd.note) && (
-                                  <span className="block text-[11px] text-slate-400 truncate max-w-[190px] mt-0.5">
+                                  <span className="block text-[11px] text-muted-foreground truncate max-w-[190px] mt-0.5">
                                     {wd.admin_note || wd.note}
                                   </span>
                                 )}
-                              </td>
-                              <td className="py-3 pr-4">
-                                <div className="font-semibold text-slate-900">
+                              </TableCell>
+                              <TableCell className="whitespace-normal">
+                                <div className="font-semibold text-foreground">
                                   {wd.payment_provider}
                                   {wd.account_type ? ` · ${wd.account_type}` : ''}
                                 </div>
-                                <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                                <div className="text-[11px] font-mono tabular-nums text-muted-foreground">
                                   {wd.account_number}
                                   {wd.bank_name ? ` · ${wd.bank_name}` : ''}
                                 </div>
-                              </td>
-                              <td className="py-3 pr-4 text-slate-700 whitespace-nowrap font-mono tabular-nums">
+                              </TableCell>
+                              <TableCell className="text-foreground whitespace-nowrap font-mono tabular-nums">
                                 <div>
                                   {new Date(wd.created_at).toLocaleDateString('en-BD', {
                                     year: 'numeric',
@@ -5756,24 +5711,24 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                     day: 'numeric',
                                   })}
                                 </div>
-                                <div className="text-[11px] text-slate-400">
+                                <div className="text-[11px] text-muted-foreground">
                                   {new Date(wd.created_at).toLocaleTimeString([], {
                                     hour: '2-digit',
                                     minute: '2-digit',
                                   })}
                                 </div>
-                              </td>
-                              <td className="py-3 pr-4 whitespace-nowrap font-mono tabular-nums">
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap font-mono tabular-nums">
                                 {paidTimestamp ? (
                                   <div>
-                                    <div className="text-emerald-700 font-semibold">
+                                    <div className="text-success font-semibold">
                                       {new Date(paidTimestamp).toLocaleDateString('en-BD', {
                                         year: 'numeric',
                                         month: 'short',
                                         day: 'numeric',
                                       })}
                                     </div>
-                                    <div className="text-[11px] text-emerald-600/80">
+                                    <div className="text-[11px] text-success/80">
                                       {new Date(paidTimestamp).toLocaleTimeString([], {
                                         hour: '2-digit',
                                         minute: '2-digit',
@@ -5781,23 +5736,23 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                     </div>
                                   </div>
                                 ) : isReady ? (
-                                  <span className="text-[#008080] font-sans text-[11px] font-semibold">
+                                  <span className="text-primary font-sans text-[11px] font-semibold">
                                     Ready for payout
                                   </span>
                                 ) : isRejected ? (
-                                  <span className="text-rose-600 font-sans text-[11px] font-medium">
+                                  <span className="text-destructive font-sans text-[11px] font-medium">
                                     Rejected{wd.processed_at ? ` · ${new Date(wd.processed_at).toLocaleDateString('en-BD', { month: 'short', day: 'numeric' })}` : ''}
                                   </span>
                                 ) : (
-                                  <span className="text-slate-400 font-sans text-[11px]">
+                                  <span className="text-muted-foreground font-sans text-[11px]">
                                     Awaiting payout
                                   </span>
                                 )}
-                              </td>
-                              <td className="py-3 pr-4 text-right font-mono tabular-nums font-extrabold text-[#008080] whitespace-nowrap">
+                              </TableCell>
+                              <TableCell className="text-right font-mono tabular-nums font-extrabold text-primary whitespace-nowrap">
                                 ৳ {Number(wd.amount || 0).toLocaleString('en-BD')}
-                              </td>
-                              <td className="py-3 text-right whitespace-nowrap">
+                              </TableCell>
+                              <TableCell className="text-right whitespace-nowrap">
                                 <span
                                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusClass}`}
                                 >
@@ -5807,12 +5762,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                                   {isRejected && <XCircle className="w-3 h-3" />}
                                   <span>{isPaid ? 'Paid' : isReady ? 'Ready' : isRejected ? 'Rejected' : 'Pending'}</span>
                                 </span>
-                              </td>
-                            </tr>
+                              </TableCell>
+                            </TableRow>
                           );
                         })}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                   <PaginationControl
                     page={withdrawalPagination.page}
@@ -5887,13 +5842,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {/* Fallback view for other unlocked tabs */}
           {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'payment_methods' && activeTab !== 'pickup' && activeTab !== 'earnings' && activeTab !== 'deductions' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
             <div className="space-y-4 py-8 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-[#008080]/10 text-[#008080] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 font-display capitalize">
+              <h3 className="text-lg font-bold text-foreground font-display capitalize">
                 {activeTab.replace('_', ' ')}
               </h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
                 Module fully active and unlocked for verified {businessType} merchant account.
               </p>
             </div>
@@ -5904,12 +5859,12 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
     </div>
 
     {/* ================= FIXED MOBILE BOTTOM NAVIGATION BAR ================= */}
-    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-3 py-2 flex items-center justify-around shadow-lg">
+    <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-md border-t border-border px-3 py-2 flex items-center justify-around shadow-lg">
       <button
         type="button"
         onClick={() => setActiveTab('dashboard')}
         className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-colors cursor-pointer ${
-          activeTab === 'dashboard' ? 'text-[#008080]' : 'text-slate-400 hover:text-slate-700'
+          activeTab === 'dashboard' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
         }`}
       >
         <Home className="w-5 h-5" />
@@ -5919,7 +5874,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         type="button"
         onClick={() => setActiveTab('orders')}
         className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-colors cursor-pointer ${
-          activeTab === 'orders' ? 'text-[#008080]' : 'text-slate-400 hover:text-slate-700'
+          activeTab === 'orders' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
         }`}
       >
         <ShoppingCart className="w-5 h-5" />
@@ -5929,7 +5884,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         type="button"
         onClick={() => setActiveTab('products')}
         className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-colors cursor-pointer ${
-          activeTab === 'products' ? 'text-[#008080]' : 'text-slate-400 hover:text-slate-700'
+          activeTab === 'products' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
         }`}
       >
         <Package className="w-5 h-5" />
@@ -5939,7 +5894,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
         type="button"
         onClick={() => setActiveTab('messages')}
         className={`flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-colors cursor-pointer ${
-          activeTab === 'messages' ? 'text-[#008080]' : 'text-slate-400 hover:text-slate-700'
+          activeTab === 'messages' ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
         }`}
       >
         <MessageSquare className="w-5 h-5" />
@@ -5948,7 +5903,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       <button
         type="button"
         onClick={() => setIsMobileDrawerOpen(true)}
-        className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+        className="flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
       >
         <MoreHorizontal className="w-5 h-5" />
         <span className="text-[10px] font-bold">More</span>
@@ -5957,14 +5912,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
 
       {/* 100% EXACT REPLICA INVOICE MODAL (PRINT & PDF DOWNLOAD) */}
       {selectedInvoiceOrder && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 z-50 overflow-y-auto print:static print:inset-auto print:p-0 print:m-0 print:bg-transparent print:overflow-visible print:block">
-          <div className="relative max-w-4xl w-full my-auto print:max-w-none print:w-full print:m-0 print:p-0">
-            <button
-              onClick={() => setSelectedInvoiceOrder(null)}
-              className="absolute -top-10 right-0 sm:right-2 text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer print-hide z-50 flex items-center gap-1"
-            >
-              <span>✕ Close Invoice</span>
-            </button>
+        <Dialog open onOpenChange={(open) => !open && setSelectedInvoiceOrder(null)}>
+          <DialogContent
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 pt-10 sm:max-w-4xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <DialogTitle className="sr-only">Invoice</DialogTitle>
             <InvoiceView
               isSellerView={true}
               order={{
@@ -6046,13 +6000,27 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 }
               }}
             />
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
       {/* ================= EDIT PRODUCT MODAL (USING EXACT SAME FULL ADD PRODUCT FORM) ================= */}
       {isEditModalOpen && editingProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-          <div className="relative w-full max-w-6xl my-auto animate-in zoom-in-95 duration-150">
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (open) return;
+            setIsEditModalOpen(false);
+            setEditingProduct(null);
+            setFocusEditStock(false);
+          }}
+        >
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-6xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <DialogTitle className="sr-only">Edit product</DialogTitle>
             <AddProductPage
               editProduct={editingProduct}
               isModal={true}
@@ -6075,64 +6043,69 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                 setFocusEditStock(false);
               }}
             />
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* ================= DELETE PRODUCT CONFIRMATION MODAL ================= */}
       {productToDelete && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-rose-100 text-center space-y-4 animate-in zoom-in-95 duration-150">
-            <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto shadow-2xs">
-              <Trash2 className="w-7 h-7 text-rose-600" />
+        <Dialog open onOpenChange={(open) => !open && setProductToDelete(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 border-destructive/20 text-center space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-destructive/8 text-destructive border border-destructive/20 flex items-center justify-center mx-auto shadow-2xs">
+              <Trash2 className="w-7 h-7 text-destructive" />
             </div>
 
             <div>
-              <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 uppercase tracking-widest">
+              <span className="text-[10px] font-black px-2.5 py-1 rounded-full bg-destructive/14 text-destructive uppercase tracking-widest">
                 Permanent Removal
               </span>
-              <h3 className="text-lg font-black text-slate-900 mt-2 font-display">
+              <DialogTitle className="text-lg font-black text-foreground mt-2 font-display">
                 Delete This Product?
-              </h3>
+              </DialogTitle>
             </div>
 
-            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-2xl flex items-center gap-3 text-left">
+            <div className="p-3 bg-muted border border-border rounded-2xl flex items-center gap-3 text-left">
               <OptimizedImage
                 src={productToDelete.image_url || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=80&q=80'}
                 alt={productToDelete.title}
-                className="w-12 h-12 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
+                className="w-12 h-12 rounded-xl object-cover bg-card border border-border shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <h4 className="font-bold text-slate-900 text-xs truncate">{productToDelete.title}</h4>
-                <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5 font-mono">
+                <h4 className="font-bold text-foreground text-xs truncate">{productToDelete.title}</h4>
+                <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5 font-mono">
                   <span>SKU: {productToDelete.sku || 'N/A'}</span>
                   <span>•</span>
-                  <span className="text-slate-900 font-bold">৳{productToDelete.price}</span>
+                  <span className="text-foreground font-bold">৳{productToDelete.price}</span>
                 </div>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Are you sure you want to remove this product? It will be permanently removed from your seller catalog and will no longer appear on AR Market BD storefront.
             </p>
 
             <div className="pt-2 flex items-center gap-3">
-              <button
+              <Button
                 type="button"
                 onClick={() => setProductToDelete(null)}
-                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                variant="secondary" size="lg" className="flex-1"
               >
                 Keep Product
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={isDeletingProduct}
                 onClick={handleConfirmDeleteProduct}
-                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                variant="destructive" size="lg" className="flex-1"
               >
                 {isDeletingProduct ? (
                   <>
-                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    <span className="w-3.5 h-3.5 border-2 border-destructive-foreground border-t-transparent rounded-full animate-spin"></span>
                     <span>Deleting...</span>
                   </>
                 ) : (
@@ -6141,10 +6114,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                     <span>Delete Product</span>
                   </>
                 )}
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* ================= SELLER WITHDRAWAL REQUEST MODAL ================= */}

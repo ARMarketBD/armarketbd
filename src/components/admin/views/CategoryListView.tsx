@@ -21,6 +21,10 @@ import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface CategoryListViewProps {
   onNavigateToAdd: () => void;
@@ -99,54 +103,54 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-200 pb-16">
       {/* 1. Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[#008080]/10 text-[#008080] border border-[#008080]/20 mb-1.5">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 mb-1.5">
             <Layers className="w-3.5 h-3.5" />
             <span>Marketplace Taxonomy</span>
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight font-display">
+          <h1 className="text-2xl font-black text-foreground tracking-tight font-display">
             Category Management
           </h1>
-          <p className="text-xs text-slate-500 max-w-2xl mt-1">
+          <p className="text-xs text-muted-foreground max-w-2xl mt-1">
             Manage global marketplace category taxonomy, storefront featured hubs, and AI-optimized SEO meta rules.
           </p>
         </div>
 
         {/* Add New Category Button */}
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button
+          <Button
             type="button"
             onClick={loadCategories}
-            className="p-2.5 bg-white hover:bg-slate-100 text-slate-600 rounded-xl border border-slate-200 shadow-2xs transition-colors cursor-pointer"
+            variant="outline" size="icon-lg" aria-label="Refresh list"
             title="Refresh list"
           >
-            <RotateCcw className="w-4 h-4" />
-          </button>
+            <RotateCcw />
+          </Button>
 
           {canCreate && (
-            <button
+            <Button
               type="button"
               onClick={onNavigateToAdd}
-              className="px-4 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
+              size="lg"
             >
-              <Plus className="w-4 h-4" />
+              <Plus data-icon="inline-start" />
               <span>Add New Category</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {/* 2. Search & Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="bg-card p-4 rounded-2xl border border-border shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search category name, slug or keywords..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
+            className="pl-10"
           />
         </div>
 
@@ -157,56 +161,52 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
             { id: 'featured', label: `Featured Hubs (${categories.filter((c) => c.is_featured).length})` },
             { id: 'inactive', label: `Inactive (${categories.filter((c) => !c.is_active).length})` },
           ].map((tab) => (
-            <button
+            <Button
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id as any)}
-              className={`px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer ${
-                statusFilter === tab.id
-                  ? 'bg-[#008080] text-white shadow-xs'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-              }`}
+              variant={statusFilter === tab.id ? 'default' : 'secondary'} size="sm"
             >
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
 
       {/* 3. Dynamic Category Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-card rounded-2xl border border-border shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/80 border-b border-slate-200 text-[11px] font-black uppercase text-slate-600 tracking-wider">
-              <tr>
-                <th className="py-3.5 px-4">#</th>
-                <th className="py-3.5 px-4">Category & Slug</th>
-                <th className="py-3.5 px-4">Promo Banner</th>
-                <th className="py-3.5 px-4">Products</th>
-                <th className="py-3.5 px-4">Featured Hub</th>
-                <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4">SEO Health</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>#</TableHead>
+                <TableHead>Category & Slug</TableHead>
+                <TableHead>Promo Banner</TableHead>
+                <TableHead>Products</TableHead>
+                <TableHead>Featured Hub</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>SEO Health</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {filteredCategories.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400 font-semibold">
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center text-muted-foreground font-semibold whitespace-normal">
                     No categories found matching "{searchQuery}".
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ) : (
                 paginatedCategories.map((cat, idx) => (
-                  <tr key={cat.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 font-mono text-slate-400 text-[11px]">
+                  <TableRow key={cat.id}>
+                    <TableCell className="font-mono text-muted-foreground whitespace-normal">
                       {categoryPagination.startIndex + idx + 1}
-                    </td>
+                    </TableCell>
 
                     {/* Category Icon, Name & Slug */}
-                    <td className="py-3.5 px-4">
+                    <TableCell className="whitespace-normal">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl overflow-hidden bg-muted border border-border flex items-center justify-center shrink-0">
                           {cat.logo_url?.trim() ? (
                             <img
                               src={cat.logo_url.trim()}
@@ -214,24 +214,24 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <Layers className="w-5 h-5 text-slate-400" />
+                            <Layers className="w-5 h-5 text-muted-foreground" />
                           )}
                         </div>
                         <div>
-                          <span className="font-extrabold text-slate-900 text-xs block hover:text-[#008080] cursor-pointer">
+                          <span className="font-extrabold text-foreground text-xs block hover:text-primary cursor-pointer">
                             {cat.name}
                           </span>
-                          <span className="text-[11px] font-mono text-slate-400">
+                          <span className="text-[11px] font-mono text-muted-foreground">
                             /{cat.slug}
                           </span>
                         </div>
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Promo Banner Preview */}
-                    <td className="py-3.5 px-4">
+                    <TableCell className="whitespace-normal">
                       {cat.banner_url?.trim() ? (
-                        <div className="w-20 h-8 rounded-lg overflow-hidden border border-slate-200">
+                        <div className="w-20 h-8 rounded-lg overflow-hidden border border-border">
                           <img
                             src={cat.banner_url.trim()}
                             alt="Banner"
@@ -239,17 +239,17 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                           />
                         </div>
                       ) : (
-                        <span className="text-[10px] text-slate-400 italic">No Banner</span>
+                        <span className="text-[10px] text-muted-foreground italic">No Banner</span>
                       )}
-                    </td>
+                    </TableCell>
 
                     {/* Product count */}
-                    <td className="py-3.5 px-4 font-bold text-slate-700">
+                    <TableCell className="font-bold text-foreground whitespace-normal">
                       {cat.itemCount.toLocaleString()} Items
-                    </td>
+                    </TableCell>
 
                     {/* Featured Hub Badge / Toggle */}
-                    <td className="py-3.5 px-4">
+                    <TableCell className="whitespace-normal">
                       <button
                         type="button"
                         disabled={!canEdit}
@@ -258,18 +258,18 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                           canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                         } ${
                           cat.is_featured
-                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                            : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                            ? 'bg-warning/14 text-warning border border-warning/30'
+                            : 'bg-muted text-muted-foreground hover:bg-accent'
                         }`}
                         title={canEdit ? 'Click to toggle featured hub' : 'Featured Hub status'}
                       >
-                        <Star className={`w-3 h-3 ${cat.is_featured ? 'fill-amber-500 text-amber-500' : ''}`} />
+                        <Star className={`w-3 h-3 ${cat.is_featured ? 'fill-rating text-warning' : ''}`} />
                         <span>{cat.is_featured ? 'Featured Hub' : 'Standard'}</span>
                       </button>
-                    </td>
+                    </TableCell>
 
                     {/* Active Status Badge / Toggle */}
-                    <td className="py-3.5 px-4">
+                    <TableCell className="whitespace-normal">
                       <button
                         type="button"
                         disabled={!canEdit}
@@ -278,70 +278,70 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
                           canEdit ? 'cursor-pointer' : 'cursor-default opacity-80'
                         } ${
                           cat.is_active
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
+                            ? 'bg-success/8 text-success border border-success/30'
+                            : 'bg-destructive/8 text-destructive border border-destructive/30'
                         }`}
                         title={canEdit ? 'Click to toggle active status' : 'Category status'}
                       >
                         {cat.is_active ? (
                           <>
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            <CheckCircle2 className="w-3 h-3 text-success" />
                             <span>Active</span>
                           </>
                         ) : (
                           <>
-                            <XCircle className="w-3 h-3 text-rose-600" />
+                            <XCircle className="w-3 h-3 text-destructive" />
                             <span>Inactive</span>
                           </>
                         )}
                       </button>
-                    </td>
+                    </TableCell>
 
                     {/* SEO Health Badge */}
-                    <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 text-[#008080] border border-teal-200 text-[10px] font-bold">
+                    <TableCell className="whitespace-normal">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary/8 text-primary border border-primary/30 text-[10px] font-bold">
                         <Sparkles className="w-3 h-3" />
                         <span>AI Meta Ready</span>
                       </span>
-                    </td>
+                    </TableCell>
 
                     {/* Actions: Edit & Delete */}
-                    <td className="py-3.5 px-4 text-right">
+                    <TableCell className="text-right whitespace-normal">
                       <div className="flex items-center justify-end gap-1.5">
                         {/* Edit Button */}
                         {canEdit && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => onNavigateToEdit(cat.id)}
-                            className="p-1.5 bg-slate-100 hover:bg-[#008080] hover:text-white text-slate-700 rounded-lg transition-colors cursor-pointer"
+                            variant="secondary" size="icon-sm" aria-label="Edit Category Details & SEO"
                             title="Edit Category Details & SEO"
                           >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
+                            <Edit2 />
+                          </Button>
                         )}
 
                         {/* Delete Button */}
                         {canDelete && (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => setDeletingCategory(cat)}
-                            className="p-1.5 bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-700 rounded-lg transition-colors cursor-pointer"
+                            variant="secondary" size="icon-sm" aria-label="Delete Category"
                             title="Delete Category"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            <Trash2 />
+                          </Button>
                         )}
 
                         {!canEdit && !canDelete && (
-                          <span className="text-[11px] text-slate-400 font-medium">View Only</span>
+                          <span className="text-[11px] text-muted-foreground font-medium">View Only</span>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
 
         <PaginationControl
@@ -357,44 +357,49 @@ export const CategoryListView: React.FC<CategoryListViewProps> = ({
 
       {/* 4. Delete Confirmation Modal */}
       {deletingCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-100">
+        <Dialog open onOpenChange={(open) => !open && setDeletingCategory(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block sm:max-w-md p-6 space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-destructive/8 text-destructive flex items-center justify-center border border-destructive/20">
               <AlertTriangle className="w-6 h-6" />
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900">
+              <DialogTitle className="text-base font-bold text-foreground">
                 Delete Category: "{deletingCategory.name}"?
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              </DialogTitle>
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Are you sure you want to delete this category? This will completely remove the category node from the marketplace taxonomy and URL index.
               </p>
             </div>
 
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] font-mono text-slate-700 space-y-1">
+            <div className="p-3 bg-muted rounded-xl border border-border text-[11px] font-mono text-foreground space-y-1">
               <div>Slug: /{deletingCategory.slug}</div>
               <div>Products: {deletingCategory.itemCount} Items currently indexed</div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setDeletingCategory(null)}
-                className="px-4 py-2 border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                variant="outline"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
+                variant="destructive"
               >
                 Yes, Delete Category
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

@@ -32,13 +32,13 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
       <section id="retail-section" className="scroll-mt-24">
         <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
-          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-[#008080]/20">
+          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-primary/20">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 border border-emerald-200">
-                <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-success/8 text-success flex items-center justify-center shrink-0 border border-success/30">
+                <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-success" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-slate-900 tracking-tight font-display leading-snug">
+                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-foreground tracking-tight font-display leading-snug">
                   Retail Products Section
                 </h2>
               </div>
@@ -53,7 +53,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
               }}
               className={`${
                 retailProducts.length > 4 ? 'inline-flex' : 'hidden md:inline-flex'
-              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
+              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-primary-foreground bg-primary hover:bg-primary/90 rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
             >
               <span className="md:hidden">See More</span>
               <span className="hidden md:inline">View All Retail</span>
@@ -79,16 +79,16 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
       </section>
 
       {/* 2. WHOLESALE PRODUCTS SECTION */}
-      <section id="wholesale-section" className="scroll-mt-24 py-8 bg-[#F8FAFA] border-y border-slate-100">
+      <section id="wholesale-section" className="scroll-mt-24 py-8 bg-muted border-y border-border">
         <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
-          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-amber-500/20">
+          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-warning/20">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
-                <Package className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" />
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-warning/8 text-warning flex items-center justify-center shrink-0 border border-warning/30">
+                <Package className="w-4 h-4 sm:w-5 sm:h-5 text-warning" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-slate-900 tracking-tight font-display leading-snug">
+                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-foreground tracking-tight font-display leading-snug">
                   Wholesale Products Section
                 </h2>
               </div>
@@ -103,7 +103,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
               }}
               className={`${
                 wholesaleProducts.length > 4 ? 'inline-flex' : 'hidden md:inline-flex'
-              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
+              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-primary-foreground bg-primary hover:bg-primary/90 rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
             >
               <span className="md:hidden">See More</span>
               <span className="hidden md:inline">View All Wholesale</span>
@@ -132,13 +132,13 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
       <section id="import-section" className="scroll-mt-24">
         <div className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
-          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-[#008080]/30">
+          <div className="flex items-center justify-between gap-2 sm:gap-4 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-primary/30">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shrink-0 border border-teal-200">
-                <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-[#008080]" />
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center shrink-0 border border-primary/30">
+                <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-slate-900 tracking-tight font-display leading-snug">
+                <h2 className="text-base sm:text-2xl font-black sm:font-bold text-foreground tracking-tight font-display leading-snug">
                   Import Products Section
                 </h2>
               </div>
@@ -153,7 +153,7 @@ export const ProductSegments: React.FC<ProductSegmentsProps> = ({
               }}
               className={`${
                 importProducts.length > 4 ? 'inline-flex' : 'hidden md:inline-flex'
-              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-white bg-[#008080] hover:bg-[#006666] rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
+              } items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-primary-foreground bg-primary hover:bg-primary/90 rounded-xl shadow-xs transition-all cursor-pointer shrink-0 group`}
             >
               <span className="md:hidden">See More</span>
               <span className="hidden md:inline">View All Imports</span>

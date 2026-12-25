@@ -20,6 +20,11 @@ import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Input } from '../../ui/input';
+import { Textarea } from '../../ui/textarea';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 interface ReviewItem {
   id: string;
@@ -232,89 +237,89 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
   return (
     <div className="space-y-6">
       {/* 1. Header & Title Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-6 rounded-2xl border border-border shadow-xs">
         <div>
           <div className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center font-bold">
-              <Star className="w-5 h-5 fill-[#008080]" />
+            <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center font-bold">
+              <Star className="w-5 h-5 fill-primary" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900 font-display">
+              <h1 className="text-xl font-bold text-foreground font-display">
                 Reviews & Ratings Management Hub
               </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Centralized platform moderation: reply to reviews, toggle public visibility, or permanently delete inappropriate content.
               </p>
             </div>
           </div>
         </div>
-        <button
+        <Button
           type="button"
           onClick={() => fetchReviews()}
           disabled={isLoading}
-          className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
+          variant="secondary" className="self-start sm:self-auto"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw data-icon="inline-start" className={cn(isLoading ? 'animate-spin' : '')} />
           <span>Refresh</span>
-        </button>
+        </Button>
       </div>
 
       {/* 2. Top Summary Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-          <p className="text-xs font-semibold text-slate-500">Total Reviews</p>
-          <p className="text-2xl font-extrabold text-slate-900 font-display mt-1">{stats.total}</p>
-          <span className="text-[10px] text-slate-400">All submissions</span>
+        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs">
+          <p className="text-xs font-semibold text-muted-foreground">Total Reviews</p>
+          <p className="text-2xl font-extrabold text-foreground font-display mt-1">{stats.total}</p>
+          <span className="text-[10px] text-muted-foreground">All submissions</span>
         </div>
-        <div className="bg-emerald-50/50 p-4 rounded-xl border border-emerald-100 shadow-2xs">
-          <p className="text-xs font-semibold text-emerald-800">Published</p>
-          <p className="text-2xl font-extrabold text-emerald-700 font-display mt-1">{stats.published}</p>
-          <span className="text-[10px] text-emerald-700 font-medium">Visible to public</span>
+        <div className="bg-success/4 p-4 rounded-xl border border-success/20 shadow-2xs">
+          <p className="text-xs font-semibold text-success">Published</p>
+          <p className="text-2xl font-extrabold text-success font-display mt-1">{stats.published}</p>
+          <span className="text-[10px] text-success font-medium">Visible to public</span>
         </div>
-        <div className="bg-amber-50/50 p-4 rounded-xl border border-amber-100 shadow-2xs">
-          <p className="text-xs font-semibold text-amber-800">Unpublished (Hidden)</p>
-          <p className="text-2xl font-extrabold text-amber-700 font-display mt-1">{stats.unpublished}</p>
-          <span className="text-[10px] text-amber-700 font-medium">Hidden from customers</span>
+        <div className="bg-warning/4 p-4 rounded-xl border border-warning/20 shadow-2xs">
+          <p className="text-xs font-semibold text-warning">Unpublished (Hidden)</p>
+          <p className="text-2xl font-extrabold text-warning font-display mt-1">{stats.unpublished}</p>
+          <span className="text-[10px] text-warning font-medium">Hidden from customers</span>
         </div>
-        <div className="bg-teal-50/50 p-4 rounded-xl border border-teal-100 shadow-2xs">
-          <p className="text-xs font-semibold text-teal-800">Average Rating</p>
+        <div className="bg-primary/4 p-4 rounded-xl border border-primary/20 shadow-2xs">
+          <p className="text-xs font-semibold text-primary">Average Rating</p>
           <div className="flex items-center gap-1.5 mt-1">
-            <span className="text-2xl font-extrabold text-[#008080] font-display">{stats.averageRating}</span>
-            <Star className="w-5 h-5 fill-[#008080] text-[#008080]" />
+            <span className="text-2xl font-extrabold text-primary font-display">{stats.averageRating}</span>
+            <Star className="w-5 h-5 fill-primary text-primary" />
           </div>
-          <span className="text-[10px] text-teal-700 font-medium">Marketplace score</span>
+          <span className="text-[10px] text-primary font-medium">Marketplace score</span>
         </div>
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs col-span-2 sm:col-span-1">
-          <p className="text-xs font-semibold text-slate-500">Replied</p>
-          <p className="text-2xl font-extrabold text-slate-900 font-display mt-1">
+        <div className="bg-card p-4 rounded-xl border border-border shadow-2xs col-span-2 sm:col-span-1">
+          <p className="text-xs font-semibold text-muted-foreground">Replied</p>
+          <p className="text-2xl font-extrabold text-foreground font-display mt-1">
             {stats.withAdminReply + stats.withSellerReply}
           </p>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-muted-foreground">
             {stats.withAdminReply} admin / {stats.withSellerReply} seller
           </span>
         </div>
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-card p-4 rounded-2xl border border-border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by product, customer, order ID, or review text..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 hover:bg-slate-100 focus:bg-white text-xs border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#008080]/30 transition-all font-medium text-slate-800"
+            className="pl-9"
           />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-slate-50 px-2 py-1.5 rounded-xl border border-slate-200 text-xs">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
+          <div className="flex items-center gap-1 bg-muted px-2 py-1.5 rounded-xl border border-border text-xs">
+            <Filter className="w-3.5 h-3.5 text-muted-foreground" />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer"
+              className="bg-transparent text-xs font-semibold text-foreground focus:outline-hidden cursor-pointer"
             >
               <option value="all">All Statuses</option>
               <option value="published">Published (Visible)</option>
@@ -322,12 +327,12 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
             </select>
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-50 px-2 py-1.5 rounded-xl border border-slate-200 text-xs">
-            <Star className="w-3.5 h-3.5 text-slate-400" />
+          <div className="flex items-center gap-1 bg-muted px-2 py-1.5 rounded-xl border border-border text-xs">
+            <Star className="w-3.5 h-3.5 text-muted-foreground" />
             <select
               value={ratingFilter}
               onChange={(e) => setRatingFilter(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer"
+              className="bg-transparent text-xs font-semibold text-foreground focus:outline-hidden cursor-pointer"
             >
               <option value="all">All Ratings</option>
               <option value="5">5 Stars</option>
@@ -344,16 +349,16 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-36 bg-slate-100 animate-pulse rounded-2xl w-full" />
+            <div key={i} className="h-36 bg-muted animate-pulse rounded-2xl w-full" />
           ))}
         </div>
       ) : reviews.length === 0 ? (
-        <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-12 text-center space-y-3">
-          <div className="w-12 h-12 bg-slate-100 text-slate-400 flex items-center justify-center rounded-2xl mx-auto">
+        <div className="bg-card border border-dashed border-border rounded-2xl p-12 text-center space-y-3">
+          <div className="w-12 h-12 bg-muted text-muted-foreground flex items-center justify-center rounded-2xl mx-auto">
             <Star className="w-6 h-6" />
           </div>
-          <h3 className="font-bold text-slate-900 text-sm">No reviews found</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          <h3 className="font-bold text-foreground text-sm">No reviews found</h3>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto">
             {searchQuery || statusFilter !== 'all' || ratingFilter !== 'all'
               ? 'No reviews match your current search and filter criteria. Try adjusting your filters.'
               : 'No customer reviews have been submitted yet.'}
@@ -368,12 +373,12 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
             return (
               <div
                 key={rev.id}
-                className={`bg-white rounded-2xl border transition-all p-5 shadow-xs ${
-                  isUnpublished ? 'border-amber-200 bg-amber-50/20' : 'border-slate-200 hover:border-slate-300'
+                className={`bg-card rounded-2xl border transition-all p-5 shadow-xs ${
+                  isUnpublished ? 'border-warning/30 bg-warning/4' : 'border-border hover:border-border'
                 }`}
               >
                 {/* Header row: Product & Customer info + Status Badge */}
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-border">
                   <div className="flex items-start gap-3">
                     <img
                       src={
@@ -381,21 +386,21 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                         'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100&q=80'
                       }
                       alt={rev.product_title || 'Product'}
-                      className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100"
+                      className="w-12 h-12 rounded-xl object-cover border border-border shrink-0 bg-muted"
                     />
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-bold text-slate-900 text-sm">{rev.product_title || 'Product Item'}</h3>
-                        <span className="text-[10px] bg-slate-100 text-slate-600 font-mono px-2 py-0.5 rounded-md">
+                        <h3 className="font-bold text-foreground text-sm">{rev.product_title || 'Product Item'}</h3>
+                        <span className="text-[10px] bg-muted text-muted-foreground font-mono px-2 py-0.5 rounded-md">
                           Order {rev.order_id}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap">
-                        <span className="font-medium text-slate-700">{rev.user_name || 'Customer'}</span>
-                        {rev.user_email && <span className="text-slate-400">({rev.user_email})</span>}
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1 flex-wrap">
+                        <span className="font-medium text-foreground">{rev.user_name || 'Customer'}</span>
+                        {rev.user_email && <span className="text-muted-foreground">({rev.user_email})</span>}
                         <span>•</span>
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <Store className="w-3 h-3 text-[#008080]" />
+                        <span className="flex items-center gap-1 text-muted-foreground">
+                          <Store className="w-3 h-3 text-primary" />
                           <span>Seller: {rev.seller_name || rev.seller_id || 'Merchant'}</span>
                         </span>
                       </div>
@@ -407,24 +412,24 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                     <span
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
                         isUnpublished
-                          ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          ? 'bg-warning/14 text-warning border border-warning/30'
+                          : 'bg-success/14 text-success border border-success/30'
                       }`}
                     >
                       {isUnpublished ? (
                         <>
-                          <EyeOff className="w-3 h-3 text-amber-700" />
+                          <EyeOff className="w-3 h-3 text-warning" />
                           <span>Unpublished (Hidden)</span>
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+                          <CheckCircle2 className="w-3 h-3 text-success" />
                           <span>Published</span>
                         </>
                       )}
                     </span>
 
-                    <span className="text-[11px] text-slate-400 font-medium">
+                    <span className="text-[11px] text-muted-foreground font-medium">
                       {new Date(rev.created_at).toLocaleDateString([], {
                         year: 'numeric',
                         month: 'short',
@@ -442,16 +447,16 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                         <Star
                           key={star}
                           className={`w-4 h-4 ${
-                            star <= rev.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'
+                            star <= rev.rating ? 'fill-rating text-rating' : 'text-muted-foreground'
                           }`}
                         />
                       ))}
                     </div>
-                    <span className="text-xs font-bold text-slate-800">{rev.rating}.0 / 5.0</span>
+                    <span className="text-xs font-bold text-foreground">{rev.rating}.0 / 5.0</span>
                   </div>
 
-                  <p className="text-xs text-slate-700 leading-relaxed font-normal bg-slate-50/70 p-3 rounded-xl border border-slate-100">
-                    {rev.comment || <span className="italic text-slate-400">No written text feedback provided.</span>}
+                  <p className="text-xs text-foreground leading-relaxed font-normal bg-muted p-3 rounded-xl border border-border">
+                    {rev.comment || <span className="italic text-muted-foreground">No written text feedback provided.</span>}
                   </p>
 
                   {/* Uploaded Customer Photos */}
@@ -465,7 +470,7 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                             href={imgUrl.trim()}
                             target="_blank"
                             rel="noreferrer"
-                            className="relative group rounded-lg overflow-hidden border border-slate-200 w-14 h-14 bg-slate-100"
+                            className="relative group rounded-lg overflow-hidden border border-border w-14 h-14 bg-muted"
                           >
                             <img src={imgUrl.trim()} alt={`Review photo ${imgIdx + 1}`} className="w-full h-full object-cover" />
                           </a>
@@ -476,39 +481,39 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
 
                 {/* Replies Thread Section */}
                 {(rev.seller_reply || rev.admin_reply) && (
-                  <div className="mt-2 space-y-2 pt-2 border-t border-slate-100 text-xs">
+                  <div className="mt-2 space-y-2 pt-2 border-t border-border text-xs">
                     {rev.seller_reply && (
-                      <div className="bg-teal-50/60 border border-teal-100 rounded-xl p-3 flex items-start gap-2.5">
-                        <Store className="w-4 h-4 text-[#008080] shrink-0 mt-0.5" />
+                      <div className="bg-primary/5 border border-primary/20 rounded-xl p-3 flex items-start gap-2.5">
+                        <Store className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                         <div className="flex-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-[#008080] text-[11px]">
+                            <span className="font-bold text-primary text-[11px]">
                               Seller Reply ({rev.seller_name || 'Store'})
                             </span>
                             {rev.seller_reply_at && (
-                              <span className="text-[10px] text-teal-700 font-medium">
+                              <span className="text-[10px] text-primary font-medium">
                                 {new Date(rev.seller_reply_at).toLocaleDateString()}
                               </span>
                             )}
                           </div>
-                          <p className="text-slate-700 mt-1">{rev.seller_reply}</p>
+                          <p className="text-foreground mt-1">{rev.seller_reply}</p>
                         </div>
                       </div>
                     )}
 
                     {rev.admin_reply && (
-                      <div className="bg-indigo-50/60 border border-indigo-100 rounded-xl p-3 flex items-start gap-2.5">
-                        <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                      <div className="bg-info/5 border border-info/20 rounded-xl p-3 flex items-start gap-2.5">
+                        <ShieldCheck className="w-4 h-4 text-info shrink-0 mt-0.5" />
                         <div className="flex-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-indigo-700 text-[11px]">Official AR Market Platform Reply</span>
+                            <span className="font-bold text-info text-[11px]">Official AR Market Platform Reply</span>
                             {rev.admin_reply_at && (
-                              <span className="text-[10px] text-indigo-600 font-medium">
+                              <span className="text-[10px] text-info font-medium">
                                 {new Date(rev.admin_reply_at).toLocaleDateString()}
                               </span>
                             )}
                           </div>
-                          <p className="text-slate-700 mt-1">{rev.admin_reply}</p>
+                          <p className="text-foreground mt-1">{rev.admin_reply}</p>
                         </div>
                       </div>
                     )}
@@ -516,23 +521,19 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                 )}
 
                 {/* Bottom Action Buttons: Full Admin Control */}
-                <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2">
-                  <div className="text-[11px] text-slate-400">
-                    Review ID: <span className="font-mono text-slate-500">{rev.id}</span>
+                <div className="mt-3 pt-3 border-t border-border flex items-center justify-between flex-wrap gap-2">
+                  <div className="text-[11px] text-muted-foreground">
+                    Review ID: <span className="font-mono text-muted-foreground">{rev.id}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {/* 1. Toggle Published / Unpublished */}
                     {canEdit && (
-                      <button
+                      <Button
                         type="button"
                         disabled={isTogglingThis}
                         onClick={() => handleToggleStatus(rev)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                          isUnpublished
-                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
-                            : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200'
-                        }`}
+                        variant={isUnpublished ? 'default' : 'outline'} size="sm"
                       >
                         {isTogglingThis ? (
                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -547,38 +548,38 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
                             <span>Unpublish</span>
                           </>
                         )}
-                      </button>
+                      </Button>
                     )}
 
                     {/* 2. Admin Reply Button */}
                     {canReply && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => handleOpenReplyModal(rev)}
-                        className="px-3 py-1.5 bg-[#008080] hover:bg-[#006666] text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                        size="sm"
                       >
-                        <MessageSquare className="w-3.5 h-3.5" />
+                        <MessageSquare data-icon="inline-start" />
                         <span>{rev.admin_reply ? 'Edit Admin Reply' : 'Admin Reply'}</span>
-                      </button>
+                      </Button>
                     )}
 
                     {/* 3. Delete Review Button */}
                     {canDelete && (
-                      <button
+                      <Button
                         type="button"
                         onClick={() => setDeleteModalReview(rev)}
-                        className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                        variant="destructive" size="sm"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 data-icon="inline-start" />
                         <span>Delete</span>
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
               </div>
             );
           })}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
             <PaginationControl
               page={reviewPagination.page}
               pageSize={reviewPagination.pageSize}
@@ -597,125 +598,133 @@ export const ReviewManagementView: React.FC<ReviewManagementViewProps> = ({ onSh
 
       {/* Reply Modal */}
       {replyModalReview && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white max-w-lg w-full rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <Dialog open onOpenChange={(open) => !open && setReplyModalReview(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="p-5 border-b border-border flex items-center justify-between bg-muted">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-[#008080]" />
-                <h3 className="font-bold text-slate-900 text-sm">Official Admin Response</h3>
+                <ShieldCheck className="w-5 h-5 text-primary" />
+                <DialogTitle className="font-bold text-foreground text-sm">Official Admin Response</DialogTitle>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={() => setReplyModalReview(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/50"
+                variant="ghost" size="icon-xs"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X />
+              </Button>
             </div>
 
             <div className="p-5 space-y-4">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/60 text-xs space-y-1">
-                <p className="font-bold text-slate-800">{replyModalReview.product_title}</p>
-                <p className="text-slate-600">
+              <div className="p-3 bg-muted rounded-xl border border-border text-xs space-y-1">
+                <p className="font-bold text-foreground">{replyModalReview.product_title}</p>
+                <p className="text-muted-foreground">
                   Customer: <span className="font-semibold">{replyModalReview.user_name}</span> • Rating:{' '}
                   <span className="font-semibold">{replyModalReview.rating}★</span>
                 </p>
-                <p className="text-slate-500 italic mt-1">&ldquo;{replyModalReview.comment || 'No comment text'}&rdquo;</p>
+                <p className="text-muted-foreground italic mt-1">&ldquo;{replyModalReview.comment || 'No comment text'}&rdquo;</p>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 block">
+                <label className="text-xs font-bold text-foreground block">
                   Official Platform Response Text
                 </label>
-                <textarea
+                <Textarea
                   rows={4}
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder="Write an official message from AR Market BD Admin team..."
-                  className="w-full p-3 text-xs bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#008080]/30 transition-all text-slate-800"
                 />
-                <span className="text-[10px] text-slate-400 block text-right">
+                <span className="text-[10px] text-muted-foreground block text-right">
                   {replyText.length} characters
                 </span>
               </div>
             </div>
 
-            <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button
+            <div className="p-4 bg-muted border-t border-border flex items-center justify-end gap-2">
+              <Button
                 type="button"
                 onClick={() => setReplyModalReview(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={isSubmittingReply || !replyText.trim()}
                 onClick={handleSubmitReply}
-                className="px-4 py-2 bg-[#008080] hover:bg-[#006666] disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 {isSubmittingReply ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw data-icon="inline-start" className="animate-spin" />
                 ) : (
-                  <Send className="w-3.5 h-3.5" />
+                  <Send data-icon="inline-start" />
                 )}
                 <span>Save & Publish Reply</span>
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Delete Confirmation Modal */}
       {deleteModalReview && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white max-w-md w-full rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-5 border-b border-rose-100 bg-rose-50/50 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center font-bold shrink-0">
-                <AlertTriangle className="w-5 h-5 text-rose-600" />
+        <Dialog open onOpenChange={(open) => !open && setDeleteModalReview(null)}>
+          <DialogContent
+            showCloseButton={false}
+            aria-describedby={undefined}
+            onInteractOutside={(e) => e.preventDefault()}
+            className="block p-0 sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto"
+          >
+            <div className="p-5 border-b border-destructive/20 bg-destructive/4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-destructive/14 text-destructive flex items-center justify-center font-bold shrink-0">
+                <AlertTriangle className="w-5 h-5 text-destructive" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Delete Review Permanently?</h3>
-                <p className="text-xs text-rose-600 mt-0.5">This action is irreversible.</p>
+                <DialogTitle className="font-bold text-foreground text-sm">Delete Review Permanently?</DialogTitle>
+                <p className="text-xs text-destructive mt-0.5">This action is irreversible.</p>
               </div>
             </div>
 
-            <div className="p-5 space-y-3 text-xs text-slate-600">
+            <div className="p-5 space-y-3 text-xs text-muted-foreground">
               <p>
                 Are you sure you want to permanently delete this customer review for{' '}
-                <strong className="text-slate-900">{deleteModalReview.product_title}</strong>?
+                <strong className="text-foreground">{deleteModalReview.product_title}</strong>?
               </p>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                <p className="font-bold text-slate-800">
+              <div className="p-3 bg-muted rounded-xl border border-border space-y-1">
+                <p className="font-bold text-foreground">
                   {deleteModalReview.user_name} ({deleteModalReview.rating}★)
                 </p>
-                <p className="text-slate-600 italic">&ldquo;{deleteModalReview.comment}&rdquo;</p>
+                <p className="text-muted-foreground italic">&ldquo;{deleteModalReview.comment}&rdquo;</p>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-muted-foreground">
                 It will be wiped from the SQLite database, public store displays, and seller statistics immediately.
               </p>
             </div>
 
-            <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button
+            <div className="p-4 bg-muted border-t border-border flex items-center justify-end gap-2">
+              <Button
                 type="button"
                 onClick={() => setDeleteModalReview(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                variant="ghost"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={isDeleting}
                 onClick={handleDeleteReview}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                variant="destructive"
               >
-                {isDeleting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                {isDeleting ? <RefreshCw data-icon="inline-start" className="animate-spin" /> : <Trash2 data-icon="inline-start" />}
                 <span>Permanently Delete</span>
-              </button>
+              </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

@@ -20,6 +20,11 @@ import {
 import { useAuth } from '../../../../context/AuthContext';
 import { hasDeductionPermission } from '../../../../utils/rbacCatalog';
 import { DeductionInvoiceModal } from '../../../DeductionInvoiceModal';
+import { Button } from '../../../ui/button';
+import { cn } from '../../../../lib/utils';
+import { Input } from '../../../ui/input';
+import { NativeSelect, NativeSelectOption } from '../../../ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
 
 interface DeductionHistoryViewProps {
   onShowToast: (msg: string) => void;
@@ -154,338 +159,323 @@ export const DeductionHistoryView: React.FC<DeductionHistoryViewProps> = ({ onSh
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+          <h2 className="text-xl font-extrabold text-foreground tracking-tight">
             Deduction History &amp; Audit Trail
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Complete chronological history of all automatic deductions, manual penalties, balance adjustments, and immutable audit events.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
+          <Button
             type="button"
             onClick={handleExportCsv}
-            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+            variant="outline"
           >
-            <Download className="w-3.5 h-3.5 text-[#008080]" />
+            <Download data-icon="inline-start" />
             Export CSV
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={loadHistory}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+            variant="outline"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw data-icon="inline-start" className={cn(loading ? 'animate-spin' : '')} />
             Refresh
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 shadow-2xs">
+      <div className="bg-card rounded-2xl border border-border p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 shadow-2xs">
         <div className="relative lg:col-span-2">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-          <input
+          <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
+          <Input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search Txn ID, Invoice, Seller, Reason..."
-            className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
+            className="pl-8"
           />
         </div>
-        <select
+        <NativeSelect
           value={sellerId}
           onChange={(e) => setSellerId(e.target.value)}
-          className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
         >
-          <option value="">All Sellers</option>
+          <NativeSelectOption value="">All Sellers</NativeSelectOption>
           {sellers.map((s) => (
-            <option key={s.id} value={s.id}>
+            <NativeSelectOption key={s.id} value={s.id}>
               {s.storeName} ({s.shopId})
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
           value={deductionType}
           onChange={(e) => setDeductionType(e.target.value)}
-          className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
         >
-          <option value="">All Types</option>
-          <option value="automatic">Automatic</option>
-          <option value="manual">Manual</option>
-        </select>
-        <select
+          <NativeSelectOption value="">All Types</NativeSelectOption>
+          <NativeSelectOption value="automatic">Automatic</NativeSelectOption>
+          <NativeSelectOption value="manual">Manual</NativeSelectOption>
+        </NativeSelect>
+        <NativeSelect
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#008080]"
         >
-          <option value="">All Statuses</option>
-          <option value="completed">Completed</option>
-          <option value="partially_deducted">Partially Deducted</option>
-          <option value="outstanding_only">Outstanding Only</option>
-          <option value="reversed">Reversed</option>
-        </select>
+          <NativeSelectOption value="">All Statuses</NativeSelectOption>
+          <NativeSelectOption value="completed">Completed</NativeSelectOption>
+          <NativeSelectOption value="partially_deducted">Partially Deducted</NativeSelectOption>
+          <NativeSelectOption value="outstanding_only">Outstanding Only</NativeSelectOption>
+          <NativeSelectOption value="reversed">Reversed</NativeSelectOption>
+        </NativeSelect>
         <div className="flex items-center gap-1.5">
-          <input
+          <Input
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="w-1/2 px-2 py-2 text-[11px] bg-slate-50 border border-slate-200 rounded-xl"
+            className="w-1/2"
           />
-          <input
+          <Input
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="w-1/2 px-2 py-2 text-[11px] bg-slate-50 border border-slate-200 rounded-xl"
+            className="w-1/2"
           />
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200">
-        <button
+      <div className="flex items-center gap-2 border-b border-border">
+        <Button
           type="button"
           onClick={() => setTab('transactions')}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
-            tab === 'transactions'
-              ? 'border-[#008080] text-[#008080]'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+          variant={tab === 'transactions' ? 'outline' : 'ghost'} size="lg"
         >
           Deduction Transactions ({transactions.length})
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           onClick={() => setTab('adjustments')}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
-            tab === 'adjustments'
-              ? 'border-[#008080] text-[#008080]'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+          variant={tab === 'adjustments' ? 'outline' : 'ghost'} size="lg"
         >
           Outstanding Adjustments ({adjustments.length})
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           onClick={() => setTab('audit')}
-          className={`px-4 py-2.5 text-xs font-bold border-b-2 cursor-pointer ${
-            tab === 'audit'
-              ? 'border-[#008080] text-[#008080]'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
+          variant={tab === 'audit' ? 'outline' : 'ghost'} size="lg"
         >
           Audit Logs ({auditLogs.length})
-        </button>
+        </Button>
       </div>
 
       {tab === 'transactions' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="px-4 py-3 font-bold">Date / Txn ID</th>
-                  <th className="px-4 py-3 font-bold">Seller</th>
-                  <th className="px-4 py-3 font-bold">Details</th>
-                  <th className="px-4 py-3 font-bold text-right">Amount</th>
-                  <th className="px-4 py-3 font-bold text-right">Balance Impact</th>
-                  <th className="px-4 py-3 font-bold">Status &amp; Actor</th>
-                  <th className="px-4 py-3 font-bold text-right">Invoice</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date / Txn ID</TableHead>
+                  <TableHead>Seller</TableHead>
+                  <TableHead>Details</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead className="text-right">Balance Impact</TableHead>
+                  <TableHead>Status &amp; Actor</TableHead>
+                  <TableHead className="text-right">Invoice</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {transactions.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground whitespace-normal">
                       No deduction history found.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   transactions.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <p className="font-mono font-bold text-slate-800">{tx.transaction_id}</p>
-                        <p className="text-[11px] text-slate-500">
+                    <TableRow key={tx.id}>
+                      <TableCell className="whitespace-nowrap">
+                        <p className="font-mono font-bold text-foreground">{tx.transaction_id}</p>
+                        <p className="text-[11px] text-muted-foreground">
                           {new Date(tx.created_at).toLocaleString('en-GB')}
                         </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-bold text-slate-900">{tx.seller_store_name || tx.seller_name}</p>
-                        <p className="text-[11px] font-mono text-slate-500">{tx.seller_shop_id || tx.seller_id}</p>
-                      </td>
-                      <td className="px-4 py-3 max-w-xs">
-                        <p className="font-semibold text-slate-800 capitalize">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <p className="font-bold text-foreground">{tx.seller_store_name || tx.seller_name}</p>
+                        <p className="text-[11px] font-mono text-muted-foreground">{tx.seller_shop_id || tx.seller_id}</p>
+                      </TableCell>
+                      <TableCell className="max-w-xs whitespace-normal">
+                        <p className="font-semibold text-foreground capitalize">
                           {tx.deduction_type} • {tx.setting_name || tx.category}
                         </p>
-                        <p className="text-[11px] text-slate-600">{tx.reason}</p>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">
+                        <p className="text-[11px] text-muted-foreground">{tx.reason}</p>
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold text-foreground whitespace-normal">
                         {formatBDT(tx.total_amount)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-[11px]">
+                      </TableCell>
+                      <TableCell className="text-right font-mono whitespace-normal">
                         <p>
                           {formatBDT(tx.previous_balance)} → <strong>{formatBDT(tx.new_balance)}</strong>
                         </p>
                         {tx.outstanding_amount_created > 0 && (
-                          <p className="text-amber-700">Due: {formatBDT(tx.outstanding_amount_created)}</p>
+                          <p className="text-warning">Due: {formatBDT(tx.outstanding_amount_created)}</p>
                         )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="inline-flex items-center gap-1 font-semibold text-slate-700 capitalize">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        <p className="inline-flex items-center gap-1 font-semibold text-foreground capitalize">
                           {tx.status === 'reversed' ? (
-                            <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                            <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" />
                           ) : tx.status === 'completed' ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                           ) : (
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                            <AlertTriangle className="w-3.5 h-3.5 text-warning" />
                           )}
                           {tx.status.replace('_', ' ')}
                         </p>
-                        <p className="text-[11px] text-slate-400">By: {tx.created_by_name}</p>
-                      </td>
-                      <td className="px-4 py-3 text-right">
+                        <p className="text-[11px] text-muted-foreground">By: {tx.created_by_name}</p>
+                      </TableCell>
+                      <TableCell className="text-right whitespace-normal">
                         {canViewInvoices ? (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleOpenInvoice(tx.invoice_number)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#008080] hover:text-white text-[11px] font-semibold cursor-pointer"
+                            variant="secondary" size="xs"
                           >
-                            <FileText className="w-3 h-3" />
+                            <FileText data-icon="inline-start" />
                             {tx.invoice_number}
-                          </button>
+                          </Button>
                         ) : (
-                          <span className="font-mono text-[11px] text-slate-400">{tx.invoice_number}</span>
+                          <span className="font-mono text-[11px] text-muted-foreground">{tx.invoice_number}</span>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
 
       {tab === 'adjustments' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="px-4 py-3 font-bold">Date / Adjustment Code</th>
-                  <th className="px-4 py-3 font-bold">Seller</th>
-                  <th className="px-4 py-3 font-bold">Trigger / Source</th>
-                  <th className="px-4 py-3 font-bold text-right">Adjusted Amount</th>
-                  <th className="px-4 py-3 font-bold text-right">Remaining Due</th>
-                  <th className="px-4 py-3 font-bold text-right">Statement</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date / Adjustment Code</TableHead>
+                  <TableHead>Seller</TableHead>
+                  <TableHead>Trigger / Source</TableHead>
+                  <TableHead className="text-right">Adjusted Amount</TableHead>
+                  <TableHead className="text-right">Remaining Due</TableHead>
+                  <TableHead className="text-right">Statement</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {adjustments.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center text-muted-foreground whitespace-normal">
                       No outstanding balance adjustments recorded yet.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   adjustments.map((adj) => (
-                    <tr key={adj.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3">
-                        <p className="font-mono font-bold text-slate-800">{adj.adjustment_code}</p>
-                        <p className="text-[11px] text-slate-500">
+                    <TableRow key={adj.id}>
+                      <TableCell className="whitespace-normal">
+                        <p className="font-mono font-bold text-foreground">{adj.adjustment_code}</p>
+                        <p className="text-[11px] text-muted-foreground">
                           {new Date(adj.created_at).toLocaleString('en-GB')}
                         </p>
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{adj.seller_name}</td>
-                      <td className="px-4 py-3">
-                        <p className="capitalize font-medium text-slate-700">
+                      </TableCell>
+                      <TableCell className="font-semibold text-foreground whitespace-normal">{adj.seller_name}</TableCell>
+                      <TableCell className="whitespace-normal">
+                        <p className="capitalize font-medium text-foreground">
                           {adj.trigger_type.replace('_', ' ')}
                         </p>
                         {adj.source_order_id && (
-                          <p className="text-[11px] font-mono text-slate-500">Order #{adj.source_order_id}</p>
+                          <p className="text-[11px] font-mono text-muted-foreground">Order #{adj.source_order_id}</p>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700">
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold text-success whitespace-normal">
                         -{formatBDT(adj.adjusted_amount)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold text-foreground whitespace-normal">
                         {formatBDT(adj.remaining_outstanding)}
-                      </td>
-                      <td className="px-4 py-3 text-right">
+                      </TableCell>
+                      <TableCell className="text-right whitespace-normal">
                         {canViewInvoices ? (
-                          <button
+                          <Button
                             type="button"
                             onClick={() => handleOpenInvoice(adj.statement_invoice_number)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#008080] hover:text-white text-[11px] font-semibold cursor-pointer"
+                            variant="secondary" size="xs"
                           >
-                            <FileText className="w-3 h-3" />
+                            <FileText data-icon="inline-start" />
                             {adj.statement_invoice_number}
-                          </button>
+                          </Button>
                         ) : (
-                          <span className="font-mono text-[11px] text-slate-400">
+                          <span className="font-mono text-[11px] text-muted-foreground">
                             {adj.statement_invoice_number}
                           </span>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}
 
       {tab === 'audit' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-2xs">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="px-4 py-3 font-bold">Timestamp</th>
-                  <th className="px-4 py-3 font-bold">Action</th>
-                  <th className="px-4 py-3 font-bold">Actor</th>
-                  <th className="px-4 py-3 font-bold">Seller / Order</th>
-                  <th className="px-4 py-3 font-bold">Reason &amp; State Change</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Timestamp</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>Actor</TableHead>
+                  <TableHead>Seller / Order</TableHead>
+                  <TableHead>Reason &amp; State Change</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {auditLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-10 text-center text-slate-400">
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground whitespace-normal">
                       No deduction audit events logged yet.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   auditLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 whitespace-nowrap text-[11px] text-slate-500">
+                    <TableRow key={log.id}>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">
                         {new Date(log.created_at).toLocaleString('en-GB')}
-                      </td>
-                      <td className="px-4 py-3 font-mono font-bold text-[#008080]">
+                      </TableCell>
+                      <TableCell className="font-mono font-bold text-primary whitespace-normal">
                         <ScrollText className="w-3.5 h-3.5 inline mr-1" />
                         {log.action_type}
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-slate-800">{log.actor_name}</td>
-                      <td className="px-4 py-3">
-                        {log.seller_name && <p className="font-semibold text-slate-800">{log.seller_name}</p>}
-                        {log.order_id && <p className="text-[11px] font-mono text-slate-500">#{log.order_id}</p>}
-                      </td>
-                      <td className="px-4 py-3 max-w-md">
-                        {log.reason && <p className="text-slate-700 font-medium">{log.reason}</p>}
+                      </TableCell>
+                      <TableCell className="font-semibold text-foreground whitespace-normal">{log.actor_name}</TableCell>
+                      <TableCell className="whitespace-normal">
+                        {log.seller_name && <p className="font-semibold text-foreground">{log.seller_name}</p>}
+                        {log.order_id && <p className="text-[11px] font-mono text-muted-foreground">#{log.order_id}</p>}
+                      </TableCell>
+                      <TableCell className="max-w-md whitespace-normal">
+                        {log.reason && <p className="text-foreground font-medium">{log.reason}</p>}
                         {log.new_value && (
-                          <p className="text-[10px] font-mono text-slate-400 truncate">
+                          <p className="text-[10px] font-mono text-muted-foreground truncate">
                             {JSON.stringify(log.new_value)}
                           </p>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 )}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}

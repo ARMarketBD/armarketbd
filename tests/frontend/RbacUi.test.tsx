@@ -108,7 +108,7 @@ describe('Granular RBAC & Staff Management Frontend Suite', () => {
     const fullOverviewCheckbox = screen
       .getByText('Full Dashboard Overview Access')
       .closest('label')!
-      .querySelector('input') as HTMLInputElement;
+      .querySelector('[role="checkbox"]') as HTMLElement;
     fireEvent.click(fullOverviewCheckbox);
 
     for (const k of OVERVIEW_VIEW_KEYS) {
@@ -120,7 +120,7 @@ describe('Granular RBAC & Staff Management Frontend Suite', () => {
     const fullAnalyticsCheckbox = screen
       .getByText('Full Analytics & Reports Access')
       .closest('label')!
-      .querySelector('input') as HTMLInputElement;
+      .querySelector('[role="checkbox"]') as HTMLElement;
     fireEvent.click(fullAnalyticsCheckbox);
 
     for (const k of ANALYTICS_VIEW_KEYS) {

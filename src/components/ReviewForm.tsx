@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Star } from 'lucide-react';
+import { Textarea } from './ui/textarea';
+import { Button } from './ui/button';
 
 interface ReviewFormProps {
   orderId: string;
@@ -36,33 +38,32 @@ export const ReviewForm: React.FC<ReviewFormProps> = ({ orderId, productId, onRe
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-      <h3 className="text-lg font-semibold text-gray-800 mb-2">Write a Review</h3>
+    <form onSubmit={handleSubmit} className="bg-card p-4 rounded-xl shadow-sm border border-border">
+      <h3 className="text-lg font-semibold text-foreground mb-2">Write a Review</h3>
       <div className="flex mb-2">
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
             key={star}
             size={24}
-            className={`cursor-pointer ${star <= rating ? 'fill-[#008080] text-[#008080]' : 'text-gray-300'}`}
+            className={`cursor-pointer ${star <= rating ? 'fill-primary text-primary' : 'text-muted-foreground'}`}
             onClick={() => setRating(star)}
           />
         ))}
       </div>
-      <textarea
-        className="w-full p-2 border border-gray-200 rounded-lg focus:border-[#008080] focus:ring-1 focus:ring-[#008080] outline-none"
+      <Textarea
         rows={3}
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         placeholder="Share your thoughts..."
         required
       />
-      <button
+      <Button
         type="submit"
         disabled={submitting}
-        className="mt-2 bg-[#008080] text-white py-2 px-4 rounded-lg hover:bg-[#006666] transition-colors"
+        className="mt-2"
       >
         {submitting ? 'Submitting...' : 'Submit Review'}
-      </button>
+      </Button>
     </form>
   );
 };

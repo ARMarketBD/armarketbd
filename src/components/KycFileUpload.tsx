@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { UploadCloud, X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { KYC_MAX_FILE_BYTES, isStrictKycImageFile } from '../services/imageUploadService';
+import { Button } from './ui/button';
 
 interface KycFileUploadProps {
   label: string;
@@ -211,11 +212,11 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <label className="block text-xs font-bold text-slate-700">
-          {label} {required && <span className="text-rose-500">*</span>}
+        <label className="block text-xs font-bold text-foreground">
+          {label} {required && <span className="text-destructive">*</span>}
         </label>
         {aspectHint && (
-          <span className="text-[10px] text-slate-400 font-medium">{aspectHint}</span>
+          <span className="text-[10px] text-muted-foreground font-medium">{aspectHint}</span>
         )}
       </div>
 
@@ -237,49 +238,49 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
           onDrop={handleDrop}
           className={`relative border-2 border-dashed rounded-2xl p-5 text-center transition-all duration-200 flex flex-col items-center justify-center gap-2.5 ${
             isUploading
-              ? 'border-[#008080] bg-[#008080]/5 cursor-wait'
+              ? 'border-primary bg-primary/5 cursor-wait'
               : isDragging
-              ? 'border-[#008080] bg-[#008080]/10 scale-[1.01] cursor-pointer'
-              : 'border-slate-300 hover:border-[#008080] bg-slate-50/70 hover:bg-[#008080]/5 cursor-pointer'
+              ? 'border-primary bg-primary/10 scale-[1.01] cursor-pointer'
+              : 'border-border hover:border-primary bg-muted hover:bg-primary/5 cursor-pointer'
           }`}
         >
-          <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#008080] flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-xl bg-primary/8 text-primary flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
             {isUploading ? (
-              <Loader2 className="w-5 h-5 text-[#008080] animate-spin" />
+              <Loader2 className="w-5 h-5 text-primary animate-spin" />
             ) : (
-              <UploadCloud className="w-5 h-5 text-[#008080]" />
+              <UploadCloud className="w-5 h-5 text-primary" />
             )}
           </div>
 
           <div>
-            <div className="text-xs font-bold text-slate-800">
+            <div className="text-xs font-bold text-foreground">
               {isUploading ? (
-                <span className="text-[#008080]">Optimizing to private AVIF...</span>
+                <span className="text-primary">Optimizing to private AVIF...</span>
               ) : (
                 <>
-                  <span className="text-[#008080] underline underline-offset-2">Click to browse</span> or drag &amp; drop image
+                  <span className="text-primary underline underline-offset-2">Click to browse</span> or drag &amp; drop image
                 </>
               )}
             </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">{helperText}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">{helperText}</p>
           </div>
         </div>
       ) : (
         /* When image is uploaded -> Live Preview with Close/Delete button */
-        <div className="relative rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs group">
+        <div className="relative rounded-2xl border border-border bg-card p-3 shadow-2xs group">
           {/* Top-Right Prominent Close / Delete Button */}
-          <button
+          <Button
             type="button"
             onClick={handleRemove}
-            className="absolute top-2.5 right-2.5 p-1.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-md hover:scale-110 active:scale-95 transition-all cursor-pointer z-10 flex items-center justify-center"
+            variant="destructive" size="icon-sm" className="absolute top-2.5 right-2.5 z-10 rounded-full"
             title="Remove image and re-upload"
             aria-label="Remove image"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <X />
+          </Button>
 
           {/* Live Image Thumbnail Preview */}
-          <div className="relative w-full h-44 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/80 flex items-center justify-center">
+          <div className="relative w-full h-44 rounded-xl overflow-hidden bg-muted border border-border flex items-center justify-center">
             <img
               src={previewSrc}
               alt={label}
@@ -293,7 +294,7 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
               }}
             />
             {isUploading && (
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-2xs flex items-center justify-center gap-2 text-xs font-bold text-[#008080]">
+              <div className="absolute inset-0 bg-card/80 backdrop-blur-2xs flex items-center justify-center gap-2 text-xs font-bold text-primary">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Converting to private AVIF...</span>
               </div>
@@ -302,38 +303,38 @@ export const KycFileUpload: React.FC<KycFileUploadProps> = ({
 
           {/* Preview Details & Status */}
           <div className="mt-2.5 flex items-center justify-between text-xs gap-2">
-            <div className="flex items-center gap-1.5 text-emerald-700 font-bold text-[11px] min-w-0">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <div className="flex items-center gap-1.5 text-success font-bold text-[11px] min-w-0">
+              <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
               <span className="truncate max-w-[180px]">
                 {fileDetails ? fileDetails.name : 'Image uploaded ready'}
               </span>
               {fileDetails?.format && (
-                <span className="px-1.5 py-0.5 rounded bg-teal-50 text-[#008080] border border-teal-200 text-[9px] font-extrabold shrink-0">
+                <span className="px-1.5 py-0.5 rounded bg-primary/8 text-primary border border-primary/30 text-[9px] font-extrabold shrink-0">
                   {fileDetails.format}
                 </span>
               )}
               {fileDetails?.size && (
-                <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                <span className="text-[10px] text-muted-foreground font-medium shrink-0">
                   ({fileDetails.size})
                 </span>
               )}
             </div>
 
-            <button
+            <Button
               type="button"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="text-[11px] font-bold text-[#008080] hover:underline cursor-pointer shrink-0 disabled:opacity-50"
+              variant="link" size="sm"
             >
               Change Photo
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {/* Error message */}
       {errorMessage && (
-        <div className="flex items-center gap-1.5 text-xs text-rose-600 pt-0.5 animate-in fade-in">
+        <div className="flex items-center gap-1.5 text-xs text-destructive pt-0.5 animate-in fade-in">
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{errorMessage}</span>
         </div>

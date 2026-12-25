@@ -22,6 +22,12 @@ import {
   CommunicationSettingsMasked,
 } from '../../../services/adminApi';
 import { hasModuleActionPermission, isFullAdminSubject } from '../../../utils/rbacCatalog';
+import { Checkbox } from '../../ui/checkbox';
+import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
+import { Input } from '../../ui/input';
+import { Button } from '../../ui/button';
+import { cn } from '../../../lib/utils';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
 
 export type CommunicationTabMode = 'sms' | 'email' | 'logs';
 
@@ -50,7 +56,7 @@ function StatusBadge({ status }: { status?: string }) {
   const s = String(status || 'disconnected').toLowerCase();
   if (s === 'connected' || s === 'sent' || s === 'delivered') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-success/8 text-success border border-success/30">
         <CheckCircle2 className="w-3 h-3" />
         {s === 'delivered' ? 'Delivered' : s === 'sent' ? 'Sent' : 'Connected'}
       </span>
@@ -58,7 +64,7 @@ function StatusBadge({ status }: { status?: string }) {
   }
   if (s === 'sandbox') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-warning/8 text-warning border border-warning/30">
         <FlaskConical className="w-3 h-3" />
         Sandbox Mode
       </span>
@@ -66,21 +72,21 @@ function StatusBadge({ status }: { status?: string }) {
   }
   if (s === 'waiting' || s === 'unconfirmed') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-muted text-foreground border border-border">
         {s === 'waiting' ? 'Waiting for report' : 'No report'}
       </span>
     );
   }
   if (s === 'error' || s === 'failed' || s === 'permanent_failure' || s === 'undelivered') {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-destructive/8 text-destructive border border-destructive/30">
         <AlertCircle className="w-3 h-3" />
         {s === 'undelivered' ? 'Not delivered' : s === 'permanent_failure' ? 'Permanent Failure' : s === 'failed' ? 'Failed' : 'Error'}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
       Disconnected
     </span>
   );
@@ -408,23 +414,23 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs">
+      <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 shadow-2xs">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#008080] mb-1">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary mb-1">
             <ShieldCheck className="w-4 h-4" />
             <span>Platform &amp; System Settings</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-foreground">
             Communication Settings
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Manage centralized SMS OTP gateways, transactional Email delivery, and encrypted dispatch audit logs.
           </p>
         </div>
       </div>
 
       {!canEdit && activeTab !== 'logs' && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 text-xs font-semibold flex items-center gap-2">
+        <div className="bg-warning/8 border border-warning/30 text-warning rounded-xl px-4 py-3 text-xs font-semibold flex items-center gap-2">
           <Lock className="w-4 h-4 shrink-0" />
           <span>Read-only access: You can inspect gateway configuration status, but saving or running connection tests requires edit permission.</span>
         </div>
@@ -435,12 +441,12 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleSaveSms}
-            className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 space-y-5 shadow-2xs"
+            className="lg:col-span-2 bg-card rounded-2xl border border-border p-6 space-y-5 shadow-2xs"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">SMS Gateway Configuration</h2>
-                <p className="text-xs text-slate-500">
+                <h2 className="text-base font-extrabold text-foreground">SMS Gateway Configuration</h2>
+                <p className="text-xs text-muted-foreground">
                   Used for Customer/Seller Registration OTP and Forgot Password OTP verification.
                 </p>
               </div>
@@ -448,70 +454,64 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
             </div>
 
             {loading ? (
-              <div className="py-10 text-center text-xs text-slate-500">Loading SMS Gateway settings...</div>
+              <div className="py-10 text-center text-xs text-muted-foreground">Loading SMS Gateway settings...</div>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-muted cursor-pointer">
                     <div>
-                      <div className="text-xs font-bold text-slate-800">Enable SMS Gateway</div>
-                      <div className="text-[11px] text-slate-500">Allow live OTP &amp; SMS dispatch</div>
+                      <div className="text-xs font-bold text-foreground">Enable SMS Gateway</div>
+                      <div className="text-[11px] text-muted-foreground">Allow live OTP &amp; SMS dispatch</div>
                     </div>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={smsEnabled}
                       disabled={!canEdit}
-                      onChange={(e) => setSmsEnabled(e.target.checked)}
-                      className="w-4 h-4 accent-[#008080]"
+                      onCheckedChange={(checked) => setSmsEnabled(checked === true)}
                     />
                   </label>
 
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-amber-200 bg-amber-50/50 cursor-pointer">
+                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-warning/30 bg-warning/4 cursor-pointer">
                     <div>
-                      <div className="text-xs font-bold text-slate-800">Sandbox Test Mode</div>
-                      <div className="text-[11px] text-slate-600">Test OTP flows locally without carrier billing</div>
+                      <div className="text-xs font-bold text-foreground">Sandbox Test Mode</div>
+                      <div className="text-[11px] text-muted-foreground">Test OTP flows locally without carrier billing</div>
                     </div>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={smsSandboxMode}
                       disabled={!canEdit}
-                      onChange={(e) => setSmsSandboxMode(e.target.checked)}
-                      className="w-4 h-4 accent-[#008080]"
+                      onCheckedChange={(checked) => setSmsSandboxMode(checked === true)}
                     />
                   </label>
                 </div>
 
-                <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-muted cursor-pointer">
                   <div>
-                    <div className="text-xs font-bold text-slate-800">Order Status SMS</div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-xs font-bold text-foreground">Order Status SMS</div>
+                    <div className="text-[11px] text-muted-foreground">
                       Text customers when an order is confirmed, shipped, delivered or cancelled. Each SMS uses credit.
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={smsOrderUpdates}
                     disabled={!canEdit}
-                    onChange={(e) => setSmsOrderUpdates(e.target.checked)}
-                    className="w-4 h-4 accent-[#008080]"
+                    onCheckedChange={(checked) => setSmsOrderUpdates(checked === true)}
                   />
                 </label>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">SMS Provider</label>
-                  <select
+                  <label className="block text-xs font-bold text-foreground mb-1.5">SMS Provider</label>
+                  <NativeSelect
                     value={smsProvider}
                     disabled={!canEdit}
                     onChange={(e) => setSmsProvider(e.target.value as any)}
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#008080]"
+                    className="w-full"
                   >
                     {SMS_PROVIDERS.map((p) => (
-                      <option key={p.value} value={p.value}>
+                      <NativeSelectOption key={p.value} value={p.value}>
                         {p.label}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  </NativeSelect>
+                  <p className="text-[11px] text-muted-foreground mt-1">
                     {SMS_PROVIDERS.find((p) => p.value === smsProvider)?.hint}
                   </p>
                 </div>
@@ -519,10 +519,10 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 {smsProvider === 'mimsms' && (
                   <>
                     <div>
-                      <label htmlFor="mimsms-username" className="block text-xs font-bold text-slate-700 mb-1.5">
+                      <label htmlFor="mimsms-username" className="block text-xs font-bold text-foreground mb-1.5">
                         MiMSMS Username
                       </label>
-                      <input
+                      <Input
                         id="mimsms-username"
                         type="text"
                         autoComplete="off"
@@ -530,11 +530,10 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                         disabled={!canEdit}
                         onChange={(e) => setSmsUsername(e.target.value)}
                         placeholder="The email you use to sign in to MiMSMS"
-                        className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                       />
                     </div>
-                    <div className="p-3.5 rounded-xl border border-teal-200 bg-teal-50 text-[11px] text-slate-700">
-                      <div className="font-bold text-slate-800 mb-1">Before you send, in your MiMSMS panel:</div>
+                    <div className="p-3.5 rounded-xl border border-primary/30 bg-primary/8 text-[11px] text-foreground">
+                      <div className="font-bold text-foreground mb-1">Before you send, in your MiMSMS panel:</div>
                       <ol className="list-decimal pl-4 space-y-0.5">
                         <li>Create and activate an API key.</li>
                         <li>Add this server&apos;s IP address and domain to the whitelist.</li>
@@ -546,28 +545,26 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    <label className="block text-xs font-bold text-foreground mb-1.5">
                       API URL {smsProvider === 'custom_http' ? '(Required)' : '(Optional Override)'}
                     </label>
-                    <input
+                    <Input
                       type="url"
                       value={smsApiUrl}
                       disabled={!canEdit}
                       onChange={(e) => setSmsApiUrl(e.target.value)}
                       placeholder="https://smsplus.sslwireless.com/api/v3/send-sms"
-                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">Sender ID / Masking</label>
-                    <input
+                    <label className="block text-xs font-bold text-foreground mb-1.5">Sender ID / Masking</label>
+                    <Input
                       type="text"
                       value={smsSenderId}
                       disabled={!canEdit}
                       onChange={(e) => setSmsSenderId(e.target.value)}
                       placeholder="ARMarketBD"
-                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                     />
                   </div>
                 </div>
@@ -575,20 +572,20 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold text-slate-700">
+                      <label className="text-xs font-bold text-foreground">
                         {smsProvider === 'twilio' ? 'Account SID (API Key)' : 'API Key / Token'}
                       </label>
                       {settings?.has_sms_api_key && canEdit && (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleClearSmsKey('clear_sms_api_key')}
-                          className="text-[11px] text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                          variant="destructive" size="sm"
                         >
-                          <Trash2 className="w-3 h-3" /> Clear
-                        </button>
+                          <Trash2 data-icon="inline-start" /> Clear
+                        </Button>
                       )}
                     </div>
-                    <input
+                    <Input
                       type="password"
                       autoComplete="new-password"
                       value={smsApiKeyInput}
@@ -599,26 +596,25 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                           ? `Saved (${settings.sms_api_key_masked}) — type to replace`
                           : 'Enter API Key'
                       }
-                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                     />
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold text-slate-700">
+                      <label className="text-xs font-bold text-foreground">
                         {smsProvider === 'twilio' ? 'Auth Token (Secret)' : 'API Secret (Optional)'}
                       </label>
                       {settings?.has_sms_api_secret && canEdit && (
-                        <button
+                        <Button
                           type="button"
                           onClick={() => handleClearSmsKey('clear_sms_api_secret')}
-                          className="text-[11px] text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                          variant="destructive" size="sm"
                         >
-                          <Trash2 className="w-3 h-3" /> Clear
-                        </button>
+                          <Trash2 data-icon="inline-start" /> Clear
+                        </Button>
                       )}
                     </div>
-                    <input
+                    <Input
                       type="password"
                       autoComplete="new-password"
                       value={smsApiSecretInput}
@@ -629,21 +625,20 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                           ? `Saved (${settings.sms_api_secret_masked}) — type to replace`
                           : 'Enter API Secret'
                       }
-                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                     />
                   </div>
                 </div>
 
                 {canEdit && (
                   <div className="pt-2 flex justify-end">
-                    <button
+                    <Button
                       type="submit"
                       disabled={smsSaving}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs disabled:opacity-60 cursor-pointer"
+                      size="lg"
                     >
-                      <Save className="w-4 h-4" />
+                      <Save data-icon="inline-start" />
                       <span>{smsSaving ? 'Saving...' : 'Save SMS Settings'}</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
               </>
@@ -651,52 +646,51 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
           </form>
 
           {/* SMS Test Connection Panel */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-2xs h-fit">
-            <h3 className="text-sm font-extrabold text-slate-900">Test SMS Connection</h3>
-            <p className="text-xs text-slate-500">
+          <div className="bg-card rounded-2xl border border-border p-6 space-y-4 shadow-2xs h-fit">
+            <h3 className="text-sm font-extrabold text-foreground">Test SMS Connection</h3>
+            <p className="text-xs text-muted-foreground">
               Saves no fake status — performs a real test dispatch through your saved SMS configuration or Sandbox Test Mode.
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Test Mobile Number</label>
-              <input
+              <label className="block text-xs font-bold text-foreground mb-1.5">Test Mobile Number</label>
+              <Input
                 type="tel"
                 value={smsTestPhone}
                 disabled={!canEdit}
                 onChange={(e) => setSmsTestPhone(e.target.value)}
                 placeholder="01711000000"
-                className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
               />
             </div>
 
             {canEdit && (
-              <button
+              <Button
                 type="button"
                 disabled={smsTesting}
                 onClick={handleTestSms}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+                size="lg" className="w-full"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Send data-icon="inline-start" />
                 <span>{smsTesting ? 'Testing Gateway...' : 'Test SMS Connection'}</span>
-              </button>
+              </Button>
             )}
 
             {smsTestBanner && (
               <div
                 className={`p-3 rounded-xl text-xs font-semibold border ${
                   smsTestBanner.ok
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                    ? 'bg-success/8 border-success/30 text-success'
+                    : 'bg-destructive/8 border-destructive/30 text-destructive'
                 }`}
               >
                 {smsTestBanner.text}
               </div>
             )}
 
-            <div className="pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+            <div className="pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
               <div className="flex justify-between">
                 <span>Current Status:</span>
-                <span className="font-bold text-slate-700">{settings?.sms_connection_status || 'disconnected'}</span>
+                <span className="font-bold text-foreground">{settings?.sms_connection_status || 'disconnected'}</span>
               </div>
               <div className="flex justify-between">
                 <span>Last Tested:</span>
@@ -707,17 +701,17 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 </span>
               </div>
               {settings?.sms_last_error && (
-                <div className="p-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-100 mt-1">
+                <div className="p-2 rounded-lg bg-destructive/8 text-destructive border border-destructive/20 mt-1">
                   <strong>Last Error:</strong> {settings.sms_last_error}
                 </div>
               )}
             </div>
 
             {settings?.sms_provider === 'mimsms' && (
-              <div className="pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+              <div className="pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
                 <div className="flex justify-between">
                   <span>SMS Balance:</span>
-                  <span className="font-bold text-slate-700 tabular-nums">{settings.sms_balance ?? 'Not checked'}</span>
+                  <span className="font-bold text-foreground tabular-nums">{settings.sms_balance ?? 'Not checked'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Credit Expires:</span>
@@ -730,15 +724,15 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   </div>
                 )}
                 {canEdit && (
-                  <button
+                  <Button
                     type="button"
                     disabled={smsBalanceLoading}
                     onClick={handleRefreshBalance}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-60 cursor-pointer"
+                    variant="outline"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${smsBalanceLoading ? 'animate-spin' : ''}`} />
+                    <RefreshCw data-icon="inline-start" className={cn(smsBalanceLoading ? 'animate-spin' : '')} />
                     <span>Refresh Balance</span>
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -751,12 +745,12 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
             onSubmit={handleSaveEmail}
-            className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 space-y-5 shadow-2xs"
+            className="lg:col-span-2 bg-card rounded-2xl border border-border p-6 space-y-5 shadow-2xs"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">Email Gateway Configuration</h2>
-                <p className="text-xs text-slate-500">
+                <h2 className="text-base font-extrabold text-foreground">Email Gateway Configuration</h2>
+                <p className="text-xs text-muted-foreground">
                   Delivers Order Status emails and Seller Verification / Account Status emails asynchronously.
                 </p>
               </div>
@@ -764,111 +758,105 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
             </div>
 
             {loading ? (
-              <div className="py-10 text-center text-xs text-slate-500">Loading Email Gateway settings...</div>
+              <div className="py-10 text-center text-xs text-muted-foreground">Loading Email Gateway settings...</div>
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-muted cursor-pointer">
                     <div>
-                      <div className="text-xs font-bold text-slate-800">Enable Email Gateway</div>
-                      <div className="text-[11px] text-slate-500">Allow transactional email dispatch</div>
+                      <div className="text-xs font-bold text-foreground">Enable Email Gateway</div>
+                      <div className="text-[11px] text-muted-foreground">Allow transactional email dispatch</div>
                     </div>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={emailEnabled}
                       disabled={!canEdit}
-                      onChange={(e) => setEmailEnabled(e.target.checked)}
-                      className="w-4 h-4 accent-[#008080]"
+                      onCheckedChange={(checked) => setEmailEnabled(checked === true)}
                     />
                   </label>
 
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-amber-200 bg-amber-50/50 cursor-pointer">
+                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-warning/30 bg-warning/4 cursor-pointer">
                     <div>
-                      <div className="text-xs font-bold text-slate-800">Sandbox Mode</div>
-                      <div className="text-[11px] text-slate-600">Capture emails locally for safe QA testing</div>
+                      <div className="text-xs font-bold text-foreground">Sandbox Mode</div>
+                      <div className="text-[11px] text-muted-foreground">Capture emails locally for safe QA testing</div>
                     </div>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={emailSandboxMode}
                       disabled={!canEdit}
-                      onChange={(e) => setEmailSandboxMode(e.target.checked)}
-                      className="w-4 h-4 accent-[#008080]"
+                      onCheckedChange={(checked) => setEmailSandboxMode(checked === true)}
                     />
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Email Provider</label>
-                  <select
+                  <label className="block text-xs font-bold text-foreground mb-1.5">Email Provider</label>
+                  <NativeSelect
                     value={emailProvider}
                     disabled={!canEdit}
                     onChange={(e) => setEmailProvider(e.target.value as any)}
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#008080]"
+                    className="w-full"
                   >
                     {EMAIL_PROVIDERS.map((p) => (
-                      <option key={p.value} value={p.value}>
+                      <NativeSelectOption key={p.value} value={p.value}>
                         {p.label}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  </NativeSelect>
+                  <p className="text-[11px] text-muted-foreground mt-1">
                     {EMAIL_PROVIDERS.find((p) => p.value === emailProvider)?.hint}
                   </p>
                 </div>
 
                 {emailProvider === 'custom_smtp' ? (
-                  <div className="space-y-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="space-y-4 p-4 rounded-xl bg-muted border border-border">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">SMTP Host</label>
-                        <input
+                        <label className="block text-xs font-bold text-foreground mb-1.5">SMTP Host</label>
+                        <Input
                           type="text"
                           value={emailSmtpHost}
                           disabled={!canEdit}
                           onChange={(e) => setEmailSmtpHost(e.target.value)}
                           placeholder="smtp.hostinger.com"
-                          className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">SMTP Port</label>
-                        <input
+                        <label className="block text-xs font-bold text-foreground mb-1.5">SMTP Port</label>
+                        <Input
                           type="number"
                           value={emailSmtpPort}
                           disabled={!canEdit}
                           onChange={(e) => setEmailSmtpPort(Number(e.target.value || 587))}
-                          className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl tabular-nums focus:outline-none focus:border-[#008080]"
+                          className="tabular-nums"
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1.5">SMTP Username</label>
-                        <input
+                        <label className="block text-xs font-bold text-foreground mb-1.5">SMTP Username</label>
+                        <Input
                           type="text"
                           value={emailSmtpUser}
                           disabled={!canEdit}
                           onChange={(e) => setEmailSmtpUser(e.target.value)}
                           placeholder="noreply@armarketbd.com"
-                          className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                         />
                       </div>
 
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
-                          <label className="text-xs font-bold text-slate-700">SMTP Password</label>
+                          <label className="text-xs font-bold text-foreground">SMTP Password</label>
                           {settings?.has_email_smtp_pass && canEdit && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleClearEmailSecret('clear_email_smtp_pass')}
-                              className="text-[11px] text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                              variant="destructive" size="sm"
                             >
-                              <Trash2 className="w-3 h-3" /> Clear
-                            </button>
+                              <Trash2 data-icon="inline-start" /> Clear
+                            </Button>
                           )}
                         </div>
-                        <input
+                        <Input
                           type="password"
                           autoComplete="new-password"
                           value={emailSmtpPassInput}
@@ -879,39 +867,36 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                               ? `Saved (${settings.email_smtp_pass_masked}) — type to replace`
                               : 'Enter SMTP Password'
                           }
-                          className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                         />
                       </div>
                     </div>
 
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-foreground cursor-pointer">
+                      <Checkbox
                         checked={emailSmtpSecure}
                         disabled={!canEdit}
-                        onChange={(e) => setEmailSmtpSecure(e.target.checked)}
-                        className="w-4 h-4 accent-[#008080]"
+                        onCheckedChange={(checked) => setEmailSmtpSecure(checked === true)}
                       />
                       <span>Use Direct SSL/TLS (typically Port 465)</span>
                     </label>
                   </div>
                 ) : (
-                  <div className="space-y-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="space-y-4 p-4 rounded-xl bg-muted border border-border">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
-                          <label className="text-xs font-bold text-slate-700">Provider API Key</label>
+                          <label className="text-xs font-bold text-foreground">Provider API Key</label>
                           {settings?.has_email_api_key && canEdit && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => handleClearEmailSecret('clear_email_api_key')}
-                              className="text-[11px] text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                              variant="destructive" size="sm"
                             >
-                              <Trash2 className="w-3 h-3" /> Clear
-                            </button>
+                              <Trash2 data-icon="inline-start" /> Clear
+                            </Button>
                           )}
                         </div>
-                        <input
+                        <Input
                           type="password"
                           autoComplete="new-password"
                           value={emailApiKeyInput}
@@ -922,34 +907,31 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                               ? `Saved (${settings.email_api_key_masked}) — type to replace`
                               : 'Enter API Key'
                           }
-                          className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                         />
                       </div>
 
                       {emailProvider === 'mailgun' ? (
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1.5">Mailgun Domain</label>
-                          <input
+                          <label className="block text-xs font-bold text-foreground mb-1.5">Mailgun Domain</label>
+                          <Input
                             type="text"
                             value={emailDomain}
                             disabled={!canEdit}
                             onChange={(e) => setEmailDomain(e.target.value)}
                             placeholder="mg.armarketbd.com"
-                            className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                           />
                         </div>
                       ) : (
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          <label className="block text-xs font-bold text-foreground mb-1.5">
                             API URL (Optional Override)
                           </label>
-                          <input
+                          <Input
                             type="url"
                             value={emailApiUrl}
                             disabled={!canEdit}
                             onChange={(e) => setEmailApiUrl(e.target.value)}
                             placeholder="Leave blank for default provider endpoint"
-                            className="w-full px-3.5 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                           />
                         </div>
                       )}
@@ -959,39 +941,37 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">Sender Email Address</label>
-                    <input
+                    <label className="block text-xs font-bold text-foreground mb-1.5">Sender Email Address</label>
+                    <Input
                       type="email"
                       value={emailSenderAddress}
                       disabled={!canEdit}
                       onChange={(e) => setEmailSenderAddress(e.target.value)}
                       placeholder="noreply@armarketbd.com"
-                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">Sender Display Name</label>
-                    <input
+                    <label className="block text-xs font-bold text-foreground mb-1.5">Sender Display Name</label>
+                    <Input
                       type="text"
                       value={emailSenderName}
                       disabled={!canEdit}
                       onChange={(e) => setEmailSenderName(e.target.value)}
                       placeholder="AR Market BD"
-                      className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
                     />
                   </div>
                 </div>
 
                 {canEdit && (
                   <div className="pt-2 flex justify-end">
-                    <button
+                    <Button
                       type="submit"
                       disabled={emailSaving}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold shadow-xs disabled:opacity-60 cursor-pointer"
+                      size="lg"
                     >
-                      <Save className="w-4 h-4" />
+                      <Save data-icon="inline-start" />
                       <span>{emailSaving ? 'Saving...' : 'Save Email Settings'}</span>
-                    </button>
+                    </Button>
                   </div>
                 )}
               </>
@@ -999,52 +979,51 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
           </form>
 
           {/* Email Test Connection Panel */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-2xs h-fit">
-            <h3 className="text-sm font-extrabold text-slate-900">Test Email Connection</h3>
-            <p className="text-xs text-slate-500">
+          <div className="bg-card rounded-2xl border border-border p-6 space-y-4 shadow-2xs h-fit">
+            <h3 className="text-sm font-extrabold text-foreground">Test Email Connection</h3>
+            <p className="text-xs text-muted-foreground">
               Verifies SMTP handshake / API credentials and optionally sends a real test email.
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Recipient Test Email</label>
-              <input
+              <label className="block text-xs font-bold text-foreground mb-1.5">Recipient Test Email</label>
+              <Input
                 type="email"
                 value={emailTestRecipient}
                 disabled={!canEdit}
                 onChange={(e) => setEmailTestRecipient(e.target.value)}
                 placeholder="admin@armarket.com"
-                className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
               />
             </div>
 
             {canEdit && (
-              <button
+              <Button
                 type="button"
                 disabled={emailTesting}
                 onClick={handleTestEmail}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-60 cursor-pointer"
+                size="lg" className="w-full"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Send data-icon="inline-start" />
                 <span>{emailTesting ? 'Testing Gateway...' : 'Test Email Connection'}</span>
-              </button>
+              </Button>
             )}
 
             {emailTestBanner && (
               <div
                 className={`p-3 rounded-xl text-xs font-semibold border ${
                   emailTestBanner.ok
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                    ? 'bg-success/8 border-success/30 text-success'
+                    : 'bg-destructive/8 border-destructive/30 text-destructive'
                 }`}
               >
                 {emailTestBanner.text}
               </div>
             )}
 
-            <div className="pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+            <div className="pt-3 border-t border-border space-y-1.5 text-[11px] text-muted-foreground">
               <div className="flex justify-between">
                 <span>Current Status:</span>
-                <span className="font-bold text-slate-700">{settings?.email_connection_status || 'disconnected'}</span>
+                <span className="font-bold text-foreground">{settings?.email_connection_status || 'disconnected'}</span>
               </div>
               <div className="flex justify-between">
                 <span>Last Tested:</span>
@@ -1055,7 +1034,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 </span>
               </div>
               {settings?.email_last_error && (
-                <div className="p-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-100 mt-1">
+                <div className="p-2 rounded-lg bg-destructive/8 text-destructive border border-destructive/20 mt-1">
                   <strong>Last Error:</strong> {settings.email_last_error}
                 </div>
               )}
@@ -1069,150 +1048,147 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
         <div className="space-y-4">
           {/* Queue KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-              <div className="text-[11px] font-bold text-slate-500 uppercase">Sent Emails/SMS</div>
-              <div className="text-xl font-extrabold text-emerald-700 tabular-nums mt-1">{queueStats.sent}</div>
+            <div className="bg-card rounded-xl border border-border p-4">
+              <div className="text-[11px] font-bold text-muted-foreground uppercase">Sent Emails/SMS</div>
+              <div className="text-xl font-extrabold text-success tabular-nums mt-1">{queueStats.sent}</div>
             </div>
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-              <div className="text-[11px] font-bold text-slate-500 uppercase">Pending Queue</div>
-              <div className="text-xl font-extrabold text-[#008080] tabular-nums mt-1">{queueStats.pending}</div>
+            <div className="bg-card rounded-xl border border-border p-4">
+              <div className="text-[11px] font-bold text-muted-foreground uppercase">Pending Queue</div>
+              <div className="text-xl font-extrabold text-primary tabular-nums mt-1">{queueStats.pending}</div>
             </div>
-            <div className="bg-white rounded-xl border border-slate-200 p-4">
-              <div className="text-[11px] font-bold text-slate-500 uppercase">Retry Scheduled</div>
-              <div className="text-xl font-extrabold text-amber-700 tabular-nums mt-1">{queueStats.failed}</div>
+            <div className="bg-card rounded-xl border border-border p-4">
+              <div className="text-[11px] font-bold text-muted-foreground uppercase">Retry Scheduled</div>
+              <div className="text-xl font-extrabold text-warning tabular-nums mt-1">{queueStats.failed}</div>
             </div>
-            <div className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between gap-2">
+            <div className="bg-card rounded-xl border border-border p-4 flex items-center justify-between gap-2">
               <div>
-                <div className="text-[11px] font-bold text-slate-500 uppercase">Perm. Failed</div>
-                <div className="text-xl font-extrabold text-rose-700 tabular-nums mt-1">
+                <div className="text-[11px] font-bold text-muted-foreground uppercase">Perm. Failed</div>
+                <div className="text-xl font-extrabold text-destructive tabular-nums mt-1">
                   {queueStats.permanent_failure}
                 </div>
               </div>
               {canEdit && (queueStats.pending > 0 || queueStats.failed > 0) && (
-                <button
+                <Button
                   type="button"
                   disabled={flushingQueue}
                   onClick={handleFlushQueue}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#008080] hover:bg-[#006666] text-white text-[11px] font-bold cursor-pointer"
+                  size="sm"
                 >
                   {flushingQueue ? 'Running...' : 'Flush Now'}
-                </button>
+                </Button>
               )}
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs">
+          <div className="bg-card rounded-2xl border border-border p-5 space-y-4 shadow-2xs">
             {/* Filters */}
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                <input
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
+                <Input
                   type="text"
                   value={logSearch}
                   onChange={(e) => setLogSearch(e.target.value)}
                   placeholder="Search masked recipient, provider, or error..."
-                  className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                  className="pl-9"
                 />
               </div>
 
-              <select
+              <NativeSelect
                 value={logChannel}
                 onChange={(e) => setLogChannel(e.target.value)}
-                className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
               >
-                <option value="all">All Channels</option>
-                <option value="sms">SMS</option>
-                <option value="email">Email</option>
-              </select>
+                <NativeSelectOption value="all">All Channels</NativeSelectOption>
+                <NativeSelectOption value="sms">SMS</NativeSelectOption>
+                <NativeSelectOption value="email">Email</NativeSelectOption>
+              </NativeSelect>
 
-              <select
+              <NativeSelect
                 value={logCategory}
                 onChange={(e) => setLogCategory(e.target.value)}
-                className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
               >
-                <option value="all">All Categories</option>
-                <option value="otp_registration">Registration OTP</option>
-                <option value="otp_password_reset">Password Reset OTP</option>
-                <option value="order_status">Order Status</option>
-                <option value="order_placed">Order Placed</option>
-                <option value="order_payment">Order Payment</option>
-                <option value="seller_status">Seller Status</option>
-                <option value="connection_test">Connection Test</option>
-              </select>
+                <NativeSelectOption value="all">All Categories</NativeSelectOption>
+                <NativeSelectOption value="otp_registration">Registration OTP</NativeSelectOption>
+                <NativeSelectOption value="otp_password_reset">Password Reset OTP</NativeSelectOption>
+                <NativeSelectOption value="order_status">Order Status</NativeSelectOption>
+                <NativeSelectOption value="order_placed">Order Placed</NativeSelectOption>
+                <NativeSelectOption value="order_payment">Order Payment</NativeSelectOption>
+                <NativeSelectOption value="seller_status">Seller Status</NativeSelectOption>
+                <NativeSelectOption value="connection_test">Connection Test</NativeSelectOption>
+              </NativeSelect>
 
-              <select
+              <NativeSelect
                 value={logStatus}
                 onChange={(e) => setLogStatus(e.target.value)}
-                className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
               >
-                <option value="all">All Statuses</option>
-                <option value="sent">Sent</option>
-                <option value="waiting">Waiting for report</option>
-                <option value="delivered">Delivered</option>
-                <option value="undelivered">Not delivered</option>
-                <option value="unconfirmed">No report</option>
-                <option value="sandbox">Sandbox</option>
-                <option value="failed">Failed</option>
-                <option value="permanent_failure">Permanent Failure</option>
-              </select>
+                <NativeSelectOption value="all">All Statuses</NativeSelectOption>
+                <NativeSelectOption value="sent">Sent</NativeSelectOption>
+                <NativeSelectOption value="waiting">Waiting for report</NativeSelectOption>
+                <NativeSelectOption value="delivered">Delivered</NativeSelectOption>
+                <NativeSelectOption value="undelivered">Not delivered</NativeSelectOption>
+                <NativeSelectOption value="unconfirmed">No report</NativeSelectOption>
+                <NativeSelectOption value="sandbox">Sandbox</NativeSelectOption>
+                <NativeSelectOption value="failed">Failed</NativeSelectOption>
+                <NativeSelectOption value="permanent_failure">Permanent Failure</NativeSelectOption>
+              </NativeSelect>
 
-              <button
+              <Button
                 type="button"
                 onClick={loadLogs}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+                variant="outline"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
+                <RefreshCw data-icon="inline-start" className={cn(logsLoading ? 'animate-spin' : '')} />
                 <span>Refresh</span>
-              </button>
+              </Button>
             </div>
 
-            <div className="text-[11px] text-slate-500 font-medium">
+            <div className="text-[11px] text-muted-foreground font-medium">
               Showing {logs.length} of {logsTotal} audit entries. PII is masked and OTP codes/secrets are never recorded.
             </div>
 
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 text-slate-600 font-bold uppercase text-[10px]">
-                  <tr>
-                    <th className="px-4 py-3 border-b border-slate-200">Timestamp</th>
-                    <th className="px-4 py-3 border-b border-slate-200">Channel</th>
-                    <th className="px-4 py-3 border-b border-slate-200">Category</th>
-                    <th className="px-4 py-3 border-b border-slate-200">Provider</th>
-                    <th className="px-4 py-3 border-b border-slate-200">Recipient</th>
-                    <th className="px-4 py-3 border-b border-slate-200">Status</th>
-                    <th className="px-4 py-3 border-b border-slate-200">Retries</th>
-                    <th className="px-4 py-3 border-b border-slate-200">Error / Diagnostic</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+            <div className="overflow-x-auto border border-border rounded-xl">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Timestamp</TableHead>
+                    <TableHead>Channel</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Provider</TableHead>
+                    <TableHead>Recipient</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Retries</TableHead>
+                    <TableHead>Error / Diagnostic</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {logs.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-8 text-center text-slate-400">
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center text-muted-foreground whitespace-normal">
                         {logsLoading ? 'Loading communication logs...' : 'No communication log entries match your filters.'}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ) : (
                     logs.map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-2.5 text-slate-600 tabular-nums whitespace-nowrap">
+                      <TableRow key={log.id}>
+                        <TableCell className="text-muted-foreground tabular-nums whitespace-nowrap">
                           {new Date(log.created_at).toLocaleString()}
-                        </td>
-                        <td className="px-4 py-2.5 font-bold uppercase text-slate-700">{log.channel}</td>
-                        <td className="px-4 py-2.5 text-slate-700">{log.category}</td>
-                        <td className="px-4 py-2.5 text-slate-600">{log.provider}</td>
-                        <td className="px-4 py-2.5 font-mono text-slate-700">{log.recipient_masked}</td>
-                        <td className="px-4 py-2.5">
+                        </TableCell>
+                        <TableCell className="font-bold uppercase text-foreground whitespace-normal">{log.channel}</TableCell>
+                        <TableCell className="text-foreground whitespace-normal">{log.category}</TableCell>
+                        <TableCell className="text-muted-foreground whitespace-normal">{log.provider}</TableCell>
+                        <TableCell className="font-mono text-foreground whitespace-normal">{log.recipient_masked}</TableCell>
+                        <TableCell className="whitespace-normal">
                           <StatusBadge status={log.status} />
-                        </td>
-                        <td className="px-4 py-2.5 tabular-nums text-slate-600">{log.retry_count}</td>
-                        <td className="px-4 py-2.5 text-rose-600 max-w-xs truncate" title={log.error_message || ''}>
+                        </TableCell>
+                        <TableCell className="tabular-nums text-muted-foreground whitespace-normal">{log.retry_count}</TableCell>
+                        <TableCell className="text-destructive max-w-xs truncate" title={log.error_message || ''}>
                           {log.error_message || '—'}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
         </div>
