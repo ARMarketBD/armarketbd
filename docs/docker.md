@@ -54,16 +54,15 @@ DB_CONNECTION=mysql DB_URL=mysql://user:password@db.example.com:3306/armarket do
 
 The Blueprint builds the Docker image, generates a JWT secret, and prompts you to provide `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` as secret environment values. Use a valid email and a unique password of at least 16 characters. On the first production startup, the app creates that email as the super-admin if it does not already exist. Later restarts do not reset or change the existing account's password. No database service, shell access, or manual CLI command is required.
 
-The Blueprint asks for the paid Starter plan with a 10 GB disk, because a disk is not available on the free plan. Applying it can change the bill.
+The Blueprint uses the Free plan and SQLite, for staging and demos. **The database and uploads are lost at each restart, deploy or spin-down**, because the Free plan has no persistent disk.
 
-It starts PostgreSQL on that disk, but **the app still uses SQLite** in `/tmp`, which is lost at each restart or deploy. To switch, after approval:
+For data that must last, use a PostgreSQL or MySQL server elsewhere through `DB_CONNECTION` and `DB_URL`, or move to a paid plan and run PostgreSQL in the container:
 
-1. Check in the Render dashboard that the service has its disk at `/var/lib/postgresql/data`.
-2. Save whatever must be kept from the current SQLite database. The app does not copy it over.
-3. Set `DB_CONNECTION` to `pgsql` and deploy.
-4. Check that `/api/health` answers `"driver":"pgsql"`, restart the service, and check that new data is still there.
+1. In `render.yaml`, choose a paid plan and add a `disk` mounted at `/var/lib/postgresql/data`.
+2. Set `DB_CONNECTION=pgsql`, `SELF_HOSTED_POSTGRES=true` and a generated `DB_PASSWORD`.
+3. Deploy, and check that `/api/health` answers `"driver":"pgsql"`. Restart the service and check that new data is still there.
 
-Uploads and other files are not on that disk. Use external object storage for them. To go back, set `DB_CONNECTION` to `sqlite`; the PostgreSQL data stays on the disk.
+The app does not copy data from SQLite. Uploads are not on that disk, so use external object storage for them.
 
 ## Runtime
 

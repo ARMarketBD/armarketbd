@@ -62,11 +62,11 @@ PostgreSQL is the production database, hosted as a PostgreSQL server process ins
 - [x] Add PostgreSQL server installation and a supervised startup process to the existing Docker image, with the Node.js app started only after PostgreSQL passes its readiness check.
 - [x] Initialize the database and application role idempotently at container startup; keep credentials internal to the container and out of source control.
 - [ ] Configure the app's default production connection internally (`DB_CONNECTION=pgsql` and a localhost connection URL); do not require manually entering database connection variables in the Render Dashboard.
-- [x] Store PostgreSQL data under a dedicated data directory and mount that directory to durable storage. Declare the disk in the repository's Render Blueprint/configuration where supported, rather than creating a separate database service.
+- [ ] Store PostgreSQL data under a dedicated data directory and mount that directory to durable storage. Declare the disk in the repository's Render Blueprint/configuration where supported, rather than creating a separate database service.
 - [ ] Verify the current Render service plan supports the required persistent disk before enabling PostgreSQL in production. The service was inspected as a Free plan service and currently has no persistent disk; its ordinary container filesystem is ephemeral. Do not claim production persistence or switch live traffic to PostgreSQL until durable storage is available.
 - [x] Keep SQLite as the local default and in CI; keep MySQL as a supported selectable dialect.
 - [x] Verify PostgreSQL migrations, existing-data preservation, Docker startup, health checks, restart recovery, graceful shutdown, and persistence before the production switch.
 
 Important deployment constraint: running PostgreSQL in the same container does not make its data persistent. If the container is restarted or redeployed without a persistent disk, PostgreSQL data can be lost. A persistent disk must be provisioned for the existing web service (via a reviewed Render Blueprint change or equivalent service configuration); this is storage for the same service, not a separate Render PostgreSQL service.
 
-Do not set production `DB_CONNECTION=pgsql` or migrate live data until durable storage has been verified on the live service. `render.yaml` still says `sqlite`; [docker.md](docker.md) lists the steps to switch.
+Do not set production `DB_CONNECTION=pgsql` or migrate live data until durable storage has been verified on the live service. `render.yaml` stays on the Free plan with SQLite; [docker.md](docker.md) lists the steps to switch.
