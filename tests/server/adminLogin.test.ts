@@ -32,6 +32,8 @@ describe('admin login across restarts', { timeout: 60000 }, () => {
     });
   const createAdmin = (email: string, password = PASSWORD) =>
     start('scripts/create-admin.ts', { BOOTSTRAP_ADMIN_EMAIL: email, BOOTSTRAP_ADMIN_PASSWORD: password });
+  const bootstrapAdmin = (email: string, password = PASSWORD) =>
+    start('tests/server/fixtures/bootstrapAdmin.ts', { APP_ENV: 'production', BOOTSTRAP_ADMIN_EMAIL: email, BOOTSTRAP_ADMIN_PASSWORD: password });
   const login = async (...attempts: { email: string; password: string; role?: string }[]) => {
     const { stdout } = await start('tests/server/fixtures/loginAttempt.ts', { LOGIN_ATTEMPTS: JSON.stringify(attempts) });
     return JSON.parse(stdout.split('RESULT:')[1]);
@@ -51,6 +53,30 @@ describe('admin login across restarts', { timeout: 60000 }, () => {
     fs.mkdirSync(path.join(dir, 'storage/data'), { recursive: true });
   });
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+
+  it('automatically creates the configured production admin once without rotating its password on restart', async () => {
+    await bootstrapAdmin('owner@example.test');
+    await bootstrapAdmin('owner@example.test');
+    const [valid, wrong] = await login(
+      { email: 'owner@example.test', password: PASSWORD },
+      { email: 'owner@example.test', password: 'another-wrong-password' }
+    );
+    expect(valid).toMatchObject({ status: 200, role: 'admin', adminStatus: 200 });
+    expect(wrong).toMatchObject({ status: 401, adminStatus: 401 });
+  });
+
+  it('does not promote an existing non-admin account during bootstrap', async () => {
+    seedUser('usr_customer', 'owner@example.test', 'buyer', 'Customer-pass-1');
+    await expect(bootstrapAdmin('owner@example.test')).rejects.toThrow(/non-admin/);
+    const [customer] = await login({ email: 'owner@example.test', password: 'Customer-pass-1' });
+    expect(customer).toMatchObject({ status: 200, role: 'buyer', adminStatus: 403 });
+  });
+
+  it('requires both bootstrap credentials in production', async () => {
+    await expect(start('tests/server/fixtures/bootstrapAdmin.ts', { APP_ENV: 'production' }))
+      .rejects.toThrow(/BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD/);
+  });
 
   it('creates an admin on a new database who can sign in, and rejects a wrong password', async () => {
     await createAdmin('owner@example.test');

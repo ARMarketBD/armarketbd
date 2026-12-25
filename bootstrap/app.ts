@@ -20,6 +20,7 @@ import { kycDocumentRouter } from '../routes/kycDocumentRoutes';
 import { chatRouter, adminChatRouter } from '../routes/chatRoutes';
 import { attachChatWebSocketServer } from '../app/Services/chatWebSocketHub';
 import { db } from '../app/Repositories/db';
+import { ensureBootstrapAdmin } from '../app/Services/adminBootstrapService';
 import { closeHealthySqlite } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
 import { PORT, FRONTEND_URL, APP_URL, NODE_ENV } from '../config/app';
@@ -60,6 +61,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
+  await ensureBootstrapAdmin();
   ensureLocationsSeeded();
   ensureMarketFeedSynced();
   const app = express();
