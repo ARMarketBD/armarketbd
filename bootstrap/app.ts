@@ -79,12 +79,31 @@ async function startServer() {
   // and ProtectedRoute remain the actual access controls.
   app.use((req, res, next) => {
     const pathname = String(req.path || '/');
-    const privateRoute = /^\/(?:admin|login|register|verify|account|customer-dashboard|checkout)(?:\/|$)/i.test(pathname)
+    const privateRoute = /^\/(?:admin|login|register|verify|account|customer-dashboard|seller-dashboard|checkout)(?:\/|$)/i.test(pathname)
       || /^\/seller\//i.test(pathname)
       || /^\/track(?:\/|$)/i.test(pathname)
       || /^\/profile\/me(?:\/|$)/i.test(pathname)
       || /^\/market-feed\/search(?:\/|$)/i.test(pathname);
     if (privateRoute) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
+  // Return an HTTP 404 for missing or non-public product detail URLs.
+  // Public noindex products remain accessible; they are simply omitted from the sitemap.
+  app.use((req, res, next) => {
+    const match = String(req.path || '').match(/^\/(?:product|products)\/([^/]+)\/?$/i);
+    if (!match) return next();
+    let productId = '';
+    try { productId = decodeURIComponent(match[1]); } catch { productId = match[1]; }
+    const product = db.getAllProducts().find((item) => {
+      if (String(item.id) !== productId) return false;
+      const status = String(item.status || '').trim().toLowerCase();
+      return status === 'active' || status === 'out_of_stock' || (!status && Number(item.stock || 0) > 0);
+    });
+    if (!product) {
+      res.status(404);
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
     next();
   });
 
@@ -316,7 +335,6 @@ async function startServer() {
       const publicProducts = allProducts.filter((p) => {
         const status = String(p.status || '').trim().toLowerCase();
         if (['draft', 'archived', 'deleted', 'private'].includes(status)) return false;
-        if ((p as any).noindex === true || (p as any).is_indexable === false || /noindex/i.test(String((p as any).meta_robots || ''))) return false;
         return status === 'active' || status === 'out_of_stock' || (!status && Number(p.stock || 0) > 0);
       });
       res.json({ success: true, products: publicProducts });
