@@ -35,3 +35,12 @@ jobs:
 
       - name: Run sandbox end-to-end tests
         run: bun run test:e2e:sandbox
+
+      - name: Upload UI review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-review-screenshots
+          path: test-results/**/*.png
+          if-no-files-found: warn
+          retention-days: 14
