@@ -90,6 +90,10 @@ Use **Communication Settings > SMS** to select SSL Wireless, enter the provider 
 
 Use **Test SMS Connection** with a phone number you control. Confirm receipt and review the communication log. Live messages may consume paid credit.
 
+##### Production Testing
+
+Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
+
 #### Troubleshooting
 
 Check API credentials, Sender ID approval, account balance, destination number format and provider-side delivery reports.
@@ -125,6 +129,10 @@ Use **Communication Settings > SMS** to select BulkSMSBD, enter the provider det
 ##### Sandbox Testing
 
 Use **Test SMS Connection** with a phone number you control. Confirm receipt and review the communication log. Live messages may consume paid credit.
+
+##### Production Testing
+
+Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
 
 #### Troubleshooting
 
@@ -162,6 +170,10 @@ Use **Communication Settings > SMS** to select Twilio, enter the account and sen
 
 Send a test SMS only to a number permitted by your Twilio account. Confirm receipt and review the communication log. The message may incur charges.
 
+##### Production Testing
+
+Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
+
 #### Troubleshooting
 
 Check the Account SID, authentication credential, sender configuration, destination verification requirements and Twilio message status.
@@ -197,6 +209,10 @@ Use the custom HTTP provider fields in **Communication Settings > SMS** to enter
 ##### Sandbox Testing
 
 Use the connection test with a number you control. Verify both the provider response and actual message delivery. The message may incur charges.
+
+##### Production Testing
+
+Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
 
 #### Troubleshooting
 
