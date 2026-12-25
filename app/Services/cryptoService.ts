@@ -7,29 +7,28 @@ const ENCRYPTED_PREFIX = 'enc:v1:';
 let ephemeralRuntimeKey: Buffer | null = null;
 let ephemeralOtpSecret: Buffer | null = null;
 
-function resolveEncryptionKey(): Buffer {
-  const raw = (APP_KEY || process.env.APP_ENCRYPTION_KEY || '').trim();
-  if (raw) {
-    if (/^[0-9a-fA-F]{64}$/.test(raw)) {
-      return Buffer.from(raw, 'hex');
-    }
-    return crypto.createHash('sha256').update(raw, 'utf8').digest();
+/** A credential cannot be saved, because it would be unreadable after a restart. */
+export class EncryptionKeyError extends Error {
+  constructor() {
+    super('Set a permanent APP_KEY on the server before saving credentials.');
   }
+}
 
-  if (!ephemeralRuntimeKey) {
-    // Ephemeral process-local key when APP_ENCRYPTION_KEY is not configured in env (never hardcoded or stored in DB)
-    ephemeralRuntimeKey = crypto.randomBytes(32);
-    if (NODE_ENV === 'production') {
-      console.warn(
-        '[Communication Security] APP_KEY is missing in production environment. Using ephemeral in-memory key; gateway secrets will need re-saving after restart until APP_ENCRYPTION_KEY is configured.'
-      );
-    }
-  }
-  return ephemeralRuntimeKey;
+/** 64 hex characters are used as the key itself. Anything else is hashed. */
+export function deriveKey(rawKey: string): Buffer {
+  const raw = rawKey.trim();
+  return /^[0-9a-fA-F]{64}$/.test(raw) ? Buffer.from(raw, 'hex') : crypto.createHash('sha256').update(raw, 'utf8').digest();
+}
+
+function resolveEncryptionKey(): Buffer {
+  if (APP_KEY.trim()) return deriveKey(APP_KEY);
+  if (NODE_ENV === 'production') throw new EncryptionKeyError();
+  // Local development and tests only: works until the process ends.
+  return (ephemeralRuntimeKey ??= crypto.randomBytes(32));
 }
 
 function resolveOtpHmacKey(): Buffer {
-  const raw = (APP_KEY || process.env.APP_ENCRYPTION_KEY || JWT_ACCESS_SECRET || process.env.JWT_SECRET || '').trim();
+  const raw = (APP_KEY || JWT_ACCESS_SECRET || process.env.JWT_SECRET || '').trim();
   if (raw) {
     return crypto.createHash('sha256').update(`otp-hmac:${raw}`, 'utf8').digest();
   }
@@ -39,48 +38,40 @@ function resolveOtpHmacKey(): Buffer {
   return ephemeralOtpSecret;
 }
 
-/**
- * Encrypts sensitive gateway credentials with AES-256-GCM (random 96-bit IV + auth tag).
- * Returns empty string for empty input.
- */
-export function encryptSecret(plainText: string | null | undefined): string {
-  const val = typeof plainText === 'string' ? plainText.trim() : '';
-  if (!val) return '';
-
-  const key = resolveEncryptionKey();
+/** AES-256-GCM with a random 96-bit IV and an authentication tag. */
+export function sealSecret(plain: string, key: Buffer): string {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
-  const encrypted = Buffer.concat([cipher.update(val, 'utf8'), cipher.final()]);
-  const authTag = cipher.getAuthTag();
-
-  return `${ENCRYPTED_PREFIX}${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
+  const encrypted = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+  return `${ENCRYPTED_PREFIX}${iv.toString('hex')}:${cipher.getAuthTag().toString('hex')}:${encrypted.toString('hex')}`;
 }
 
-/**
- * Decrypts AES-256-GCM payload encrypted by encryptSecret().
- * Fails closed (returns empty string) if tampered or encrypted with an expired ephemeral key.
- */
-export function decryptSecret(stored: string | null | undefined): string {
+/** Returns null when the value was changed, was encrypted with another key, or is not encrypted. */
+export function openSecret(stored: string | null | undefined, key: Buffer): string | null {
   const raw = typeof stored === 'string' ? stored.trim() : '';
-  if (!raw) return '';
-  if (!raw.startsWith(ENCRYPTED_PREFIX)) {
-    // Never accept unencrypted secret silently in production-grade storage
-    return '';
-  }
-
   const parts = raw.slice(ENCRYPTED_PREFIX.length).split(':');
-  if (parts.length !== 3) return '';
-
+  if (!raw.startsWith(ENCRYPTED_PREFIX) || parts.length !== 3) return null;
   try {
-    const [ivHex, tagHex, dataHex] = parts;
-    const iv = Buffer.from(ivHex, 'hex');
-    const authTag = Buffer.from(tagHex, 'hex');
-    const encrypted = Buffer.from(dataHex, 'hex');
-
-    const decipher = crypto.createDecipheriv(ALGORITHM, resolveEncryptionKey(), iv);
+    const [iv, authTag, encrypted] = parts.map((part) => Buffer.from(part, 'hex'));
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv, { authTagLength: 16 });
     decipher.setAuthTag(authTag);
-    const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
-    return decrypted.toString('utf8');
+    return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+/** Encrypts a credential with APP_KEY. Returns an empty string for empty input. */
+export function encryptSecret(plainText: string | null | undefined): string {
+  const val = typeof plainText === 'string' ? plainText.trim() : '';
+  return val ? sealSecret(val, resolveEncryptionKey()) : '';
+}
+
+/** Decrypts a value from encryptSecret(). Returns an empty string when APP_KEY cannot read it. */
+export function decryptSecret(stored: string | null | undefined): string {
+  if (!isEncryptedSecret(stored)) return '';
+  try {
+    return openSecret(stored, resolveEncryptionKey()) ?? '';
   } catch {
     return '';
   }

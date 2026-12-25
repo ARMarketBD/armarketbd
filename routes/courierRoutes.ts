@@ -6,6 +6,7 @@ import {
   saveCourierSettings,
   testCourierConnection,
 } from '../app/Services/courier/courierSettingsService';
+import { EncryptionKeyError } from '../app/Services/cryptoService';
 import {
   getPickupDetails,
   listCourierMerchants,
@@ -38,8 +39,8 @@ function respond(handler: Handler): RequestHandler {
     try {
       res.json({ success: true, ...(await handler(req)) });
     } catch (error: any) {
-      if (error instanceof CourierSettingsError) {
-        res.status(error.status).json({ success: false, error: error.message });
+      if (error instanceof CourierSettingsError || error instanceof EncryptionKeyError) {
+        res.status(error instanceof CourierSettingsError ? error.status : 400).json({ success: false, error: error.message });
         return;
       }
       console.error('Courier request failed:', error?.name);

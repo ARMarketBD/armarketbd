@@ -20,6 +20,9 @@ services:
         generateValue: true
       - key: DATA_DIR
         value: /tmp/armarket-data
+      # Encrypts saved SMS, email, courier and calling credentials. Never change it once credentials are saved.
+      - key: APP_KEY
+        generateValue: true
       - key: JWT_SECRET
         generateValue: true
       - key: BOOTSTRAP_ADMIN_EMAIL

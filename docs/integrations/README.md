@@ -24,4 +24,5 @@ A payment method listed here is not necessarily an automated gateway integration
 - Keep provider credentials in the intended admin settings or server environment configuration.
 - Never commit real API keys, passwords, webhook secrets or customer information.
 - Use test credentials and your own test phone number or account for live checks.
-- Set APP_ENCRYPTION_KEY and APP_URL on the server before configuring integrations that store encrypted credentials. Keep APP_ENCRYPTION_KEY stable across restarts.
+- Set APP_KEY and APP_URL on the server before configuring integrations that store encrypted credentials. Never change APP_KEY afterwards. In production, credentials cannot be saved without it.
+- If the server used APP_ENCRYPTION_KEY before, follow [encryption-key.md](../encryption-key.md) once.
