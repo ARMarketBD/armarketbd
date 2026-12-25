@@ -134,7 +134,7 @@ describe('database configuration', () => {
     expect(buildDatabaseConfig({
       DB_CONNECTION: 'sqlite',
       DB_DATABASE: 'armarket',
-      SQLITE_DATABASE: '/tmp/armarket-data/armarket.db',
+      DB_PATH: '/tmp/armarket-data/armarket.db',
     }).connections.sqlite.database).toBe('/tmp/armarket-data/armarket.db');
   });
 
