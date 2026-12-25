@@ -15,7 +15,7 @@ This directory documents the external services and provider integrations availab
 
 ## Documentation conventions
 
-Each service guide uses the same structure: Overview, Supported Providers, provider-specific Overview, Configuration, Setup, Live Testing and Troubleshooting. Testing sections distinguish automated sandbox tests from checks that contact a real provider.
+Each service guide uses the same simple structure: Overview, Supported Providers, provider-specific Overview, Configuration, Setup, Testing and Troubleshooting. Use an **Interface Setup** subsection inside Setup when the integration has application screens or controls that need to be configured. Configuration covers both admin settings and server environment values where applicable. Testing distinguishes automated tests from checks that contact a real provider.
 
 A payment method listed here is not necessarily an automated gateway integration. The current bKash, Nagad, Rocket and bank-transfer checkout options collect manual payment details; do not treat them as automated payment gateway APIs.
 
