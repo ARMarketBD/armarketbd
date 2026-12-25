@@ -79,6 +79,31 @@ No reproducible load-test benchmark results are currently published; figures are
 
 ## Quick Start
 
+**Docker (recommended):** Install Docker Engine and the Docker Compose plugin, then run:
+
+```bash
+docker compose up -d --build
+```
+
+Open http://localhost:3000. The Compose setup includes persistent local storage and requires no separate database setup. See [Docker Deployment](docs/docker.md) for Render deployment and its free-instance limitations.
+
+**Manual setup:** Node.js 22+, Bun, and a supported Node.js SQLite runtime.
+
+```bash
+# Clone
+git clone https://github.com/ARMarketBD/armarketbd.git
+cd armarketbd
+
+# Install
+bun install --frozen-lockfile
+
+# Run
+bun run dev
+```
+
+**Local:** http://localhost:3000 · **Live:** https://armarketbd.com
+
+
 **Requirements:** Node.js 22+, npm, and a supported Node.js SQLite runtime.
 
 ```bash

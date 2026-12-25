@@ -37,7 +37,7 @@ export const ACCESS_TOKEN_EXPIRY = '15m'; // 15 minutes short-lived
 export const REFRESH_TOKEN_EXPIRY = '7d';  // 7 days long-lived
 
 export const PORT = Number(process.env.APP_PORT || process.env.PORT) || 3000;
-export const APP_URL = process.env.APP_URL || `http://localhost:${PORT}`;
+export const APP_URL = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
 export const FRONTEND_URL = process.env.WEB_URL || process.env.FRONTEND_URL || APP_URL;
 export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'support@armarketbd.com';
 export const PLATFORM_NAME = process.env.APP_NAME || process.env.PLATFORM_NAME || 'AR Market BD';

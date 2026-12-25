@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: armarketbd
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: DB_CONNECTION
+        value: sqlite
+      - key: DATA_DIR
+        value: /tmp/armarket-data
+      - key: JWT_SECRET
+        generateValue: true
