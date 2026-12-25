@@ -1,5 +1,5 @@
 # Build dependencies and frontend assets with the repository's locked Bun dependencies.
-FROM oven/bun:1.3 AS build
+FROM oven/bun:1.4 AS build
 
 WORKDIR /app
 COPY package.json bun.lock ./
