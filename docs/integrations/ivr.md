@@ -20,7 +20,13 @@ The provider must accept outbound call requests and send call events back to the
 
 #### Configuration
 
-Set IVR_WEBHOOK_SECRET on the server to a random value of at least 32 characters. Configure the provider API address and API key in **IP Number API**.
+##### Environment Configuration
+
+Set `IVR_WEBHOOK_SECRET` on the server to a random value of at least 32 characters. The provider API address and API key are configured in **IP Number API**.
+
+##### Admin Dashboard Configuration
+
+Enter the provider API address and API key in **IP Number API**.
 
 The application sends POST {API address}/calls/dispatch with Authorization: Bearer {key}. The request includes a call ID, order ID, customer phone, amount, due amount, support extension, callback webhook URL, DTMF options and voice prompts.
 
@@ -44,14 +50,19 @@ If a provider uses a different API format, the adapter points are requestCall an
 
 Use **IP Number API** to configure the provider API address and key. Use **Confirmation Calls** to initiate and review calls, including **Call History**.
 
-#### Live Testing
+#### Testing
 
-1. Use **Test call** with your own phone number.
-2. Answer the call and press 1.
-3. Confirm that the test order becomes Confirmed.
-4. Check **Confirmation Calls > Call History**.
+##### Sandbox Testing
 
-Use a test order and a phone number you control. Do not test against a real customer's order.
+No separate third-party PBX sandbox workflow is documented. Use the application's local/test integration setup, if configured, to validate request and callback handling without placing calls to customers.##### Production Testing
+
+1. Get approval to place a test call and use a test order.
+2. Use **Test call** with your own phone number.
+3. Answer the call and press 1.
+4. Confirm that the test order becomes Confirmed.
+5. Check **Confirmation Calls > Call History**.
+
+Do not test against a real customer's order.
 
 #### Troubleshooting
 
