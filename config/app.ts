@@ -17,11 +17,11 @@ const isProduction = NODE_ENV === 'production';
 // for access and refresh tokens so compromising one token type does not expose
 // the other signing key. Legacy variables remain supported during migration.
 const jwtSecret = process.env.JWT_SECRET || process.env.JWT_ACCESS_SECRET;
-const accessSecret = jwtSecret
-  ? crypto.createHmac('sha256', jwtSecret).update('armarket:jwt:access:v1').digest('hex')
-  : undefined;
+const accessSecret = process.env.JWT_SECRET
+  ? crypto.createHmac('sha256', process.env.JWT_SECRET).update('armarket:jwt:access:v1').digest('hex')
+  : process.env.JWT_ACCESS_SECRET;
 const refreshSecret = process.env.JWT_REFRESH_SECRET || (jwtSecret
-  ? crypto.createHmac('sha256', jwtSecret).update('armarket:jwt:refresh:v1').digest('hex')
+  ? crypto.createHmac('sha256', process.env.JWT_SECRET || jwtSecret).update('armarket:jwt:refresh:v1').digest('hex')
   : undefined);
 
 if (isProduction && (!jwtSecret || jwtSecret.length < 32 || !accessSecret || !refreshSecret)) {
