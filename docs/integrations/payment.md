@@ -30,6 +30,10 @@ Enable or configure Cash on Delivery through the application's checkout/payment 
 2. Enable Cash on Delivery for the relevant shop or order flow.
 3. Confirm that order totals and delivery amounts are displayed correctly.
 
+##### Interface Setup
+
+Use the checkout/payment settings to control Cash on Delivery availability. Verify the method is shown to customers at checkout when applicable.
+
 #### Live Testing
 
 Place a test order using Cash on Delivery and verify the selected method, amount due and order status in the admin order view. Do not dispatch a real parcel for a test.
@@ -54,6 +58,10 @@ Admin settings allow the shop to provide payment account details for bKash, Naga
 2. Enter the shop's receiving account details for the methods you accept.
 3. Configure the advance-payment percentage if the shop requires an advance.
 4. Save the settings and confirm that checkout displays the correct instructions.
+
+##### Interface Setup
+
+Use the admin advance-payment settings to maintain the shop's receiving account details and advance-payment percentage. Customers enter their sender details and transaction reference in the checkout flow; staff review the submitted information when verifying payment.
 
 #### Live Testing
 
