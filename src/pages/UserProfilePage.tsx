@@ -310,7 +310,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
     const isPublicStore = profile.role === 'seller' && profile.seller_status === 'approved' && !profile.is_locked;
     const storeName = String(profile.store_name || profile.name || 'Seller Store').trim();
     const description = String(profile.store_description || profile.bio || `Explore products from ${storeName} on AR Market BD.`)
-      .replace(/\\s+/g, ' ').slice(0, 160);
+      .replace(/\s+/g, ' ').slice(0, 160);
     const canonicalPath = `/profile/${encodeURIComponent(profile.id)}`;
     updatePageSeo({
       title: isPublicStore ? `${storeName} | AR Market BD` : 'Profile | AR Market BD',

@@ -145,12 +145,12 @@ function normalizeSitemapEntries(entries: SitemapEntry[], origin: string): Sitem
 
 function splitSitemapEntries(entries: SitemapEntry[]): SitemapEntry[][] {
   const chunks: SitemapEntry[][] = [];
-  const overhead = Buffer.byteLength('<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n</urlset>\\n');
+  const overhead = Buffer.byteLength('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n');
   let current: SitemapEntry[] = [];
   let bytes = overhead;
   for (const entry of entries) {
-    const row = ['  <url>', `    <loc>${xmlEscape(entry.loc)}</loc>`, ...(validLastmod(entry.lastmod) ? [`    <lastmod>${validLastmod(entry.lastmod)}</lastmod>`] : []), '  </url>'].join('\\n');
-    const rowBytes = Buffer.byteLength(`${row}\\n`);
+    const row = ['  <url>', `    <loc>${xmlEscape(entry.loc)}</loc>`, ...(validLastmod(entry.lastmod) ? [`    <lastmod>${validLastmod(entry.lastmod)}</lastmod>`] : []), '  </url>'].join('\n');
+    const rowBytes = Buffer.byteLength(`${row}\n`);
     if (current.length && (current.length >= MAX_URLS_PER_SITEMAP || bytes + rowBytes > MAX_SITEMAP_BYTES)) {
       chunks.push(current);
       current = [];
