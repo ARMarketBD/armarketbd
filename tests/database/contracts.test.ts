@@ -75,6 +75,10 @@ async function connect(): Promise<Runtime> {
       password: process.env.DB_PASSWORD ?? 'armarket_test',
       database: process.env.DB_DATABASE ?? 'armarket',
       connectionLimit: 5,
+      // The CI MySQL container uses caching_sha2_password without TLS.
+      // This is restricted to the disposable local test server; production
+      // connection security is configured by the application DatabaseManager.
+      allowPublicKeyRetrieval: true,
     });
     const accounts = core.mysqlTable('contract_accounts', {
       id: core.int('id').autoincrement().primaryKey(),
