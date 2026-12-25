@@ -98,7 +98,6 @@ jobs:
             sleep 2
           done
           mysqladmin ping -h 127.0.0.1 -P 3306 -u root -proot_test
-          mysql -h 127.0.0.1 -P 3306 -u root -proot_test -e "ALTER USER 'armarket'@'%' IDENTIFIED WITH mysql_native_password BY 'armarket_test'; FLUSH PRIVILEGES;"
 
       - name: Verify SQLite runtime
         run: |
