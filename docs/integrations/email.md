@@ -23,7 +23,13 @@ Custom SMTP connects the application to an SMTP server.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Prepare the SMTP host, port, username, password, encryption mode and sender address required by your mail host. Enter these values in the email settings.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these email providers; configure their credentials and sender details in the application's email settings.
 
 #### Setup
 
@@ -35,9 +41,15 @@ Prepare the SMTP host, port, username, password, encryption mode and sender addr
 
 Use the application's email settings to select Custom SMTP and enter the connection and sender details.
 
-#### Live Testing
+#### Testing
 
-Send a test email to an inbox you control. Confirm delivery and check the spam folder if it does not appear in the inbox.
+##### Sandbox Testing
+
+No dedicated provider sandbox workflow is documented here. Automated tests should use a test or mock mail transport so they do not send messages to real recipients.
+
+##### Production Testing
+
+Send a test email to an inbox you control. Confirm delivery and check the provider activity or event logs. Check the spam folder if it does not appear in the inbox.
 
 #### Troubleshooting
 
@@ -51,7 +63,13 @@ SendGrid is an available email delivery provider.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Prepare a SendGrid API key and a verified sender identity. Enter the provider credentials and sender details in the email settings.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these email providers; configure their credentials and sender details in the application's email settings.
 
 #### Setup
 
@@ -63,9 +81,15 @@ Prepare a SendGrid API key and a verified sender identity. Enter the provider cr
 
 Use the application's email settings to select SendGrid and enter the API key and verified sender details.
 
-#### Live Testing
+#### Testing
+
+##### Sandbox Testing
 
 Send a test email to an inbox you control. Check the inbox and SendGrid activity for the delivery result.
+
+##### Production Testing
+
+Send a test email to an inbox you control. Confirm delivery and check the provider activity or event logs. Check the spam folder if it does not appear in the inbox.
 
 #### Troubleshooting
 
@@ -79,7 +103,13 @@ Mailgun is an available email delivery provider.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Prepare the Mailgun API key, sending domain and region-specific API configuration required by your account. Enter the provider credentials and sender details in the email settings.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these email providers; configure their credentials and sender details in the application's email settings.
 
 #### Setup
 
@@ -91,9 +121,15 @@ Prepare the Mailgun API key, sending domain and region-specific API configuratio
 
 Use the application's email settings to select Mailgun and enter its API and sender details.
 
-#### Live Testing
+#### Testing
+
+##### Sandbox Testing
 
 Send a test email to an inbox you control. Check the inbox and Mailgun logs for the delivery result.
+
+##### Production Testing
+
+Send a test email to an inbox you control. Confirm delivery and check the provider activity or event logs. Check the spam folder if it does not appear in the inbox.
 
 #### Troubleshooting
 
@@ -107,7 +143,13 @@ Resend is an available email delivery provider.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Prepare a Resend API key and a verified sending domain or sender identity. Enter the provider credentials and sender details in the email settings.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these email providers; configure their credentials and sender details in the application's email settings.
 
 #### Setup
 
@@ -118,14 +160,20 @@ Prepare a Resend API key and a verified sending domain or sender identity. Enter
 
 Use the application's email settings to select Resend and enter the API key and sender details.
 
-#### Live Testing
+#### Testing
+
+##### Sandbox Testing
 
 Send a test email to an inbox you control. Check the inbox and Resend logs for the delivery result.
+
+##### Production Testing
+
+Send a test email to an inbox you control. Confirm delivery and check the provider activity or event logs. Check the spam folder if it does not appear in the inbox.
 
 #### Troubleshooting
 
 Check API key validity, sender verification, domain DNS configuration and Resend delivery logs.
 
-## Automated Testing
+## Automated Tests
 
-Application tests can validate email service behavior without sending messages to real recipients when a test or mock mail transport is used. A live test is still required to verify the provider account, sender identity and actual delivery.
+Run the project's email-related test suite with a test or mock mail transport. A production test is still required to verify the provider account, sender identity and actual delivery.
