@@ -9,22 +9,29 @@ app_pid=""
 postgres_pid=""
 stopping=false
 
+# Some platforms, such as Render, do not let root signal the processes of other users (no CAP_KILL). There
+# `kill -0` fails for a healthy process, so look in /proc, and send signals as the user that owns the process.
+is_running() { [[ -d "/proc/$1" ]]; }
+send_signal() { # signal, pid, user
+  kill "-$1" "$2" 2>/dev/null || gosu "$3" bash -c 'kill "-$1" "$2"' _ "$1" "$2" 2>/dev/null || true
+}
+
 stop_all() {
-  if [[ -n "$app_pid" ]] && kill -0 "$app_pid" 2>/dev/null; then
-    kill -TERM "$app_pid" 2>/dev/null || true
+  if [[ -n "$app_pid" ]] && is_running "$app_pid"; then
+    send_signal TERM "$app_pid" node
     wait_for_exit "$app_pid"
   fi
-  if [[ -n "$postgres_pid" ]] && kill -0 "$postgres_pid" 2>/dev/null; then
+  if [[ -n "$postgres_pid" ]] && is_running "$postgres_pid"; then
     echo "[postgres] Stopping PostgreSQL..."
     # SIGINT is PostgreSQL's "fast" shutdown: it ends open sessions and writes everything to disk.
-    kill -INT "$postgres_pid" 2>/dev/null || true
+    send_signal INT "$postgres_pid" postgres
     wait_for_exit "$postgres_pid"
   fi
 }
 
 # `wait` returns early when a signal arrives, so repeat it until the process is really gone.
 wait_for_exit() {
-  while kill -0 "$1" 2>/dev/null; do
+  while is_running "$1"; do
     wait "$1" 2>/dev/null || true
   done
 }
@@ -72,7 +79,7 @@ if [[ "${SELF_HOSTED_POSTGRES:-false}" == "true" ]]; then
   ready=false
   for _ in $(seq 1 120); do
     if [[ "$stopping" == "true" ]]; then exit 0; fi
-    if ! kill -0 "$postgres_pid" 2>/dev/null; then break; fi
+    if ! is_running "$postgres_pid"; then break; fi
     if gosu postgres "$PG_BIN/pg_isready" -q -h 127.0.0.1 -p "$DB_PORT"; then
       ready=true
       break
