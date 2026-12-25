@@ -130,7 +130,7 @@ describe('database configuration', () => {
       .toBe(path.resolve(process.cwd(), 'storage/custom.db'));
   });
 
-  it('prefers SQLITE_DATABASE when DB_DATABASE is a network database name', () => {
+  it('prefers DB_PATH when DB_DATABASE is a network database name', () => {
     expect(buildDatabaseConfig({
       DB_CONNECTION: 'sqlite',
       DB_DATABASE: 'armarket',
