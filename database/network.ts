@@ -1,7 +1,7 @@
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { drizzle as drizzleMysql } from 'drizzle-orm/mysql2';
 import { Pool } from 'pg';
-import mysql from 'mysql2/promise';
+import mysql, { type Pool as MySqlPool } from 'mysql2/promise';
 import type { ConnectionConfig } from '../config/database';
 import * as sqliteSchema from '../app/Models/schema';
 import * as pgSchema from '../app/Models/schema.pg';
@@ -9,7 +9,7 @@ import * as mysqlSchema from '../app/Models/schema.mysql';
 
 export type NetworkDatabase =
   | { driver: 'pgsql'; client: Pool; db: ReturnType<typeof drizzlePg> }
-  | { driver: 'mysql'; client: mysql.Pool; db: ReturnType<typeof drizzleMysql> };
+  | { driver: 'mysql'; client: MySqlPool; db: ReturnType<typeof drizzleMysql> };
 
 export function createNetworkDatabase(connection: Exclude<ConnectionConfig, { driver: 'sqlite' }>): NetworkDatabase {
   if (connection.driver === 'pgsql') {
