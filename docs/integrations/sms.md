@@ -46,6 +46,10 @@ Use **Communication Settings > SMS** to select the provider, enter its credentia
 
 Automated sandbox tests use a local MiMSMS-compatible server and do not send real SMS or consume paid credit. They do not validate your live provider account.
 
+##### Production Testing
+
+Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
+
 #### Troubleshooting
 
 | Symptom | What to check |
