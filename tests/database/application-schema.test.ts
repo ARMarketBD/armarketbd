@@ -3,7 +3,7 @@ import { getTableName } from 'drizzle-orm';
 
 type TableSchema = Record<string, any>;
 
-async function openApplicationDatabase() {
+const loadDriver = (specifier: string) => import(specifier);\n\nasync function openApplicationDatabase() {
   const driver = process.env.DB_CONNECTION ?? 'sqlite';
 
   if (driver === 'sqlite') {
@@ -23,7 +23,7 @@ async function openApplicationDatabase() {
 
   if (driver === 'pgsql') {
     const [{ Pool }, { drizzle }, schema] = await Promise.all([
-      import('pg'),
+      loadDriver('pg'),
       import('drizzle-orm/node-postgres'),
       import('../../app/Models/schema.pg'),
     ]);
@@ -39,7 +39,7 @@ async function openApplicationDatabase() {
 
   if (driver === 'mysql') {
     const [{ createPool }, { drizzle }, schema] = await Promise.all([
-      import('mysql2/promise'),
+      loadDriver('mysql2/promise'),
       import('drizzle-orm/mysql2'),
       import('../../app/Models/schema.mysql'),
     ]);
