@@ -72,10 +72,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Install database test drivers without changing manifests
-        run: bun add --no-save pg mysql2
+        run: bun install
 
       - name: Verify PostgreSQL is ready
         run: |
