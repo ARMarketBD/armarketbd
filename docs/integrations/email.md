@@ -31,6 +31,10 @@ Prepare the SMTP host, port, username, password, encryption mode and sender addr
 2. Select Custom SMTP in the email provider settings.
 3. Enter the SMTP connection and sender details, then save.
 
+##### Interface Setup
+
+Use the application's email settings to select Custom SMTP and enter the connection and sender details.
+
 #### Live Testing
 
 Send a test email to an inbox you control. Confirm delivery and check the spam folder if it does not appear in the inbox.
@@ -54,6 +58,10 @@ Prepare a SendGrid API key and a verified sender identity. Enter the provider cr
 1. Create an API key with the permissions required for sending mail.
 2. Verify the sender identity with SendGrid.
 3. Select SendGrid, enter the credentials and sender details, and save.
+
+##### Interface Setup
+
+Use the application's email settings to select SendGrid and enter the API key and verified sender details.
 
 #### Live Testing
 
@@ -79,6 +87,10 @@ Prepare the Mailgun API key, sending domain and region-specific API configuratio
 2. Select Mailgun and enter the account details.
 3. Save the settings.
 
+##### Interface Setup
+
+Use the application's email settings to select Mailgun and enter its API and sender details.
+
 #### Live Testing
 
 Send a test email to an inbox you control. Check the inbox and Mailgun logs for the delivery result.
@@ -101,6 +113,10 @@ Prepare a Resend API key and a verified sending domain or sender identity. Enter
 
 1. Verify the sending domain or sender identity in Resend.
 2. Select Resend, enter the API key and sender details, and save.
+
+##### Interface Setup
+
+Use the application's email settings to select Resend and enter the API key and sender details.
 
 #### Live Testing
 
