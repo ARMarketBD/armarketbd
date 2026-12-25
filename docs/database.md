@@ -39,12 +39,10 @@ silently using SQLite.
 ## Roadmap to full MySQL/PostgreSQL support
 
 1. **(this change)** Config and connection resolution; SQLite behaviour unchanged.
-2. **Async repository layer.** `app/Repositories/db.ts` (83 methods) and all of its ~485 call sites are
-   synchronous because `node:sqlite` is. `pg` and `mysql2` are async-only, so these must become `async`.
-   The ~336 raw `sqlite.prepare/exec` calls move behind a small dialect-aware query helper.
+2. **Async repository layer.** `app/Repositories/db.ts` is still synchronous because it directly uses `node:sqlite`; its current audit finds 55 `sqlite.prepare()` and 15 `sqlite.exec()` calls. `database/drizzle.ts` adds another 32 `sqlite.prepare()` and 77 `sqlite.exec()` calls. Convert repository operations and every caller to an asynchronous typed Drizzle API; do not hide these calls behind a generic SQL-string adapter.
 3. **Dialect-aware schema and migrations.** Move table creation from the hand-written
    `initializeDatabase()` script to Drizzle migrations; add `pgTable` / `mysqlTable` schemas generated
    from one source of truth.
 4. **Dialect-specific SQL.** Replace `INSERT OR IGNORE` / `INSERT OR REPLACE` / `GLOB` / `COLLATE NOCASE` /
    `PRAGMA` / `sqlite_master` usage with portable Drizzle calls or per-dialect helpers.
-5. **CI.** Run the server suite against SQLite, PostgreSQL and MySQL service containers.
+5. **CI.** Run the full application/repository contract suite against SQLite, PostgreSQL and MySQL service containers. Existing CI currently verifies schema generation, application-table queries, and isolated Drizzle contracts; it does not yet prove application repository runtime compatibility.
