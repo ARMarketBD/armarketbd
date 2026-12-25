@@ -401,10 +401,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setPhoneDigits(digits);
   };
 
+  const isRegistrationPage = mode === 'register' || mode === 'register_otp';
+
   return (
-    <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <div className={isRegistrationPage ? 'min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-10 sm:px-6 bg-muted/30' : 'py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto'}>
+      <div className={isRegistrationPage ? 'w-full max-w-xl' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'}>
         {/* Left Col: Security Architecture & Trust Banner */}
+        {!isRegistrationPage && (
         <div className="lg:col-span-5 bg-gradient-to-br from-brand-accent to-brand rounded-3xl p-8 text-brand-foreground shadow-xl flex flex-col justify-between min-h-[460px]">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-foreground/10 backdrop-blur-xs rounded-full text-xs font-semibold text-brand-foreground/90 mb-6 border border-brand-foreground/20">
@@ -457,9 +460,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </div>
         </div>
 
-        {/* Right Col: Interactive Auth Form Card */}
-        <Card className="block lg:col-span-7 p-4 sm:p-8 md:p-10 shadow-xl gap-0 overflow-visible">
-          {/* Tabs header */}
+        )}
+
+        {/* Authentication Form Card */}
+        <Card className={isRegistrationPage ? 'w-full p-6 sm:p-8 shadow-lg border border-border/70 bg-card gap-0' : 'block lg:col-span-7 p-4 sm:p-8 md:p-10 shadow-xl gap-0 overflow-visible'}>
+          {isRegistrationPage ? (
+            <div className="mb-7 flex flex-col items-center text-center">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+                <Store className="h-6 w-6" />
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Create your account</h1>
+              <p className="mt-2 text-sm text-muted-foreground">Join AR Market BD and start shopping from trusted sellers.</p>
+              <div className="mt-4 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span>Already have an account?</span>
+                <Button type="button" variant="link" className="h-auto p-0 text-primary" onClick={() => { setMode('login'); setErrorMessage(null); setSuccessMessage(null); }}>Sign in</Button>
+              </div>
+            </div>
+          ) : (
+          /* Tabs header */
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 sm:pb-4 mb-6 gap-3">
             <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
               <Button
@@ -505,6 +523,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               Back to Home
             </Button>
           </div>
+          )}
 
           {/* Feedback banners */}
           {errorMessage && (
