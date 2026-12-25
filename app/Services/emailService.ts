@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { APP_URL, PLATFORM_NAME } from '../../config/app';
+import { APP_URL, FRONTEND_URL, PLATFORM_NAME } from '../../config/app';
 import { db } from '../Repositories/db';
 import {
   EmailProviderKey,
@@ -393,7 +393,7 @@ export const emailService = {
    * Sends Account Email Verification with token
    */
   async sendVerificationEmail(email: string, token: string, name: string): Promise<void> {
-    const verifyUrl = `${APP_URL}?verify_token=${token}`;
+    const verifyUrl = `${FRONTEND_URL}?verify_token=${token}`;
     const subject = 'Verify Your Email Address - AR Market BD';
     const html = `
       <div style="font-family: sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
@@ -436,7 +436,7 @@ export const emailService = {
    * Sends Password Reset Email with secure short-lived token
    */
   async sendPasswordResetEmail(email: string, token: string, name: string): Promise<void> {
-    const resetUrl = `${APP_URL}?reset_token=${token}`;
+    const resetUrl = `${FRONTEND_URL}?reset_token=${token}`;
     const subject = 'Reset Your Password - AR Market BD';
     const html = `
       <div style="font-family: sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
