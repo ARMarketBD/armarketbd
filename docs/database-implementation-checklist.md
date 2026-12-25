@@ -13,14 +13,14 @@ This checklist tracks the implementation work after the database architecture de
 
 ## Baseline audit (completed)
 
-The current `main` baseline was inspected before changing runtime behavior:
+The current PR branch was audited after the schema and CI groundwork:
 
 - `app/Models/schema.ts`: 65 `sqliteTable()` declarations; the file imports `drizzle-orm/sqlite-core`.
 - `database/drizzle.ts`: opens `node:sqlite` using `DatabaseSync`, configures SQLite PRAGMAs, and runs SQLite-specific integrity/recovery SQL.
-- `app/Repositories/db.ts`: 5,643 lines; 37 direct `sqlite.prepare()` calls, 15 direct `sqlite.exec()` calls, and 78 synchronous method declarations matching the repository-method audit.
-- The repository imports the SQLite connection and helper functions directly; it does not currently use `drizzleDb` for its query operations.
+- `app/Repositories/db.ts`: 5,643 lines; 55 direct `sqlite.prepare()` calls and 15 direct `sqlite.exec()` calls remain.
+- `database/drizzle.ts`: 2,400 lines; it still opens `node:sqlite` through `DatabaseSync` and contains 32 direct `sqlite.prepare()` calls and 77 direct `sqlite.exec()` calls. The repository imports the SQLite connection and helper functions directly; it does not currently use `drizzleDb` for its query operations.
 - `database/connection.ts` correctly rejects MySQL/PostgreSQL at runtime today. This guard must remain until their schemas, repositories, and migrations are actually usable.
-- CI currently runs one SQLite-only job and installs with `bun install --frozen-lockfile`.
+- `schema.ts`, `schema.pg.ts`, and `schema.mysql.ts` each contain 65 table declarations, and the database CI workflow currently exercises schema generation/table queries and a shared Drizzle contract against all three engines. Those checks do not execute the application repository against those engines.
 
 These findings are the migration baseline, not claims of multi-database support. The repository has not yet been converted.
 
