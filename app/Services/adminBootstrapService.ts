@@ -17,7 +17,7 @@ export async function ensureBootstrapAdmin(): Promise<void> {
       'Production startup requires BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD to be configured.'
     );
   }
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error('BOOTSTRAP_ADMIN_EMAIL must be a valid email address.');
   }
   if (password.length < 16 || password !== password.trim()) {
