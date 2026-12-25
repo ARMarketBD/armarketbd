@@ -435,6 +435,8 @@ export function initializeDatabase() {
       shipping_cost REAL,
       shipping_address TEXT,
       idempotency_key TEXT,
+      courier_dispatch TEXT,
+      call_state TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -1097,6 +1099,156 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS call_logs (
+      id TEXT PRIMARY KEY,
+      provider_call_id TEXT,
+      direction TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      order_id TEXT,
+      phone_masked TEXT NOT NULL,
+      status TEXT NOT NULL,
+      digits TEXT,
+      duration_seconds INTEGER,
+      error TEXT,
+      initiated_by TEXT,
+      answered_at TEXT,
+      ended_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_call_logs_created ON call_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_call_logs_order ON call_logs(order_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_call_logs_provider ON call_logs(provider_call_id);
+
+    CREATE TABLE IF NOT EXISTS call_events (
+      call_id TEXT NOT NULL REFERENCES call_logs(id) ON DELETE CASCADE,
+      event_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (call_id, event_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS courier_settings (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL DEFAULT 'paperfly',
+      is_enabled INTEGER NOT NULL DEFAULT 0,
+      api_base_url TEXT,
+      username_enc TEXT,
+      password_enc TEXT,
+      api_key_enc TEXT,
+      merchant_code TEXT,
+      warehouse_contact_name TEXT,
+      warehouse_phone TEXT,
+      warehouse_address TEXT,
+      warehouse_district TEXT,
+      warehouse_thana TEXT,
+      payout_mode TEXT,
+      payout_account_name TEXT,
+      payout_account_number_enc TEXT,
+      payout_bank_name TEXT,
+      payout_bank_branch TEXT,
+      payout_routing_number TEXT,
+      connection_status TEXT NOT NULL DEFAULT 'disconnected',
+      last_tested_at TEXT,
+      last_error TEXT,
+      updated_by TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS courier_merchants (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL DEFAULT 'paperfly',
+      seller_id TEXT NOT NULL,
+      merchant_code TEXT,
+      product_nature TEXT,
+      contact_name TEXT,
+      contact_phone TEXT,
+      pickup_address TEXT,
+      pickup_district TEXT,
+      pickup_thana TEXT,
+      pickup_changed INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_run_at TEXT,
+      last_error TEXT,
+      registered_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_merchants_seller ON courier_merchants(provider, seller_id);
+
+    CREATE TABLE IF NOT EXISTS courier_shipments (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL DEFAULT 'paperfly',
+      order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      merchant_code TEXT,
+      merchant_order_ref TEXT NOT NULL,
+      tracking_number TEXT,
+      pickup_type TEXT NOT NULL DEFAULT 'seller',
+      product_size TEXT NOT NULL DEFAULT 'standard',
+      delivery_option TEXT NOT NULL DEFAULT 'regular',
+      cod_amount REAL NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      max_attempts INTEGER NOT NULL DEFAULT 5,
+      next_run_at TEXT,
+      last_error TEXT,
+      error_code TEXT,
+      needs_check INTEGER NOT NULL DEFAULT 0,
+      cancel_state TEXT,
+      cancel_attempts INTEGER NOT NULL DEFAULT 0,
+      review_status TEXT,
+      review_outcome TEXT,
+      review_note TEXT,
+      reviewed_by TEXT,
+      reviewed_at TEXT,
+      submitted_at TEXT,
+      last_synced_at TEXT,
+      delivered_at TEXT,
+      cancelled_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_shipments_ref ON courier_shipments(provider, merchant_order_ref);
+    -- One live shipment per seller in an order; a cancelled one can be replaced.
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_shipments_active ON courier_shipments(order_id, seller_id) WHERE status <> 'cancelled';
+    CREATE INDEX IF NOT EXISTS idx_courier_shipments_poll ON courier_shipments(status, next_run_at);
+    CREATE INDEX IF NOT EXISTS idx_courier_shipments_tracking ON courier_shipments(tracking_number);
+
+    CREATE TABLE IF NOT EXISTS courier_shipment_events (
+      id TEXT PRIMARY KEY,
+      shipment_id TEXT NOT NULL REFERENCES courier_shipments(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      message TEXT,
+      occurred_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_events_dedup ON courier_shipment_events(shipment_id, event_type, occurred_at);
+
+    CREATE TABLE IF NOT EXISTS courier_areas (
+      provider TEXT NOT NULL,
+      district TEXT NOT NULL,
+      thana TEXT NOT NULL,
+      PRIMARY KEY (provider, district, thana)
+    );
+
+    CREATE TABLE IF NOT EXISTS courier_thana_map (
+      id TEXT PRIMARY KEY,
+      provider TEXT NOT NULL DEFAULT 'paperfly',
+      thana_id TEXT NOT NULL REFERENCES thanas(id) ON DELETE CASCADE,
+      courier_district TEXT NOT NULL,
+      courier_thana TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_thana_map_thana ON courier_thana_map(provider, thana_id);
+
     CREATE TABLE IF NOT EXISTS chat_settings (
       id TEXT PRIMARY KEY,
       assistant_name TEXT NOT NULL DEFAULT 'Sobai AI',
@@ -1328,6 +1480,8 @@ export function initializeDatabase() {
       ['total_bd_delivery_charge', 'REAL'],
       ['grand_total', 'REAL'],
       ['buyer_thana', 'TEXT'],
+      ['courier_dispatch', 'TEXT'],
+      ['call_state', 'TEXT'],
     ];
     for (const [colName, colDef] of importerOrderCols) {
       if (!orderCols.includes(colName)) {
@@ -1382,10 +1536,14 @@ export function initializeDatabase() {
   try {
     sqlite.exec('DROP TABLE IF EXISTS users_migration;');
     const userIndexes = sqlite.prepare("PRAGMA index_list('users')").all();
-    const hasStrictEmailUnique = userIndexes.some((idx: any) => idx.name === 'sqlite_autoindex_users_2');
+    // Match only a unique index on email alone. UNIQUE(email, role) gets the same automatic index name,
+    // so checking the name rebuilt this table on every startup and lost bans, suspensions and staff roles.
+    const hasStrictEmailUnique = userIndexes.some((idx: any) => {
+      if (!idx.unique) return false;
+      const cols = sqlite.prepare('SELECT name FROM pragma_index_info(?)').all(idx.name) as any[];
+      return cols.length === 1 && cols[0].name === 'email';
+    });
     if (hasStrictEmailUnique) {
-      const existingUserCols = sqlite.prepare("PRAGMA table_info('users')").all().map((c: any) => c.name);
-      const hasWithdrawnCol = existingUserCols.includes('withdrawn_amount');
       // Migrate users table to remove strict global unique on email alone, replacing with unique per (email, role)
       sqlite.exec(`
         PRAGMA foreign_keys = OFF;
@@ -1439,26 +1597,20 @@ export function initializeDatabase() {
           updated_at TEXT NOT NULL,
           UNIQUE(email, role)
         );
-        INSERT OR IGNORE INTO users_migration (
-          id, name, email, password_hash, role, is_verified,
-          verification_token, verification_token_expires, reset_token_hash, reset_token_expires,
-          refresh_token_hash, two_factor_secret, two_factor_temp_secret, two_factor_enabled,
-          seller_status, business_type, shop_id, customer_id, store_name, store_description,
-          phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
-          seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses,
-          payment_methods, tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist,
-          cashback_balance, reward_points, withdrawn_amount, created_at, updated_at
-        )
-        SELECT
-          id, name, email, password_hash, role, is_verified,
-          verification_token, verification_token_expires, reset_token_hash, reset_token_expires,
-          refresh_token_hash, two_factor_secret, two_factor_temp_secret, two_factor_enabled,
-          seller_status, business_type, shop_id, customer_id, store_name, store_description,
-          phone, avatar, cover_photo, address, bio, is_locked, lock_reason, admin_type, permissions,
-          seller_commission_percent, seller_commission_active, kyc_data, notifications, addresses,
-          payment_methods, tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist,
-          cashback_balance, reward_points, ${hasWithdrawnCol ? 'withdrawn_amount' : '0'}, created_at, updated_at
-        FROM users;
+      `);
+      // Carry over every existing column, including ones added after this migration was written.
+      const migrationCols = new Set(
+        sqlite.prepare("PRAGMA table_info('users_migration')").all().map((c: any) => c.name)
+      );
+      const existingUserCols = sqlite.prepare("PRAGMA table_info('users')").all() as any[];
+      for (const col of existingUserCols) {
+        if (migrationCols.has(col.name)) continue;
+        const defaultSql = col.dflt_value === null ? '' : ` DEFAULT ${col.dflt_value}`;
+        sqlite.exec(`ALTER TABLE users_migration ADD COLUMN "${col.name}" ${col.type}${defaultSql};`);
+      }
+      const colList = existingUserCols.map((c) => `"${c.name}"`).join(', ');
+      sqlite.exec(`
+        INSERT OR IGNORE INTO users_migration (${colList}) SELECT ${colList} FROM users;
         DROP TABLE users;
         ALTER TABLE users_migration RENAME TO users;
         PRAGMA foreign_keys = ON;
@@ -1828,6 +1980,12 @@ export function initializeDatabase() {
         sms_api_url TEXT,
         sms_api_key_enc TEXT,
         sms_api_secret_enc TEXT,
+        sms_username TEXT,
+        sms_order_updates_enabled INTEGER NOT NULL DEFAULT 0,
+        sms_balance REAL,
+        sms_balance_expires_at TEXT,
+        sms_balance_checked_at TEXT,
+        sms_balance_alerts TEXT,
         sms_sender_id TEXT,
         sms_sandbox_mode INTEGER NOT NULL DEFAULT 0,
         sms_connection_status TEXT NOT NULL DEFAULT 'disconnected',
@@ -1852,6 +2010,17 @@ export function initializeDatabase() {
         updated_by TEXT,
         updated_at TEXT NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS sms_delivery_checks (
+        log_id TEXT PRIMARY KEY,
+        tracking_id TEXT NOT NULL,
+        recipient_enc TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        next_check_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_sms_delivery_checks_due ON sms_delivery_checks(next_check_at);
 
       CREATE TABLE IF NOT EXISTS otp_verifications (
         id TEXT PRIMARY KEY,
@@ -1914,6 +2083,20 @@ export function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS idx_comm_logs_created ON communication_logs(created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_comm_logs_channel_cat ON communication_logs(channel, category, created_at DESC);
     `);
+
+    const commCols = sqlite.prepare("PRAGMA table_info('communication_settings')").all().map((c: any) => c.name);
+    for (const [column, type] of [
+      ['sms_username', 'TEXT'],
+      ['sms_order_updates_enabled', 'INTEGER NOT NULL DEFAULT 0'],
+      ['sms_balance', 'REAL'],
+      ['sms_balance_expires_at', 'TEXT'],
+      ['sms_balance_checked_at', 'TEXT'],
+      ['sms_balance_alerts', 'TEXT'],
+    ]) {
+      if (!commCols.includes(column)) {
+        sqlite.exec(`ALTER TABLE communication_settings ADD COLUMN ${column} ${type};`);
+      }
+    }
   } catch (commSchemaErr: any) {
     console.warn('Communication schema initialization notice:', commSchemaErr);
     if (String(commSchemaErr?.message || '').includes('malformed database schema')) {
@@ -1941,6 +2124,69 @@ export function initializeDatabase() {
       }
     }
   }
+
+  addMissingCourierColumns();
+  initializeHomepageBanners();
+}
+
+/** Updates courier tables that were created before these columns existed. */
+function addMissingCourierColumns(): void {
+  const added: Record<string, Record<string, string>> = {
+    courier_merchants: { pickup_changed: 'INTEGER NOT NULL DEFAULT 0', next_run_at: 'TEXT' },
+    courier_shipments: {
+      error_code: 'TEXT',
+      needs_check: 'INTEGER NOT NULL DEFAULT 0',
+      cancel_state: 'TEXT',
+      cancel_attempts: 'INTEGER NOT NULL DEFAULT 0',
+      review_status: 'TEXT',
+      review_outcome: 'TEXT',
+      review_note: 'TEXT',
+      reviewed_by: 'TEXT',
+      reviewed_at: 'TEXT',
+    },
+  };
+  for (const [table, columns] of Object.entries(added)) {
+    const existing = new Set(sqlite.prepare(`PRAGMA table_info('${table}')`).all().map((c: any) => c.name));
+    for (const [column, type] of Object.entries(columns)) {
+      if (!existing.has(column)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type};`);
+    }
+  }
+}
+
+/** Creates the homepage banner table and fills it with the original banners, once. */
+function initializeHomepageBanners(): void {
+  const exists = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'homepage_banners'").get();
+  if (exists) return;
+
+  // One transaction, so a failed start cannot leave the table without its default banners.
+  sqlite.exec(`
+    BEGIN;
+    CREATE TABLE homepage_banners (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('main', 'side', 'category')),
+      badge TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '',
+      desktop_title TEXT NOT NULL DEFAULT '',
+      subheading TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL,
+      cta_text TEXT NOT NULL DEFAULT '',
+      cta_link TEXT NOT NULL DEFAULT '',
+      badge_color TEXT NOT NULL DEFAULT '',
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    INSERT INTO homepage_banners
+      (id, kind, badge, title, desktop_title, subheading, description, image_url, cta_text, cta_link, badge_color, created_at, updated_at)
+    VALUES
+      ('main-1', 'main', 'AR Market BD', 'Biggest Deals On Your Favourite Products', 'Your Trusted Multi-Vendor Marketplace', 'Retail • Wholesale • Import', 'Connecting retail shoppers, wholesale buyers, and verified importers with guaranteed quality, tiered factory MOQ, and fast dispatch across Bangladesh.', 'default:hero-marketplace', 'Shop Now', '/shop', '', '2026-01-01T00:00:09.000Z', '2026-01-01T00:00:09.000Z'),
+      ('main-2', 'main', 'B2B Wholesale Hub', 'Factory Direct Sourcing & Bulk Tiers', 'Wholesale Bulk Sourcing & Tiered MOQ', 'Direct Factory Prices', 'Save up to 45% on bulk lots with verified factory sellers, custom OEM specifications, and transparent freight container booking across Bangladesh.', 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&q=80&w=1200', 'Shop Wholesale', '/wholesale', '', '2026-01-01T00:00:08.000Z', '2026-01-01T00:00:08.000Z'),
+      ('main-3', 'main', 'Worldwide Imports', 'Curated Direct Imports Pre-Cleared', 'Curated Direct Imports Pre-Cleared', 'Europe • Japan • South Korea', 'Certified luxury electronics, precision smartwatches, and beauty skincare with pre-cleared customs and rapid 3–7 business day express delivery.', 'default:hero-mobile', 'Browse Imports', '/import', '', '2026-01-01T00:00:07.000Z', '2026-01-01T00:00:07.000Z'),
+      ('side-1', 'side', 'AI ASSISTANT', 'Your Smart Shopping Assistant', '', 'Meet Sobai AI', 'Need help finding deals, wholesale bulk pricing, or tracking import parcels?', 'default:sobai-avatar', 'Chat Now', 'chat-ai', '#0f766e', '2026-01-01T00:00:09.000Z', '2026-01-01T00:00:09.000Z'),
+      ('side-2', 'side', 'FLASH MEGA DEAL', 'Up to 50% Off Electronics', '', 'Verified Sellers', 'Top rated studio headphones, road run sneakers & smartwatches on sale now.', 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=500', 'Explore Deals', '/special-offers', '#d97706', '2026-01-01T00:00:08.000Z', '2026-01-01T00:00:08.000Z');
+    COMMIT;
+  `);
 }
 
 // Model serialization/deserialization helpers
@@ -2079,8 +2325,10 @@ export function parseProductRow(row: any): any {
 
 export function parseOrderRow(row: any): any {
   if (!row) return undefined;
+  const { call_state: callState, ...columns } = row;
   return {
-    ...row,
+    ...columns,
+    ...(typeof callState === 'string' ? safeJsonParse(callState, {}) : {}),
     items: typeof row.items === 'string' ? safeJsonParse(row.items, []) : row.items || [],
     status_history: typeof row.status_history === 'string' ? safeJsonParse(row.status_history, undefined) : row.status_history,
     total_amount: Number(row.total_amount || 0),
@@ -2114,6 +2362,8 @@ export function parseOrderRow(row: any): any {
     commission_rate: row.commission_rate ? Number(row.commission_rate) : undefined,
     commission_amount: row.commission_amount ? Number(row.commission_amount) : undefined,
     shipping_cost: row.shipping_cost ? Number(row.shipping_cost) : undefined,
+    courier_dispatch:
+      typeof row.courier_dispatch === 'string' ? safeJsonParse(row.courier_dispatch, undefined) : row.courier_dispatch || undefined,
     idempotency_key: row.idempotency_key || undefined,
   };
 }

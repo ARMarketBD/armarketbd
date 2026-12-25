@@ -1233,6 +1233,17 @@ function syncProductInventoryNotifications(
   return { notified: false, cleared: false, meta: null };
 }
 
+/** Confirmation call fields, stored together as JSON in orders.call_state. */
+const ORDER_CALL_FIELDS = [
+  'ivr_status',
+  'ivr_attempts',
+  'ivr_last_call',
+  'ivr_next_retry',
+  'ivr_call_id',
+  'ivr_notes',
+  'cancellation_reason',
+] as const;
+
 function saveOrdersToDisk() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -1252,7 +1263,7 @@ function saveOrdersToDisk() {
         order_segment, coupon_code, coupon_discount, applied_discount, is_free_shipping, coupon_funded_by,
         commission_rate, commission_amount, status, status_history, invoice_number, invoice_url,
         delivery_partner, tracking_code, estimated_delivery, shipping_cost, shipping_address,
-        idempotency_key, created_at, updated_at
+        idempotency_key, courier_dispatch, call_state, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
@@ -1264,7 +1275,7 @@ function saveOrdersToDisk() {
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?
+        ?, ?, ?, ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         buyer_id = excluded.buyer_id,
@@ -1324,6 +1335,8 @@ function saveOrdersToDisk() {
         shipping_cost = excluded.shipping_cost,
         shipping_address = excluded.shipping_address,
         idempotency_key = COALESCE(excluded.idempotency_key, orders.idempotency_key),
+        courier_dispatch = excluded.courier_dispatch,
+        call_state = excluded.call_state,
         updated_at = excluded.updated_at
     `);
 
@@ -1370,6 +1383,8 @@ function saveOrdersToDisk() {
         o.shipping_cost ? Number(o.shipping_cost) : null,
         o.shipping_address || null,
         o.idempotency_key || null,
+        o.courier_dispatch ? JSON.stringify(o.courier_dispatch) : null,
+        JSON.stringify(Object.fromEntries(ORDER_CALL_FIELDS.map((field) => [field, o[field]]))),
         o.created_at || new Date().toISOString(), o.updated_at || new Date().toISOString()
       );
     }
@@ -1655,6 +1670,8 @@ function ensureStorage() {
 
     // Disable legacy accounts whose credentials were published as demo/backdoor
     // credentials in earlier builds. Never recreate or repair privileged accounts.
+    // Only accounts still using a published password are disabled, so an account recovered
+    // with `admin:create` keeps its new password after a restart. Earlier bans stay in place.
     const legacyDemoEmails = new Set([
       'alex@armarketbd.com',
       'seller@armarketbd.com',
@@ -1669,7 +1686,7 @@ function ensureStorage() {
       const hasKnownDemoPassword =
         legacyDemoEmails.has(email) &&
         bcrypt.compareSync('Password123!', account.password_hash || '');
-      if (legacyDemoEmails.has(email) || hasKnownAdminPassword || hasKnownDemoPassword) {
+      if (hasKnownAdminPassword || hasKnownDemoPassword) {
         account.password_hash = bcrypt.hashSync(crypto.randomBytes(48).toString('base64url'), 12);
         account.is_banned = true;
         account.ban_reason = 'Legacy demo account disabled. Contact the platform administrator.';
@@ -2243,6 +2260,24 @@ let orderDeductionHooks: OrderDeductionHooks = {};
 
 export function registerOrderDeductionHooks(hooks: OrderDeductionHooks): void {
   orderDeductionHooks = { ...orderDeductionHooks, ...hooks };
+}
+
+type OrderStatusListener = (orderId: string, status: string) => void;
+const orderStatusListeners: OrderStatusListener[] = [];
+
+/** Runs the listener after an order's status has changed and been saved. */
+export function onOrderStatusChange(listener: OrderStatusListener): void {
+  orderStatusListeners.push(listener);
+}
+
+function notifyOrderStatusChange(orderId: string, status: string): void {
+  for (const listener of orderStatusListeners) {
+    try {
+      listener(orderId, status);
+    } catch (err) {
+      console.error('Order status listener error:', err);
+    }
+  }
 }
 
 export const db = {
@@ -3236,11 +3271,24 @@ export const db = {
       status: string;
     }> = [];
 
+    // Parcels that came back, or are still being reviewed, must not release earnings.
+    const parcelReviews = new Map(
+      (
+        sqlite
+          .prepare(
+            `SELECT order_id, review_status, review_outcome FROM courier_shipments
+             WHERE seller_id = ? AND status <> 'cancelled' AND review_status IS NOT NULL`
+          )
+          .all(sellerId) as Array<{ order_id: string; review_status: string; review_outcome: string | null }>
+      ).map((row) => [row.order_id, row.review_status === 'pending' ? 'pending' : row.review_outcome])
+    );
+
     for (const order of sellerOrders) {
       const st = String(order.status || '').trim().toLowerCase();
+      const parcelReview = parcelReviews.get(order.id);
       const ivr = String((order as any).ivr_status || '').trim().toLowerCase();
       const isCanceled =
-        st === 'cancelled' || st === 'canceled' || st === 'rejected' || ivr === 'cancelled';
+        st === 'cancelled' || st === 'canceled' || st === 'rejected' || ivr === 'cancelled' || parcelReview === 'returned';
 
       const isDirectSeller = (order as any).seller_id === sellerId;
       const sellerItems = order.items.filter((item) => {
@@ -3262,7 +3310,7 @@ export const db = {
       }
 
       // STRICT ESCROW GUARDRAIL: Only strictly 'delivered' or 'completed' unlocks payout/revenue
-      const isDelivered = st === 'delivered' || st === 'completed';
+      const isDelivered = (st === 'delivered' || st === 'completed') && parcelReview !== 'pending';
 
       if (!isDelivered) {
         escrowLockedAmount += orderGross;
@@ -4150,6 +4198,7 @@ export const db = {
       } catch (hookErr) {
         console.error('Order deduction lifecycle hook error:', hookErr);
       }
+      notifyOrderStatusChange(order.id, nextStatus);
     }
 
     return order;
@@ -4216,6 +4265,7 @@ export const db = {
     } catch (hookErr) {
       console.error('Order deduction lifecycle hook error:', hookErr);
     }
+    if (s !== prevStatus) notifyOrderStatusChange(order.id, s);
 
     return order;
   },

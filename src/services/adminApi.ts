@@ -219,8 +219,10 @@ export interface IpNumberApiSettings {
   maxRetries: number;
   retryInterval: number;
   supportTransferExt: string;
-  autoDistribution: boolean;
+  autoDistribution?: boolean;
   lastUpdated?: string;
+  isConfigured?: boolean;
+  isWebhookReady?: boolean;
 }
 
 export interface PlatformSettings {
@@ -264,6 +266,15 @@ export interface PlatformSettings {
   };
   advancePayment?: AdvancePaymentSettings;
   ipNumberApi?: IpNumberApiSettings;
+}
+
+async function postCall(path: string, body: object): Promise<CallResult> {
+  try {
+    const res = await secureFetch(path, { method: 'POST', body: JSON.stringify(body) });
+    return await res.json();
+  } catch {
+    return { success: false, error: 'Could not reach the server. Please try again.' };
+  }
 }
 
 export const adminApi = {
@@ -442,8 +453,7 @@ export const adminApi = {
    */
   async updateOrderStatus(
     orderId: string,
-    status: OrderRecord['status'],
-    courier_dispatch?: any
+    status: OrderRecord['status']
   ): Promise<{ success: boolean; order?: OrderRecord; message?: string; error?: string }> {
     try {
       const cleanOrderId = String(orderId || '').trim();
@@ -454,7 +464,6 @@ export const adminApi = {
         method: 'PATCH',
         body: JSON.stringify({
           status,
-          courier_dispatch,
           order_id: cleanOrderId,
           id: cleanOrderId,
         }),
@@ -475,7 +484,6 @@ export const adminApi = {
         method: 'POST',
         body: JSON.stringify({
           status,
-          courier_dispatch,
           order_id: cleanOrderId,
           id: cleanOrderId,
         }),
@@ -541,7 +549,7 @@ export const adminApi = {
   async savePlatformSettings(
     section: string,
     data: any
-  ): Promise<{ success: boolean; message?: string; error?: string }> {
+  ): Promise<{ success: boolean; settings?: PlatformSettings; message?: string; error?: string }> {
     try {
       const res = await secureFetch('/api/admin/platform-settings', {
         method: 'POST',
@@ -551,7 +559,7 @@ export const adminApi = {
       if (!res.ok) {
         return { success: false, error: json.error || 'Failed to save settings' };
       }
-      return { success: true, message: json.message };
+      return { success: true, message: json.message, settings: json.settings };
     } catch {
       return { success: false, error: 'Network error saving settings' };
     }
@@ -697,7 +705,7 @@ export const adminApi = {
   /**
    * Update Courier Shipment Status
    */
-  async updateCourierStatus(id: string, status: string): Promise<{ success: boolean; product?: any; trackingId?: string; message?: string; error?: string }> {
+  async updateCourierStatus(id: string, status: string): Promise<{ success: boolean; product?: any; message?: string; error?: string }> {
     try {
       const res = await secureFetch(`/api/admin/products/${id}/courier-status`, {
         method: 'PATCH',
@@ -707,7 +715,7 @@ export const adminApi = {
       if (!res.ok) {
         return { success: false, error: json.error || 'Failed to update courier status' };
       }
-      return { success: true, product: json.product, trackingId: json.trackingId, message: json.message };
+      return { success: true, product: json.product, message: json.message };
     } catch {
       return { success: false, error: 'Network error updating courier status' };
     }
@@ -767,82 +775,28 @@ export const adminApi = {
     }
   },
 
-  /**
-   * Trigger Test IVR Call to verify PBX gateway connectivity
-   */
-  async triggerIvrTestCall(phone?: string, testOrderId?: string): Promise<{
-    success: boolean;
-    httpStatus: number;
-    latencyMs: number;
-    gatewayUrl: string;
-    status: string;
-    message: string;
-    payloadSent?: any;
-    responseBody?: any;
-    error?: string;
-  }> {
-    try {
-      const res = await secureFetch('/api/admin/ivr/test-call', {
-        method: 'POST',
-        body: JSON.stringify({ phone, test_order_id: testOrderId }),
-      });
-      const data = await res.json();
-      return data;
-    } catch (err: any) {
-      return {
-        success: false,
-        httpStatus: 500,
-        latencyMs: 0,
-        gatewayUrl: '',
-        status: 'failed',
-        message: 'Failed to communicate with IVR gateway server',
-        error: err.message,
-      };
-    }
+  /** Calls an admin's own number to check the calling provider. */
+  async placeTestCall(phone: string): Promise<CallResult> {
+    return postCall('/api/admin/ivr/test-call', { phone });
   },
 
-  /**
-   * Dispatch Outbound IVR Call for an existing order
-   */
-  async dispatchIvrCall(orderId: string, phone?: string): Promise<{
-    success: boolean;
-    callId?: string;
-    latencyMs?: number;
-    message?: string;
-    error?: string;
-  }> {
-    try {
-      const res = await secureFetch('/api/admin/ivr/dispatch-call', {
-        method: 'POST',
-        body: JSON.stringify({ order_id: orderId, phone }),
-      });
-      return await res.json();
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Network error dispatching IVR call' };
-    }
+  /** Calls the customer of an order that is waiting for confirmation. */
+  async callCustomer(orderId: string): Promise<CallResult> {
+    return postCall('/api/admin/ivr/dispatch-call', { order_id: orderId });
   },
 
-  /**
-   * Simulate a DTMF keypress (1: Confirm, 2: Cancel, 9: Support, unanswered, busy)
-   */
-  async simulateIvrKeypress(
-    orderId: string,
-    keypress: '1' | '2' | '9' | 'unanswered' | 'busy'
-  ): Promise<{
+  async getCallHistory(params: { search: string; page: number; pageSize: number }): Promise<{
     success: boolean;
-    action?: string;
-    order?: OrderRecord;
-    message?: string;
+    calls?: CallHistoryItem[];
+    total?: number;
     error?: string;
   }> {
     try {
-      const res = await secureFetch('/api/admin/ivr/simulate-keypress', {
-        method: 'POST',
-        body: JSON.stringify({ order_id: orderId, keypress }),
-      });
+      const qs = new URLSearchParams({ search: params.search, page: String(params.page), page_size: String(params.pageSize) });
+      const res = await secureFetch(`/api/admin/ivr/calls?${qs}`);
       return await res.json();
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Network error simulating keypress' };
+    } catch {
+      return { success: false, error: 'Failed to load the call history.' };
     }
   },
 
@@ -869,12 +823,7 @@ export const adminApi = {
         queuedCalls: [],
         failedCalls: [],
         confirmedCalls: [],
-        gateway: {
-          connected: false,
-          provider: 'AR Market BD IP PBX Gateway',
-          audioCodec: 'G.711u',
-          concurrentLimit: 2,
-        },
+        gateway: { configured: false, webhookReady: false },
       };
     }
   },
@@ -1095,22 +1044,6 @@ export const adminApi = {
   },
 
   /**
-   * Permanently disabled: Mock order simulation
-   */
-  async simulateBulkIvrOrders(_count: number = 3): Promise<{
-    success: boolean;
-    count?: number;
-    orders?: any[];
-    message?: string;
-    error?: string;
-  }> {
-    return {
-      success: false,
-      error: 'Creating simulated or dummy orders is permanently disabled.',
-    };
-  },
-
-  /**
    * Fetch all community/seller feed posts for Admin moderation with optional status & search filters
    */
   async getFeedPosts(params?: {
@@ -1294,6 +1227,15 @@ export const adminApi = {
     }
   },
 
+  async refreshSmsBalance(): Promise<{ success: boolean; settings?: CommunicationSettingsMasked; error?: string }> {
+    try {
+      const res = await secureFetch('/api/admin/communication/sms/balance', { method: 'POST' });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to check the SMS balance.' };
+    }
+  },
+
   async testSmsConnection(testPhone: string): Promise<{
     success: boolean;
     status?: string;
@@ -1474,7 +1416,7 @@ export interface ActiveCallItem {
   amount: number;
   startedAt: number;
   durationSeconds: number;
-  trunk: string;
+  callStatus: string | null;
   attempts: number;
 }
 
@@ -1526,12 +1468,29 @@ export interface LiveMonitorResponse {
   queuedCalls: QueuedCallItem[];
   failedCalls: FailedCallItem[];
   confirmedCalls: ConfirmedCallItem[];
-  gateway: {
-    connected: boolean;
-    provider: string;
-    audioCodec: string;
-    concurrentLimit: number;
-  };
+  gateway: { configured: boolean; webhookReady: boolean };
+}
+
+export interface CallResult {
+  success: boolean;
+  uncertain?: boolean;
+  callId?: string;
+  message?: string;
+  error?: string;
+}
+
+export interface CallHistoryItem {
+  id: string;
+  direction: 'outbound' | 'inbound';
+  purpose: string;
+  order_id: string | null;
+  phone_masked: string;
+  status: string;
+  digits: string | null;
+  duration_seconds: number | null;
+  error: string | null;
+  initiated_by: string | null;
+  created_at: string;
 }
 
 export interface CommunicationQueueStats {
@@ -1543,12 +1502,17 @@ export interface CommunicationQueueStats {
 
 export interface CommunicationSettingsMasked {
   sms_enabled: boolean;
-  sms_provider: 'ssl_wireless' | 'bulksmsbd' | 'twilio' | 'custom_http';
+  sms_provider: 'ssl_wireless' | 'bulksmsbd' | 'mimsms' | 'twilio' | 'custom_http';
   sms_api_url: string;
   has_sms_api_key: boolean;
   sms_api_key_masked: string;
   has_sms_api_secret: boolean;
   sms_api_secret_masked: string;
+  sms_username: string;
+  sms_order_updates_enabled: boolean;
+  sms_balance: number | null;
+  sms_balance_expires_at: string | null;
+  sms_balance_checked_at: string | null;
   sms_sender_id: string;
   sms_sandbox_mode: boolean;
   sms_connection_status: string;

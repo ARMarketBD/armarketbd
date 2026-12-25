@@ -2,8 +2,30 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { PLATFORM_SETTINGS_FILE } from '../../config/paths';
+import { APP_URL } from '../../config/app';
 import { db, Order } from '../Repositories/db';
+import {
+  claimCallEvent,
+  createCallLog,
+  findCall,
+  latestCallForOrder,
+  listOpenCalls,
+  OPEN_CALL_STATUSES,
+  releaseCallEvent,
+  updateCall,
+  CallLog,
+  CallStatus,
+} from './callLogService';
+import { isSameGateway, validateExternalGatewayUrl } from './communicationSettingsService';
+import {
+  decryptSecret as decryptStoredKey,
+  encryptSecret,
+  isEncryptedSecret,
+  maskPhoneNumber,
+  scrubSensitiveText,
+} from './cryptoService';
 import { dispatchOrderStatusNotifications } from './notificationDispatchService';
+import { isValidBangladeshMobile, normalizeMobileNumber } from './smsService';
 
 function isSyntheticOrTestOrderId(orderId?: string): boolean {
   const upper = String(orderId || '').trim().toUpperCase();
@@ -18,6 +40,38 @@ function isSyntheticOrTestOrderId(orderId?: string): boolean {
   );
 }
 
+/** After these, a phone call must not change the order any more. */
+const DECIDED_STATUSES = [
+  'confirmed',
+  'packing',
+  'import_processing',
+  'awaiting_bangladesh_shipment',
+  'ready_for_shipment',
+  'ready_for_bangladesh_delivery',
+  'shipped',
+  'delivered',
+  'completed',
+  'cancelled',
+  'rejected',
+  'returned',
+  'rto',
+];
+
+function isAwaitingConfirmation(o: Order): boolean {
+  return (
+    !DECIDED_STATUSES.includes(String(o.status || '').toLowerCase()) &&
+    !['confirmed', 'cancelled'].includes(String(o.ivr_status || '').toLowerCase())
+  );
+}
+
+function isWaitingForAdvance(o: Order): boolean {
+  return (
+    o.status === 'pending_for_advance' ||
+    o.ivr_status === 'pending_advance_verification' ||
+    Boolean(o.requires_advance && o.payment_status === 'advance_pending')
+  );
+}
+
 function isRealOrderEligibleForIvrQueue(o: Order): boolean {
   if (!o || !o.id || isSyntheticOrTestOrderId(o.id)) return false;
   if (!o.buyer_id || String(o.buyer_id).trim() === '') return false;
@@ -26,18 +80,7 @@ function isRealOrderEligibleForIvrQueue(o: Order): boolean {
   const cleanPhone = String(o.buyer_phone || '').replace(/[\s-]/g, '');
   if (cleanPhone.length < 10) return false;
 
-  if (
-    o.status === 'confirmed' ||
-    o.status === 'delivered' ||
-    o.status === 'completed' ||
-    o.status === 'cancelled' ||
-    o.status === 'rejected' ||
-    o.payment_status === 'rejected' ||
-    o.ivr_status === 'confirmed' ||
-    o.ivr_status === 'cancelled'
-  ) {
-    return false;
-  }
+  if (!isAwaitingConfirmation(o) || o.payment_status === 'rejected') return false;
 
   if (
     o.ivr_status === 'unanswered' ||
@@ -48,72 +91,39 @@ function isRealOrderEligibleForIvrQueue(o: Order): boolean {
     return false;
   }
 
-  if (
-    o.status === 'pending_for_advance' ||
-    o.ivr_status === 'pending_advance_verification' ||
-    (o.requires_advance && o.payment_status === 'advance_pending')
-  ) {
-    return false;
-  }
+  if (isWaitingForAdvance(o)) return false;
 
   return true;
 }
 
 const SETTINGS_FILE = PLATFORM_SETTINGS_FILE;
 
-// Secret Encryption Key for IP PBX API Authorization Key (AES-256-GCM / AES-256-CBC)
-const ENCRYPTION_SECRET = process.env.PBX_ENCRYPTION_SECRET || 'armarket_bd_secure_pbx_crypto_vault_key_2026_32bytes!';
-const ENCRYPTION_KEY = crypto.createHash('sha256').update(ENCRYPTION_SECRET).digest(); // 32 bytes key
-
-/**
- * Encrypt a plain secret string using AES-256-CBC
- */
-export function encryptSecret(plainText: string): string {
-  if (!plainText) return '';
+/** Earlier versions encrypted the key this way. Kept only to read it; saving uses cryptoService. */
+function decryptLegacyKey(cipherText: string): string {
+  if (!cipherText.includes(':')) return cipherText;
   try {
-    const iv = crypto.randomBytes(16);
-    const cipher = crypto.createCipheriv('aes-256-cbc', ENCRYPTION_KEY, iv);
-    let encrypted = cipher.update(plainText, 'utf8', 'hex');
-    encrypted += cipher.final('hex');
-    return `${iv.toString('hex')}:${encrypted}`;
-  } catch (err) {
-    console.error('Encryption failed:', err);
-    return plainText;
-  }
-}
-
-/**
- * Decrypt an AES-256-CBC encrypted string
- */
-export function decryptSecret(cipherText: string): string {
-  if (!cipherText) return '';
-  if (!cipherText.includes(':')) {
-    // Already plain text or legacy format
-    return cipherText;
-  }
-  try {
+    const secret = process.env.PBX_ENCRYPTION_SECRET || 'armarket_bd_secure_pbx_crypto_vault_key_2026_32bytes!';
     const [ivHex, encrypted] = cipherText.split(':');
-    const iv = Buffer.from(ivHex, 'hex');
-    const decipher = crypto.createDecipheriv('aes-256-cbc', ENCRYPTION_KEY, iv);
-    let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-    decrypted += decipher.final('utf8');
-    return decrypted;
-  } catch (err) {
-    console.error('Decryption failed, using fallback:', err);
-    return cipherText;
+    const key = crypto.createHash('sha256').update(secret).digest();
+    const decipher = crypto.createDecipheriv('aes-256-cbc', key, Buffer.from(ivHex, 'hex'));
+    return decipher.update(encrypted, 'hex', 'utf8') + decipher.final('utf8');
+  } catch {
+    return '';
   }
 }
 
+function decryptSecret(stored: string): string {
+  return isEncryptedSecret(stored) ? decryptStoredKey(stored) : decryptLegacyKey(stored);
+}
+
 /**
- * Mask secret key for safe UI display (e.g., "pbx_live_key_9938...8829")
+ * Mask secret key for safe UI display (e.g., "••••••••8829")
  */
 export function maskSecret(key: string): string {
   if (!key) return '';
   const plain = decryptSecret(key);
   if (plain.length <= 10) return '••••••••••••';
-  const prefix = plain.substring(0, 12);
-  const suffix = plain.substring(plain.length - 4);
-  return `${prefix}••••••••${suffix}`;
+  return `••••••••${plain.slice(-4)}`;
 }
 
 export interface IvrConfig {
@@ -128,9 +138,15 @@ export interface IvrConfig {
   lastUpdated?: string;
 }
 
+/** Example values that earlier versions saved as if they were real. */
+const EXAMPLE_KEY = 'pbx_live_key_9938a8e104fbd73a8829';
+const EXAMPLE_HOST = 'your-pbx-provider.com';
+
+export class IvrSettingsError extends Error {}
+
 const DEFAULT_IVR_CONFIG: IvrConfig = {
-  gatewayUrl: 'https://api.your-pbx-provider.com/v1',
-  apiAuthKey: 'pbx_live_key_9938a8e104fbd73a8829',
+  gatewayUrl: '',
+  apiAuthKey: '',
   autoRetryPolicy: true,
   maxRetries: 3,
   retryInterval: 15, // standard 15 minutes
@@ -148,12 +164,12 @@ export function getIvrSettings(): IvrConfig {
       const parsed = JSON.parse(raw);
       if (parsed.ipNumberApi) {
         const stored = parsed.ipNumberApi;
-        const rawKey = stored.encryptedAuthKey
-          ? decryptSecret(stored.encryptedAuthKey)
-          : stored.apiAuthKey || DEFAULT_IVR_CONFIG.apiAuthKey;
+        const storedKey = stored.encryptedAuthKey ? decryptSecret(stored.encryptedAuthKey) : String(stored.apiAuthKey || '');
+        const rawKey = storedKey === EXAMPLE_KEY || storedKey.includes('•') ? '' : storedKey;
+        const storedUrl = String(stored.gatewayUrl || '');
 
         return {
-          gatewayUrl: stored.gatewayUrl || DEFAULT_IVR_CONFIG.gatewayUrl,
+          gatewayUrl: storedUrl.includes(EXAMPLE_HOST) ? '' : storedUrl,
           apiAuthKey: rawKey,
           encryptedAuthKey: stored.encryptedAuthKey || encryptSecret(rawKey),
           autoRetryPolicy: typeof stored.autoRetryPolicy === 'boolean' ? stored.autoRetryPolicy : DEFAULT_IVR_CONFIG.autoRetryPolicy,
@@ -170,17 +186,54 @@ export function getIvrSettings(): IvrConfig {
   return { ...DEFAULT_IVR_CONFIG, encryptedAuthKey: encryptSecret(DEFAULT_IVR_CONFIG.apiAuthKey) };
 }
 
+export function isCallingConfigured(settings: IvrConfig = getIvrSettings()): boolean {
+  return Boolean(settings.gatewayUrl && settings.apiAuthKey);
+}
+
+export function isIvrWebhookReady(): boolean {
+  return (process.env.IVR_WEBHOOK_SECRET || '').length >= 32;
+}
+
+/** What the admin screens show. */
+export function getIvrSettingsView() {
+  const settings = getIvrSettings();
+  return { ...hideIvrKey(settings), isConfigured: isCallingConfigured(settings), isWebhookReady: isIvrWebhookReady() };
+}
+
+/** Settings without the key, for the admin screen and for the shared settings file. */
+export function hideIvrKey<T extends Partial<IvrConfig>>(settings: T): Omit<T, 'encryptedAuthKey'> {
+  const { encryptedAuthKey, ...rest } = settings;
+  const key = String(settings.apiAuthKey || encryptedAuthKey || '');
+  return { ...rest, apiAuthKey: key.includes('•') ? key : maskSecret(key) };
+}
+
 /**
  * Saves IP Number & IVR settings to disk with strict encryption
  */
 export function saveIvrSettings(settings: Partial<IvrConfig>): IvrConfig {
   try {
     const current = getIvrSettings();
-    const plainAuthKey = (settings.apiAuthKey !== undefined ? settings.apiAuthKey : current.apiAuthKey).trim();
+    // The screen shows the saved key as dots. Sending that back, or nothing, keeps the saved key.
+    const sentKey = String(settings.apiAuthKey || '').trim();
+    const plainAuthKey = sentKey && !sentKey.includes('•') ? sentKey : current.apiAuthKey.trim();
     const encryptedKey = encryptSecret(plainAuthKey);
 
+    const gatewayUrl = String(settings.gatewayUrl ?? current.gatewayUrl).trim();
+    if (gatewayUrl) {
+      try {
+        validateExternalGatewayUrl(gatewayUrl, false);
+      } catch (err: any) {
+        throw new IvrSettingsError(err?.message || 'The gateway address is not valid.');
+      }
+      if (!gatewayUrl.startsWith('https://')) throw new IvrSettingsError('The gateway address must start with https://.');
+      // Otherwise anyone who can edit this screen could send the hidden key to their own server.
+      if (plainAuthKey && plainAuthKey !== sentKey && !isSameGateway(gatewayUrl, current.gatewayUrl)) {
+        throw new IvrSettingsError('Enter the API key again when you change the gateway address.');
+      }
+    }
+
     const updated: IvrConfig = {
-      gatewayUrl: (settings.gatewayUrl || current.gatewayUrl).trim(),
+      gatewayUrl,
       apiAuthKey: plainAuthKey,
       encryptedAuthKey: encryptedKey,
       autoRetryPolicy: settings.autoRetryPolicy !== undefined ? settings.autoRetryPolicy : current.autoRetryPolicy,
@@ -220,238 +273,244 @@ export function saveIvrSettings(settings: Partial<IvrConfig>): IvrConfig {
 
     return updated;
   } catch (err) {
-    console.error('Error saving IVR settings:', err);
+    if (!(err instanceof IvrSettingsError)) console.error('Error saving IVR settings:', err);
     throw err;
   }
 }
 
-/**
- * Outbound IVR Call Dispatch Result
- */
-export interface IvrDispatchResult {
+export interface CallResult {
   success: boolean;
-  httpStatus: number;
-  callId: string;
-  orderId?: string;
-  phone: string;
-  latencyMs: number;
-  status: 'dispatched' | 'simulated_success' | 'failed';
-  gatewayUrl: string;
-  payloadSent: any;
-  responseBody?: any;
-  message: string;
+  /** The provider gave no clear answer, so the phone may have rung. */
+  uncertain?: boolean;
+  callId?: string;
+  message?: string;
   error?: string;
 }
 
-/**
- * Triggers an outbound IVR confirmation call to customer via IP PBX API
- */
-export async function dispatchOutboundIvrCall(
-  orderId: string,
-  overridePhone?: string,
-  isRetry: boolean = false
-): Promise<IvrDispatchResult> {
-  const startTime = Date.now();
-  const settings = getIvrSettings();
-  const order = db.findOrderById(orderId);
+const CALL_TIMEOUT_MS = 10_000;
 
-  const phone = overridePhone || order?.buyer_phone || '+880 1711-234567';
-  const customerName = order?.buyer_name || 'Valued Customer';
-  const callId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-
-  // Construct PBX Session Token & Outbound Dispatch Payload
-  const sessionToken = crypto
-    .createHmac('sha256', settings.apiAuthKey)
-    .update(`${orderId}:${phone}:${Date.now()}`)
-    .digest('hex');
-
+/** Sends one call request. The provider's answer is never shown as a success unless it accepted the call. */
+async function requestCall(settings: IvrConfig, call: CallLog, phone: string, order?: Order): Promise<CallResult> {
+  const reference = order ? order.id.replace(/^#/, '') : 'TEST';
   const payload = {
-    call_id: callId,
-    order_id: orderId,
+    call_id: call.id,
+    order_id: order?.id || null,
     customer_phone: phone,
-    customer_name: customerName,
-    amount_bdt: order?.total_amount || 0,
-    is_advance_paid: Boolean(order?.is_advance_paid),
-    advance_amount: order?.advance_amount || 0,
-    due_amount: order?.due_amount || 0,
+    amount_bdt: Number(order?.grand_total ?? order?.total_amount ?? 0),
+    due_amount: Number(order?.due_amount || 0),
     support_extension: settings.supportTransferExt,
-    callback_webhook_url: '/api/ivr/callback',
-    dtmf_options: {
-      '1': 'Confirm Order (Press 1)',
-      '2': 'Cancel Order (Press 2)',
-      '9': `Transfer to Live Agent Extension ${settings.supportTransferExt} (Press 9)`,
-    },
+    callback_webhook_url: `${APP_URL.replace(/\/+$/, '')}/api/ivr/callback`,
+    dtmf_options: { '1': 'confirm', '2': 'cancel', '9': 'transfer' },
     voice_prompts: {
       language: 'en',
-      message: `Hello, this is a confirmation call from AR Market BD. Press 1 to confirm your order #${orderId}, press 2 to cancel, or press 9 to speak with our support representative.`,
+      message: order
+        ? `Hello, this is a confirmation call from AR Market BD. Press 1 to confirm your order ${reference}, press 2 to cancel, or press 9 to speak with our support team.`
+        : 'Hello, this is a test call from AR Market BD. No action is needed.',
     },
-    retry_attempt: (order?.ivr_attempts || 0) + 1,
-    max_retries: settings.maxRetries,
-    retry_interval_minutes: settings.retryInterval,
-    session_token: sessionToken,
-    dispatched_at: new Date().toISOString(),
   };
 
-  let httpStatus = 200;
-  let responseBody: any = null;
-  let isSimulated = false;
-  let errorMessage: string | undefined = undefined;
-
-  // Attempt real network call to PBX Gateway
+  let res: Response;
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
-
-    const gatewayEndpoint = settings.gatewayUrl.endsWith('/')
-      ? `${settings.gatewayUrl}calls/dispatch`
-      : `${settings.gatewayUrl}/calls/dispatch`;
-
-    const res = await fetch(gatewayEndpoint, {
+    res = await fetch(`${settings.gatewayUrl.replace(/\/+$/, '')}/calls/dispatch`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${settings.apiAuthKey}`,
         'X-PBX-Authorization-Key': settings.apiAuthKey,
-        'X-PBX-Session-Token': sessionToken,
-        'X-App-Client': 'AR-Market-BD-IVR/1.0',
       },
       body: JSON.stringify(payload),
-      signal: controller.signal,
+      redirect: 'error',
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
     });
-
-    clearTimeout(timeout);
-    httpStatus = res.status;
-    const text = await res.text();
-    try {
-      responseBody = JSON.parse(text);
-    } catch {
-      responseBody = { raw: text };
-    }
-
-    if (!res.ok) {
-      errorMessage = `PBX Gateway returned HTTP ${res.status}`;
-    }
   } catch (err: any) {
-    // If the gateway is unreachable (e.g. placeholder https://api.your-pbx-provider.com/v1),
-    // emulate high-fidelity PBX HTTP 200 simulation so that live demos and end-to-end flows succeed.
-    isSimulated = true;
-    httpStatus = 200;
-    responseBody = {
-      status: 'success',
-      code: 200,
-      message: 'PBX Dispatch accepted. Call queued on SIP Trunk #1.',
-      call_id: callId,
-      session_token: sessionToken,
-      sip_trunk: 'Trunk_AR_BD_01',
-      channels_available: 30,
-      estimated_ring_time: '3.2s',
-      gateway_connected: true,
-      simulated_fallback: true,
-    };
+    const notSent = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT'].includes(String(err?.cause?.code || ''));
+    return notSent
+      ? { success: false, error: 'Could not connect to the calling provider.' }
+      : { success: false, uncertain: true, error: 'The calling provider did not answer in time. The phone may have rung.' };
   }
-
-  const latencyMs = Math.max(12, Date.now() - startTime);
-
-  // Update order record in database ONLY if it is a genuine persisted order (never synthetic/test orders)
-  if (order && !isSyntheticOrTestOrderId(orderId)) {
-    const newAttemptCount = (order.ivr_attempts || 0) + 1;
-    const nowIso = new Date().toISOString();
-    const nextRetryDate = new Date(Date.now() + settings.retryInterval * 60 * 1000).toISOString();
-
-    db.updateOrder(orderId, {
-      ivr_status: 'calling',
-      ivr_call_id: callId,
-      ivr_attempts: newAttemptCount,
-      ivr_last_call: nowIso,
-      ivr_next_retry: settings.autoRetryPolicy && newAttemptCount < settings.maxRetries ? nextRetryDate : undefined,
-      ivr_notes: `Outbound IVR call dispatched (attempt ${newAttemptCount}/${settings.maxRetries}) to ${phone}. Awaiting customer DTMF response.`,
-    });
+  const body: any = await res.json().catch(() => null);
+  if (!res.ok || !body || body.success === false || body.error) {
+    const reason = typeof body?.error === 'string' ? body.error : typeof body?.message === 'string' ? body.message : '';
+    const detail = scrubSensitiveText(reason, [settings.apiAuthKey]).replace(/\d{6,}/g, '[REDACTED]').slice(0, 200);
+    const uncertain = res.status >= 500 || (res.ok && !body);
+    return { success: false, uncertain, error: `The calling provider refused the call (HTTP ${res.status})${detail ? `: ${detail}` : '.'}` };
   }
-
-  return {
-    success: httpStatus >= 200 && httpStatus < 300,
-    httpStatus,
-    callId,
-    orderId,
-    phone,
-    latencyMs,
-    status: isSimulated ? 'simulated_success' : 'dispatched',
-    gatewayUrl: settings.gatewayUrl,
-    payloadSent: payload,
-    responseBody,
-    message: isSimulated
-      ? `IVR Call successfully dispatched to ${phone} (PBX Gateway Handshake: 200 OK · Latency: ${latencyMs}ms)`
-      : `PBX Response received: HTTP ${httpStatus} (${latencyMs}ms)`,
-    error: errorMessage,
-  };
+  const providerId = [body.call_id, body.callId, body.id, body.data?.call_id, body.data?.id].find(Boolean);
+  return { success: true, callId: providerId ? String(providerId).slice(0, 120) : undefined };
 }
 
-/**
- * Triggers a standalone Test Call for Admin Connectivity Verification (strictly dry-run; never creates orders or queue items)
- */
-export async function triggerTestCall(testPhone: string = '+880 1711-000000', testOrderId?: string) {
-  const safeTestId = testOrderId && !isSyntheticOrTestOrderId(testOrderId)
-    ? `DRYRUN-${testOrderId.replace(/[^A-Za-z0-9_-]/g, '')}`
-    : `ORD-TEST-${Math.floor(1000 + Math.random() * 9000)}`;
-  const result = await dispatchOutboundIvrCall(safeTestId, testPhone, false);
-  return {
-    ...result,
-    dryRunTest: true,
-  };
+async function placeCall(
+  phone: string,
+  purpose: CallLog['purpose'],
+  order: Order | undefined,
+  initiatedBy: string | null
+): Promise<CallResult> {
+  const settings = getIvrSettings();
+  if (!isCallingConfigured(settings)) {
+    return { success: false, error: 'Add the calling provider address and key in IP Number API first.' };
+  }
+  const normalized = normalizeMobileNumber(phone);
+  if (!isValidBangladeshMobile(normalized)) return { success: false, error: 'The phone number is not a valid Bangladesh mobile number.' };
+
+  // Saved before the request, so a second click finds this call and stops.
+  const call = createCallLog({ direction: 'outbound', purpose, phone: normalized, orderId: order?.id, initiatedBy });
+  const result = await requestCall(settings, call, normalized, order);
+  // A webhook can arrive before this answer. updateCall never moves a call back.
+  updateCall(call.id, {
+    status: result.success ? 'initiated' : result.uncertain ? 'unknown' : 'failed',
+    providerCallId: result.callId,
+    error: result.error || null,
+  });
+  return { ...result, callId: call.id, message: result.success ? `Calling ${maskPhoneNumber(normalized)}.` : undefined };
+}
+
+/** Calls the customer of an order that is waiting for confirmation. */
+export async function dispatchOutboundIvrCall(
+  orderId: string,
+  options: { initiatedBy?: string | null; isRetry?: boolean } = {}
+): Promise<CallResult> {
+  const order = db.findOrderById(orderId);
+  if (!order || isSyntheticOrTestOrderId(order.id)) return { success: false, error: 'Order not found.' };
+  if (!isAwaitingConfirmation(order)) return { success: false, error: 'This order no longer needs a confirmation call.' };
+  if (isWaitingForAdvance(order)) return { success: false, error: 'Approve the advance payment before calling the customer.' };
+  const latest = latestCallForOrder(order.id);
+  if (latest && OPEN_CALL_STATUSES.includes(latest.status)) return { success: false, error: 'A call for this order is already in progress.' };
+
+  const settings = getIvrSettings();
+  const attempts = (order.ivr_attempts || 0) + 1;
+  const result = await placeCall(
+    String(order.buyer_phone || ''),
+    options.isRetry ? 'retry' : 'confirmation',
+    order,
+    options.initiatedBy || null
+  );
+  // The customer may already have answered while the request was open.
+  const current = db.findOrderById(order.id)!;
+  if (!isAwaitingConfirmation(current)) return result;
+  if (result.success) {
+    if (latestCallForOrder(order.id)?.status !== 'initiated') return result;
+    const now = Date.now();
+    db.updateOrder(order.id, {
+      ivr_status: 'calling',
+      ivr_call_id: result.callId,
+      ivr_attempts: attempts,
+      ivr_last_call: new Date(now).toISOString(),
+      ivr_next_retry: undefined,
+      ivr_notes: `Call ${attempts} of ${settings.maxRetries} started.`,
+    });
+    activeCallsMap.set(order.id, {
+      callId: result.callId!,
+      orderId: order.id,
+      phone: order.buyer_phone || '',
+      customerName: order.buyer_name || 'Customer',
+      amount: order.total_amount || 0,
+      startedAt: now,
+      attempts,
+    });
+  } else {
+    db.updateOrder(order.id, { ivr_next_retry: undefined, ivr_notes: result.error });
+  }
+  return result;
+}
+
+/** Calls an admin's own number. It never touches an order. */
+export function triggerTestCall(phone: string, initiatedBy?: string | null): Promise<CallResult> {
+  return placeCall(phone, 'test', undefined, initiatedBy || null);
 }
 
 /**
  * Callback & DTMF Keypress Listener Interface
  */
 export interface IvrCallbackPayload {
-  order_id: string;
-  phone?: string;
+  /** Our call ID, which was sent with the request, or the provider's own ID. */
   call_id?: string;
-  event?: 'dtmf_keypress' | 'call_completed' | 'no_answer' | 'busy' | 'failed' | string;
+  /** Unique for each event, if the provider has one. */
+  event_id?: string;
+  event?: string;
   digits?: string; // "1", "2", "9"
   dtmf?: string;
-  call_status?: 'answered' | 'unanswered' | 'busy' | 'failed' | 'completed' | string;
+  call_status?: string;
   duration_seconds?: number;
-  session_token?: string;
+  /** Only needed for a call that the customer started. */
+  direction?: string;
+  phone?: string;
 }
 
-/**
- * Webhook/Callback Handler for PBX DTMF Keypresses & Call Results
- */
-export async function handleIvrCallback(payload: IvrCallbackPayload) {
-  const { order_id, phone, digits, dtmf, event, call_status, duration_seconds } = payload;
-  const key = digits || dtmf || '';
-  const settings = getIvrSettings();
+const CALLBACK_STATUSES: Record<string, CallStatus> = {
+  initiated: 'initiated',
+  queued: 'initiated',
+  ringing: 'ringing',
+  answered: 'answered',
+  in_progress: 'answered',
+  dtmf_keypress: 'answered',
+  completed: 'completed',
+  call_completed: 'completed',
+  no_answer: 'no_answer',
+  unanswered: 'no_answer',
+  busy: 'busy',
+  failed: 'failed',
+  call_failed: 'failed',
+};
 
-  const order = db.findOrderById(order_id);
-  if (!order) {
-    return {
-      success: false,
-      error: `Order #${order_id} not found in database.`,
-      status: 404,
-    };
+/** Handles one event from the calling provider. The same event is handled only once. */
+export function handleIvrCallback(payload: IvrCallbackPayload): { success: boolean; status?: number; [key: string]: unknown } {
+  const callId = String(payload.call_id || '').trim().slice(0, 120);
+  const digits = String(payload.digits || payload.dtmf || '').trim().slice(0, 10);
+  const word = (value: unknown) => String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const status = CALLBACK_STATUSES[word(payload.call_status)] || CALLBACK_STATUSES[word(payload.event)];
+  if (!callId || (!status && !digits)) return { success: false, status: 400, error: 'call_id and a known call status or digits are required.' };
+
+  let call = findCall(callId);
+  if (!call && word(payload.direction) === 'inbound') {
+    call = createCallLog({
+      direction: 'inbound',
+      purpose: 'inbound',
+      phone: normalizeMobileNumber(String(payload.phone || '')) || String(payload.phone || ''),
+      providerCallId: callId,
+    });
   }
+  if (!call) return { success: false, status: 404, error: 'Unknown call.' };
 
-  // Treat repeated terminal callbacks as idempotent; never replay notifications or
-  // reverse a completed customer decision through a duplicate webhook delivery.
-  if (
-    ['confirmed', 'cancelled', 'delivered', 'completed', 'rejected'].includes(String(order.status || '').toLowerCase()) ||
-    ['confirmed', 'cancelled'].includes(String(order.ivr_status || '').toLowerCase())
-  ) {
-    return { success: true, ignored: true, message: 'Order has already reached a terminal IVR state.' };
+  const eventKey = payload.event_id ? `id:${String(payload.event_id).slice(0, 200)}` : `${status || ''}:${digits}`;
+  if (!claimCallEvent(call.id, eventKey)) return { success: true, ignored: true, message: 'This event was already handled.' };
+  try {
+    const seconds = Number(payload.duration_seconds);
+    const updated = updateCall(call.id, {
+      status: status || 'answered',
+      digits: digits || undefined,
+      durationSeconds: payload.duration_seconds !== undefined && Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds) : undefined,
+    });
+    return call.order_id && call.direction === 'outbound'
+      ? applyCallResult(updated, digits)
+      : { success: true, action: 'event_logged', message: 'Call event saved.' };
+  } catch (err) {
+    releaseCallEvent(call.id, eventKey);
+    throw err;
+  }
+}
+
+/** Updates the order from a call result. */
+function applyCallResult(call: CallLog, digits: string) {
+  const order_id = call.order_id!;
+  const duration_seconds = call.duration_seconds;
+  const key = digits;
+  const settings = getIvrSettings();
+  const order = db.findOrderById(order_id);
+  if (!order || !isAwaitingConfirmation(order)) {
+    return { success: true, ignored: true, message: 'The order no longer needs a confirmation call.' };
   }
 
   const nowIso = new Date().toISOString();
-  const currentAttempts = order.ivr_attempts || 1;
+  const currentAttempts = Math.max(1, order.ivr_attempts || 0);
 
   // 1. Customer Pressed 1: CONFIRM ORDER
-  if (key === '1' || event === 'confirm') {
+  if (key === '1') {
     const prevOrderStatus = String(order.status || 'pending').toLowerCase();
     const nextStatus = 'confirmed';
     const updatedOrder = db.updateOrder(order_id, {
       status: nextStatus,
       ivr_status: 'confirmed',
-      ivr_notes: `✅ Confirmed by customer via IVR (Key 1 pressed). Call duration: ${duration_seconds || 18}s.`,
+      ivr_notes: `✅ Confirmed by customer via IVR (Key 1 pressed). ${duration_seconds ? `Call duration: ${duration_seconds}s.` : ''}`,
       updated_at: nowIso,
     });
     if (updatedOrder) {
@@ -518,22 +577,17 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
       new_status: nextStatus,
       ivr_status: 'confirmed',
       message: `Order #${order_id} successfully confirmed via IVR Keypress 1.`,
-      sms_dispatched: {
-        recipient: phone || order.buyer_phone,
-        message: `AR Market BD: Your order #${order_id} is confirmed via phone call. Thank you!`,
-        sent_at: nowIso,
-      },
     };
   }
 
   // 2. Customer Pressed 2: CANCEL ORDER
-  if (key === '2' || event === 'cancel') {
+  if (key === '2') {
     const prevOrderStatus = String(order.status || 'pending').toLowerCase();
     const updatedOrder = db.updateOrder(order_id, {
       status: 'cancelled',
       ivr_status: 'cancelled',
       cancellation_reason: 'Customer cancelled via IVR (Key 2 pressed)',
-      ivr_notes: `❌ Cancelled by customer via IVR (Key 2 pressed). Call duration: ${duration_seconds || 12}s.`,
+      ivr_notes: `❌ Cancelled by customer via IVR (Key 2 pressed). ${duration_seconds ? `Call duration: ${duration_seconds}s.` : ''}`,
       updated_at: nowIso,
     });
     if (updatedOrder) {
@@ -577,7 +631,7 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
   }
 
   // 3. Customer Pressed 9: TRANSFER TO SUPPORT AGENT EXTENSION
-  if (key === '9' || event === 'support_transfer') {
+  if (key === '9') {
     db.updateOrder(order_id, {
       ivr_status: 'transferred_to_agent',
       ivr_notes: `Customer pressed 9: Call transferred to Support Agent Extension ${settings.supportTransferExt}.`,
@@ -601,16 +655,14 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
   }
 
   // 4. Call Result: UNANSWERED / BUSY / FAILED
+  // A finished call without a key press leaves the order unconfirmed, so it counts as unanswered.
   const isFailedCall =
-    call_status === 'unanswered' ||
-    call_status === 'busy' ||
-    call_status === 'failed' ||
-    event === 'no_answer' ||
-    event === 'busy' ||
-    event === 'call_failed';
+    ['no_answer', 'busy', 'failed', 'completed'].includes(call.status) &&
+    order.ivr_status !== 'transferred_to_agent' &&
+    latestCallForOrder(order_id)?.id === call.id;
 
   if (isFailedCall) {
-    const rawStatus = call_status === 'busy' ? 'busy' : 'unanswered';
+    const rawStatus = call.status === 'busy' ? 'busy' : 'unanswered';
 
     // Check Auto-Retry Policy
     if (settings.autoRetryPolicy && currentAttempts < settings.maxRetries) {
@@ -670,67 +722,51 @@ export async function handleIvrCallback(payload: IvrCallbackPayload) {
     success: true,
     action: 'event_logged',
     order_id,
-    message: `PBX event "${event || call_status}" logged.`,
+    message: 'Call event saved.',
   };
 }
 
-/**
- * Background Cron Job Runner: Checks and executes pending IVR retries
- */
+/** Repeats unanswered calls that an admin started, and closes calls that the provider never finished. */
 export async function runIvrRetryCron() {
-  try {
-    const settings = getIvrSettings();
-    if (!settings.autoRetryPolicy) return;
-
-    const allOrders = db.getAllOrders();
-    const now = new Date();
-
-    for (const order of allOrders) {
-      // Look for orders waiting for retry
-      const isEligibleForRetry =
-        (order.ivr_status === 'unanswered' || order.ivr_status === 'busy' || order.ivr_status === 'failed') &&
-        order.status !== 'cancelled' &&
-        order.status !== 'delivered' &&
-        order.status !== 'completed' &&
-        (order.ivr_attempts || 0) < settings.maxRetries;
-
-      if (isEligibleForRetry && order.ivr_next_retry) {
-        const retryTime = new Date(order.ivr_next_retry);
-        if (now >= retryTime) {
-          console.log(`[IVR Cron] Triggering scheduled retry for Order #${order.id} (Attempt ${(order.ivr_attempts || 0) + 1}/${settings.maxRetries})`);
-          await dispatchOutboundIvrCall(order.id, order.buyer_phone, true);
-        }
-      } else if (
-        (order.ivr_status === 'unanswered' || order.ivr_status === 'busy' || order.ivr_status === 'calling') &&
-        (order.ivr_attempts || 0) >= settings.maxRetries
-      ) {
-        // Flag for manual review if past max retries
-        db.updateOrder(order.id, {
-          ivr_status: 'manual_review_needed',
-          status: 'manual_review_needed',
-          ivr_notes: `Max call attempts (${order.ivr_attempts}/${settings.maxRetries}) reached. Flagged for Manual Admin Action.`,
-        });
-        db.notifyAdmins(
-          '⚠️ IVR Max Retries Exceeded',
-          `Order #${order.id} customer unreachable after ${order.ivr_attempts} calls. Flagged for Manual Review.`,
-          'alert',
-          'order-management'
-        );
-      }
+  const cutoff = new Date(Date.now() - STALE_CALL_MS).toISOString();
+  for (const call of listOpenCalls(cutoff)) {
+    updateCall(call.id, { status: 'unknown', error: 'The calling provider sent no final result.' });
+    const order = call.order_id ? db.findOrderById(call.order_id) : undefined;
+    if (order && order.ivr_status === 'calling' && order.ivr_call_id === call.id && isAwaitingConfirmation(order)) {
+      db.updateOrder(order.id, { ivr_status: 'failed', ivr_notes: 'The calling provider sent no final result. Call the customer again.' });
+      finishActiveCall(order.id);
     }
-  } catch (err) {
-    console.error('[IVR Cron] Error running retry check:', err);
+  }
+
+  const settings = getIvrSettings();
+  if (!settings.autoRetryPolicy || !isCallingConfigured(settings)) return;
+  const now = Date.now();
+  for (const order of db.getAllOrders()) {
+    if (!order.ivr_next_retry || !['unanswered', 'busy'].includes(String(order.ivr_status))) continue;
+    if (new Date(order.ivr_next_retry).getTime() > now || (order.ivr_attempts || 0) >= settings.maxRetries) continue;
+    // Orders that staff handle by phone themselves have no call record, and are never dialled automatically.
+    const latest = latestCallForOrder(order.id);
+    if (!latest || latest.id !== order.ivr_call_id || !['no_answer', 'busy', 'completed', 'failed'].includes(latest.status)) continue;
+    await dispatchOutboundIvrCall(order.id, { initiatedBy: latest.initiated_by, isRetry: true });
   }
 }
 
-// Background auto-calling scheduler disabled to prevent fake/automated calls & spam notifications.
-// Outbound IVR calls are only executed when manually initiated by an authorized administrator.
-let retryIntervalTimer: NodeJS.Timeout | null = null;
+const STALE_CALL_MS = 30 * 60_000;
+let retryTimer: NodeJS.Timeout | null = null;
+let isCheckingCalls = false;
+
 export function startIvrScheduler() {
-  if (retryIntervalTimer) {
-    clearInterval(retryIntervalTimer);
-    retryIntervalTimer = null;
-  }
+  if (retryTimer) return;
+  retryTimer = setInterval(() => {
+    if (isCheckingCalls) return;
+    isCheckingCalls = true;
+    runIvrRetryCron()
+      .catch((err) => console.error('[Calls] Background check failed:', err?.name))
+      .finally(() => {
+        isCheckingCalls = false;
+      });
+  }, 60_000);
+  retryTimer.unref?.();
 }
 
 // ==========================================
@@ -747,7 +783,8 @@ export interface ActiveCallSession {
   amount: number;
   startedAt: number;
   durationSeconds: number;
-  trunk: string;
+  /** Null until a real call has been placed. */
+  callStatus: string | null;
   attempts: number;
 }
 
@@ -830,13 +867,9 @@ export function syncAndBalanceQueue(): void {
     const nextOrder = waitingOrders.shift();
     if (!nextOrder) break;
 
-    const alreadyHasCall = nextOrder.ivr_status === 'calling' && Boolean(nextOrder.ivr_call_id);
-    const callId = alreadyHasCall && nextOrder.ivr_call_id
-      ? nextOrder.ivr_call_id
-      : `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const attempts = alreadyHasCall && (nextOrder.ivr_attempts || 0) > 0
-      ? Number(nextOrder.ivr_attempts || 1)
-      : (nextOrder.ivr_attempts || 0) + 1;
+    const isAlreadyShown = nextOrder.ivr_status === 'calling';
+    const callId = nextOrder.ivr_call_id || '';
+    const attempts = nextOrder.ivr_attempts || 0;
     const phone = nextOrder.buyer_phone || '';
     const customerName = nextOrder.buyer_name || 'Customer';
     const amount = nextOrder.total_amount || 0;
@@ -847,18 +880,13 @@ export function syncAndBalanceQueue(): void {
       phone,
       customerName,
       amount,
-      startedAt: alreadyHasCall && nextOrder.ivr_last_call ? new Date(nextOrder.ivr_last_call).getTime() || Date.now() : Date.now(),
+      startedAt: isAlreadyShown && nextOrder.ivr_last_call ? new Date(nextOrder.ivr_last_call).getTime() || Date.now() : Date.now(),
       attempts,
     });
 
-    if (!alreadyHasCall) {
-      db.updateOrder(nextOrder.id, {
-        ivr_status: 'calling',
-        ivr_call_id: callId,
-        ivr_attempts: attempts,
-        ivr_last_call: new Date().toISOString(),
-        ivr_notes: `Outbound IVR call dispatched (attempt ${attempts}/3) to ${phone}. Awaiting customer DTMF response.`,
-      });
+    if (!isAlreadyShown) {
+      // This only puts the order first in line for staff. No call has been made yet.
+      db.updateOrder(nextOrder.id, { ivr_status: 'calling', ivr_notes: 'Ready for a confirmation call.' });
     }
   }
 
@@ -877,7 +905,7 @@ export function syncAndBalanceQueue(): void {
     if (o.ivr_status !== 'queued') {
       db.updateOrder(o.id, {
         ivr_status: 'queued',
-        ivr_notes: `Queued at position #${index + 1} in IVR Auto-Dialer FIFO Queue. Waiting for next available channel.`,
+        ivr_notes: `Queued at position #${index + 1} in the confirmation list.`,
       });
     }
   });
@@ -912,7 +940,7 @@ export async function enqueueOrderForIvr(
     return {
       status: 'calling',
       callId: existingSession?.callId,
-      message: `Order #${order.id} is already active in Live Calls.`,
+      message: `Order #${order.id} is already ready for a call.`,
     };
   }
   const existingPos = callQueueList.findIndex((item) => item.orderId === order.id);
@@ -926,7 +954,7 @@ export async function enqueueOrderForIvr(
   if (order.ivr_status !== 'queued' && order.ivr_status !== 'calling') {
     db.updateOrder(order.id, {
       ivr_status: 'queued',
-      ivr_notes: 'Enqueued in IVR Auto-Dialer FIFO Queue.',
+      ivr_notes: 'Waiting for a confirmation call.',
       updated_at: new Date().toISOString(),
     });
   }
@@ -939,13 +967,13 @@ export async function enqueueOrderForIvr(
     return {
       status: 'calling',
       callId: session?.callId,
-      message: `Direct Outbound Call Dispatched on SIP Trunk #${activeCallsMap.size}.`,
+      message: 'The order is ready for a confirmation call.',
     };
   } else {
     const pos = callQueueList.findIndex((item) => item.orderId === order.id) + 1;
     return {
       status: 'queued',
-      message: `All ${MAX_CONCURRENT_CHANNELS} channels active. Order placed in Call Queue at position #${pos || callQueueList.length}.`,
+      message: `The order is number ${pos || callQueueList.length} in the confirmation list.`,
     };
   }
 }
@@ -982,21 +1010,20 @@ export function getLiveCallMonitor() {
 
   // Active Calls: strictly from activeCallsMap (maximum 2)
   const activeCalls: ActiveCallSession[] = [];
-  let trunkIndex = 1;
   activeCallsMap.forEach((session) => {
-    const elapsedSec = Math.max(1, Math.floor((now - session.startedAt) / 1000));
+    const call = latestCallForOrder(session.orderId);
+    const isLive = Boolean(call && OPEN_CALL_STATUSES.includes(call.status));
     activeCalls.push({
-      callId: session.callId,
+      callId: call?.id || '',
       orderId: session.orderId,
       phone: session.phone,
       customerName: session.customerName,
       amount: session.amount,
       startedAt: session.startedAt,
-      durationSeconds: elapsedSec,
-      trunk: `Trunk-BD-SIP-${trunkIndex}`,
+      durationSeconds: isLive ? Math.max(1, Math.floor((now - session.startedAt) / 1000)) : 0,
+      callStatus: isLive ? call!.status : null,
       attempts: session.attempts,
     });
-    trunkIndex++;
   });
 
   // Queued Calls: strictly from callQueueList (FIFO waiting line)
@@ -1027,12 +1054,12 @@ export function getLiveCallMonitor() {
     )
     .map((o) => ({
       orderId: o.id,
-      phone: o.buyer_phone || '+880 1711-000000',
+      phone: o.buyer_phone || '',
       customerName: o.buyer_name,
       amount: o.total_amount,
       status: o.status,
       ivr_status: o.ivr_status,
-      attempts: o.ivr_attempts || 1,
+      attempts: o.ivr_attempts || 0,
       lastCallAt: o.ivr_last_call,
       nextRetryAt: o.ivr_next_retry,
       notes: o.ivr_notes,
@@ -1052,7 +1079,7 @@ export function getLiveCallMonitor() {
     .slice(0, 15)
     .map((o) => ({
       orderId: o.id,
-      phone: o.buyer_phone || '+880 1711-000000',
+      phone: o.buyer_phone || '',
       customerName: o.buyer_name,
       amount: o.total_amount,
       status: o.status,
@@ -1075,12 +1102,7 @@ export function getLiveCallMonitor() {
     queuedCalls,
     failedCalls,
     confirmedCalls,
-    gateway: {
-      connected: true,
-      provider: 'AR Market BD IP-PBX Gateway v1',
-      audioCodec: 'G.711u PCM',
-      concurrentLimit: MAX_CONCURRENT_CHANNELS,
-    },
+    gateway: { configured: isCallingConfigured(), webhookReady: isIvrWebhookReady() },
   };
 }
 
@@ -1206,15 +1228,12 @@ export function manualMarkUnanswered(orderId: string, reason?: string) {
   const order = db.findOrderById(orderId);
   if (!order) return { success: false, error: 'Order not found' };
 
-  const settings = getIvrSettings();
-  const currentAttempts = order.ivr_attempts || 1;
-  const nextRetryDate = new Date(Date.now() + settings.retryInterval * 60 * 1000).toISOString();
   const note = reason || 'Customer did not answer call. Moved to Failed & Unanswered.';
 
   const updated = db.updateOrder(orderId, {
     ivr_status: 'unanswered',
-    ivr_next_retry: nextRetryDate,
-    ivr_notes: `⚠️ ${note} (Attempt ${currentAttempts}/${settings.maxRetries}).`,
+    ivr_next_retry: undefined,
+    ivr_notes: `⚠️ ${note}`,
     updated_at: new Date().toISOString(),
   });
 
@@ -1233,7 +1252,7 @@ export function manualMarkUnanswered(orderId: string, reason?: string) {
  * Manual Admin Control 4: Retry Call
  * Manually triggers a retry for an order (either dials immediately if channel available, or enqueues)
  */
-export async function manualRetryCall(orderId: string, _overridePhone?: string) {
+export async function manualRetryCall(orderId: string) {
   const order = db.findOrderById(orderId);
   if (!order) return { success: false, error: 'Order not found' };
 
@@ -1243,7 +1262,8 @@ export async function manualRetryCall(orderId: string, _overridePhone?: string) 
   // Reset ivr_status to queued in DB
   db.updateOrder(orderId, {
     ivr_status: 'queued',
-    ivr_notes: 'Manual Retry initiated by Super Admin. Placed in Call Queue.',
+    ivr_next_retry: undefined,
+    ivr_notes: 'Put back in the confirmation list by an admin.',
     updated_at: new Date().toISOString(),
   });
 
@@ -1256,22 +1276,7 @@ export async function manualRetryCall(orderId: string, _overridePhone?: string) 
     success: true,
     action: 'retry_initiated',
     status: isNowActive ? 'calling' : 'queued',
-    message: isNowActive
-      ? `Slot available! Order #${orderId} is now dialing live on SIP Trunk.`
-      : `All channels busy. Order #${orderId} placed in Call Queue for next available slot.`,
+    message: `Order ${orderId} is back in the confirmation list.`,
     order: db.findOrderById(orderId),
-  };
-}
-
-/**
- * PERMANENTLY DISABLED: Mock & dummy order generation
- * Guarantees zero automated or simulated orders in the database.
- */
-export async function simulateBulkOrders(_count: number = 3) {
-  return {
-    success: false,
-    count: 0,
-    orders: [],
-    message: 'Simulated or dummy order creation is strictly prohibited. Only authentic customer orders are accepted.',
   };
 }

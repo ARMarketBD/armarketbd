@@ -27,19 +27,20 @@ import {
 } from '../app/Services/staffRbacService';
 import { MAX_PRODUCT_IMAGES, normalizeProductMediaInput } from '../app/Support/productMedia';
 import {
-  getIvrSettings,
-  saveIvrSettings,
-  triggerTestCall,
   dispatchOutboundIvrCall,
   enqueueOrderForIvr,
-  handleIvrCallback,
+  getIvrSettingsView,
   getLiveCallMonitor,
-  manualConfirmOrder,
+  hideIvrKey,
+  IvrSettingsError,
   manualCancelOrder,
+  manualConfirmOrder,
   manualMarkUnanswered,
   manualRetryCall,
-  simulateBulkOrders,
+  saveIvrSettings,
+  triggerTestCall,
 } from '../app/Services/ivrService';
+import { listCalls } from '../app/Services/callLogService';
 import { getImageSettings, updateImageSettings } from '../app/Services/imageSettingsService';
 import {
   enqueueReprocessAllAssets,
@@ -54,6 +55,7 @@ import {
   saveMarketplaceGovernanceSettings,
   uploadBrandingLogo,
 } from '../app/Services/brandingService';
+import { HomepageBannerError, homepageBannerService } from '../app/Services/homepageBannerService';
 import { blogService } from '../app/Services/blogService';
 import {
   marketFeedReportService,
@@ -103,6 +105,7 @@ import {
   canAccessLocationSection,
 } from '../app/Services/locationService';
 import {
+  dispatchOrderEventEmail,
   dispatchOrderStatusNotifications,
   dispatchSellerStatusEmail,
 } from '../app/Services/notificationDispatchService';
@@ -112,9 +115,12 @@ import {
   saveEmailGatewaySettings,
   saveSmsGatewaySettings,
 } from '../app/Services/communicationSettingsService';
+import { refreshSmsBalance } from '../app/Services/mimsmsService';
 import { smsService } from '../app/Services/smsService';
 import { emailService } from '../app/Services/emailService';
 import { notificationQueueService } from '../app/Services/notificationQueueService';
+import { hasPendingCourierReview } from '../app/Services/courier/courierShipmentService';
+import { adminCourierRouter } from './courierRoutes';
 import { adminDeductionRouter } from './deductionRoutes';
 
 export const adminRouter = Router();
@@ -251,6 +257,19 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
   }
 
   if (p === '/platform-settings') {
+    // The calling key has its own permission, whichever way it is sent. It gives no access to other settings.
+    const section = String(req.body?.section ?? '');
+    const sentKeys = Object.keys(req.body?.data ?? {});
+    const changesCalling = m !== 'GET' && (section === 'ipNumberApi' || sentKeys.includes('ipNumberApi'));
+    if (changesCalling && !hasModuleActionPermission(actor, 'ip-number-api', 'edit')) {
+      deny('ip-number-api:edit');
+      return;
+    }
+    const changesOnlyCalling = changesCalling && (section === 'ipNumberApi' || (!section && sentKeys.length === 1));
+    if (changesOnlyCalling || (m === 'GET' && hasModuleActionPermission(actor, 'ip-number-api', 'view'))) {
+      next();
+      return;
+    }
     const mods: SidebarModuleKey[] = [
       'advance-payment-settings',
       'website-seo',
@@ -361,6 +380,16 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
     return;
   }
 
+  if (p === '/courier' || p.startsWith('/courier/')) {
+    const act: RbacAction = m === 'GET' ? 'view' : 'edit';
+    if (!hasModuleActionPermission(actor, 'manage-courier', act)) {
+      deny(`manage-courier:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
   if (p === '/generate-product-meta') {
     if (!hasAnyPerm(actor, [['manage-product', 'create'], ['manage-product', 'edit']])) {
       deny('manage-product:edit');
@@ -436,6 +465,17 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
     const act: RbacAction = m === 'GET' ? 'view' : m === 'DELETE' ? 'delete' : 'edit';
     if (!hasAnyPerm(actor, [['manage-feed-post', act], ['manage-market-feed', act]])) {
       deny(`manage-feed-post:${act}`);
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p.startsWith('/homepage-banners')) {
+    // The slider screen saves and deletes with the edit permission.
+    const act: RbacAction = m === 'GET' ? 'view' : 'edit';
+    if (!hasModuleActionPermission(actor, 'social-footer', act)) {
+      deny(`social-footer:${act}`);
       return;
     }
     next();
@@ -916,7 +956,7 @@ adminRouter.get('/orders', (req: Request, res: Response): void => {
 const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
   try {
     const rawId = req.params?.id || req.body?.order_id || req.body?.id || req.body?.orderId;
-    const { status: rawStatus, courier_dispatch } = req.body || {};
+    const { status: rawStatus } = req.body || {};
 
     if (!rawId) {
       res.status(400).json({ success: false, error: 'Order ID is required.' });
@@ -956,6 +996,14 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
 
     const previousStatus = String(order.status || 'pending').trim().toLowerCase();
 
+    if (['delivered', 'completed'].includes(normalizedStatus) && hasPendingCourierReview(order.id)) {
+      res.status(409).json({
+        success: false,
+        error: 'A returned or partly delivered parcel in this order needs a review first. Open Manage Courier to record the result.',
+      });
+      return;
+    }
+
     // Update order status in database & SQLite
     let updated = db.updateOrderStatus(order.id, normalizedStatus);
     if (!updated) {
@@ -965,11 +1013,6 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
     if (!updated) {
       res.status(500).json({ success: false, error: 'Failed to update order in database.' });
       return;
-    }
-
-    // If courier dispatch info is provided, merge and persist
-    if (courier_dispatch) {
-      updated = db.updateOrder(order.id, { courier_dispatch }) || updated;
     }
 
     // Post-commit Customer & Seller in-app notifications + Email queue (suppressed automatically if status unchanged)
@@ -1087,8 +1130,8 @@ let platformSettings: Record<string, any> = {
     },
   },
   ipNumberApi: {
-    gatewayUrl: 'https://api.your-pbx-provider.com/v1',
-    apiAuthKey: 'pbx_live_key_9938a8e104fbd73a8829',
+    gatewayUrl: '',
+    apiAuthKey: '',
     autoRetryPolicy: true,
     maxRetries: 3,
     retryInterval: 30,
@@ -1141,7 +1184,7 @@ function saveSettingsToDisk() {
 adminRouter.get('/platform-settings', (_req: Request, res: Response): void => {
   res.json({
     success: true,
-    settings: platformSettings,
+    settings: { ...platformSettings, ipNumberApi: getIvrSettingsView() },
   });
 });
 
@@ -1151,31 +1194,38 @@ adminRouter.get('/platform-settings', (_req: Request, res: Response): void => {
 adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
   try {
     const { section, data } = req.body;
+    if (section && (typeof section !== 'string' || section === '__proto__')) {
+      res.status(400).json({ success: false, error: 'Unknown settings section.' });
+      return;
+    }
     if (section === 'ipNumberApi' && data) {
       const saved = saveIvrSettings(data);
-      platformSettings.ipNumberApi = {
-        ...data,
-        apiAuthKey: saved.apiAuthKey,
-        encryptedAuthKey: saved.encryptedAuthKey,
-      };
+      platformSettings.ipNumberApi = { ...hideIvrKey(saved), encryptedAuthKey: saved.encryptedAuthKey };
     } else if (section && data) {
       platformSettings[section] = {
         ...platformSettings[section],
         ...data,
       };
     } else if (data) {
-      if (data.ipNumberApi) {
-        saveIvrSettings(data.ipNumberApi);
+      // Calling settings are checked first, so a refused key never reaches the shared settings.
+      const { ipNumberApi, ...otherSettings } = data;
+      const saved = ipNumberApi ? saveIvrSettings(ipNumberApi) : null;
+      platformSettings = { ...platformSettings, ...otherSettings };
+      if (saved) {
+        platformSettings.ipNumberApi = { ...hideIvrKey(saved), encryptedAuthKey: saved.encryptedAuthKey };
       }
-      platformSettings = { ...platformSettings, ...data };
     }
     saveSettingsToDisk();
     res.json({
       success: true,
       message: 'Platform settings saved successfully.',
-      settings: platformSettings,
+      settings: { ...platformSettings, ipNumberApi: getIvrSettingsView() },
     });
   } catch (error) {
+    if (error instanceof IvrSettingsError) {
+      res.status(400).json({ success: false, error: error.message });
+      return;
+    }
     res.status(500).json({ error: 'Failed to save settings.' });
   }
 });
@@ -1548,111 +1598,53 @@ adminRouter.put('/locations/display-settings', (req: Request, res: Response): vo
   }
 });
 
-/**
- * GET /api/admin/ivr/settings
- * Retrieves active IVR configuration
- */
+/** Calling provider settings, without the key. */
 adminRouter.get('/ivr/settings', (_req: Request, res: Response): void => {
+  res.json({ success: true, settings: getIvrSettingsView() });
+});
+
+/** Call history. Phone numbers are masked. */
+adminRouter.get('/ivr/calls', (req: Request, res: Response): void => {
   try {
-    const config = getIvrSettings();
-    res.json({
-      success: true,
-      settings: config,
-    });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch IVR settings' });
+    const { search, page, page_size: pageSize } = req.query;
+    res.json({ success: true, ...listCalls({ search: String(search || '').trim(), page: Number(page), pageSize: Number(pageSize) }) });
+  } catch (error: any) {
+    console.error('Error loading call history:', error?.name);
+    res.status(500).json({ success: false, error: 'Failed to load the call history.' });
   }
 });
 
-/**
- * POST /api/admin/ivr/test-call
- * Triggers outbound test IVR call and returns real HTTP status feedback
- */
+/** Calls an admin's own number to check the provider. */
 adminRouter.post('/ivr/test-call', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { phone, test_order_id } = req.body;
-    const testPhone = phone || '+880 1711-000000';
-    const result = await triggerTestCall(testPhone, test_order_id);
-    res.json(result);
+    const result = await triggerTestCall(String(req.body?.phone || ''), req.user?.email);
+    res.status(result.success ? 200 : 400).json(result);
   } catch (error: any) {
-    console.error('Error during test call dispatch:', error);
-    res.status(500).json({
-      success: false,
-      httpStatus: 500,
-      error: error.message || 'Internal error dispatching test call',
-    });
+    console.error('Test call error:', error?.name);
+    res.status(500).json({ success: false, error: 'The test call failed.' });
   }
 });
 
-/**
- * POST /api/admin/ivr/dispatch-call
- * Triggers an immediate outbound IVR confirmation call for an existing order
- */
+/** Calls the customer of an order. The number always comes from the order. */
 adminRouter.post('/ivr/dispatch-call', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { order_id, phone } = req.body;
-    if (!order_id) {
-      res.status(400).json({ success: false, error: 'Order ID is required' });
-      return;
+    const result = await dispatchOutboundIvrCall(String(req.body?.order_id || ''), { initiatedBy: req.user?.email });
+    if (result.success) {
+      db.recordActivityLog({
+        action: 'Called customer',
+        category: 'order',
+        actor_id: req.user?.id,
+        actor_name: req.user?.name,
+        actor_email: req.user?.email,
+        actor_role: req.user?.admin_type || req.user?.role,
+        ip: req.ip,
+        details: `Called the customer of order ${req.body.order_id}`,
+      });
     }
-    if (db.isSyntheticOrderId(order_id)) {
-      res.status(400).json({ success: false, error: 'Synthetic or test order IDs cannot be dispatched.' });
-      return;
-    }
-    const existingOrder = db.findOrderById(order_id);
-    if (!existingOrder) {
-      res.status(404).json({ success: false, error: `Order #${order_id} does not exist.` });
-      return;
-    }
-    const result = await dispatchOutboundIvrCall(order_id, phone);
-    res.json(result);
+    res.status(result.success ? 200 : 400).json(result);
   } catch (error: any) {
-    console.error('Error dispatching IVR call:', error);
-    res.status(500).json({ success: false, error: error.message || 'Failed to dispatch IVR call' });
-  }
-});
-
-/**
- * POST /api/admin/ivr/simulate-keypress
- * Simulates a DTMF Keypress (1: Confirm, 2: Cancel, 9: Agent, or unanswered/busy)
- */
-adminRouter.post('/ivr/simulate-keypress', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { order_id, keypress } = req.body;
-    if (!order_id || !keypress) {
-      res.status(400).json({ success: false, error: 'order_id and keypress are required' });
-      return;
-    }
-    if (db.isSyntheticOrderId(order_id)) {
-      res.status(400).json({ success: false, error: 'Synthetic or test order IDs are not permitted.' });
-      return;
-    }
-
-    const payload: any = {
-      order_id,
-      call_id: `sim_${Date.now()}`,
-      duration_seconds: 15,
-    };
-
-    if (keypress === '1' || keypress === '2' || keypress === '9') {
-      payload.digits = keypress;
-      payload.event = keypress === '1' ? 'confirm' : keypress === '2' ? 'cancel' : 'support_transfer';
-      payload.call_status = 'answered';
-    } else {
-      payload.call_status = keypress; // 'unanswered' | 'busy' | 'failed'
-      payload.event = keypress === 'busy' ? 'busy' : 'no_answer';
-    }
-
-    const callbackResult = await handleIvrCallback(payload);
-    const updatedOrder = db.findOrderById(order_id);
-
-    res.json({
-      ...callbackResult,
-      order: updatedOrder,
-    });
-  } catch (error: any) {
-    console.error('Error simulating IVR keypress:', error);
-    res.status(500).json({ success: false, error: error.message || 'Failed to simulate keypress' });
+    console.error('Call error:', error?.name);
+    res.status(500).json({ success: false, error: 'The call failed.' });
   }
 });
 
@@ -1730,28 +1722,18 @@ adminRouter.post('/ivr/manual-unanswered', (req: Request, res: Response): void =
  */
 adminRouter.post('/ivr/manual-retry', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { order_id, phone } = req.body;
+    const { order_id } = req.body;
     if (!order_id) {
       res.status(400).json({ success: false, error: 'Order ID is required' });
       return;
     }
-    const result = await manualRetryCall(order_id, phone);
+    const result = await manualRetryCall(order_id);
     res.json(result);
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message || 'Failed to retry call' });
   }
 });
 
-/**
- * POST /api/admin/ivr/simulate-bulk
- * PERMANENTLY DISABLED: Prevent fake/mock bulk order generation
- */
-adminRouter.post('/ivr/simulate-bulk', async (_req: Request, res: Response): Promise<void> => {
-  res.status(403).json({
-    success: false,
-    error: 'Simulated bulk order creation is permanently disabled.',
-  });
-});
 
 /**
  * GET /api/admin/activity-logs
@@ -2373,7 +2355,6 @@ adminRouter.patch('/products/:id/courier-status', (req: Request, res: Response):
   try {
     const { id } = req.params;
     const { status } = req.body;
-    const trackingId = `PATHAO-IMP-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const updated = db.updateProduct(id, {
       courier_status: status || 'ready_for_delivery',
@@ -2386,9 +2367,8 @@ adminRouter.patch('/products/:id/courier-status', (req: Request, res: Response):
 
     res.json({
       success: true,
-      message: `Courier status changed to '${status || 'ready_for_delivery'}'. Automated Courier API unlocked with Tracking ID: ${trackingId}`,
+      message: `Courier status changed to '${status || 'ready_for_delivery'}'.`,
       product: updated,
-      trackingId,
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update courier status.' });
@@ -2769,6 +2749,8 @@ const handleVerifyPaymentRequest = async (req: Request, res: Response): Promise<
         ? `${order.ivr_notes || ''} [Payment Verification]: ${notes}`
         : order.ivr_notes,
     });
+
+    dispatchOrderEventEmail(updated, isApprove ? 'payment_approved' : 'payment_rejected');
 
     // Auto-transfer to Confirmation Calls / IVR Auto-Dialing Queue when advance payment is verified
     let ivrDispatchResult: any = null;
@@ -4954,6 +4936,52 @@ adminRouter.get('/communication/settings', (_req: Request, res: Response): void 
   }
 });
 
+/** Homepage sliders and banners, shared by every visitor. */
+const handleHomepageBanners = (action: string | null, run: (req: Request) => Record<string, unknown>) => {
+  return (req: Request, res: Response): void => {
+    try {
+      const result = run(req);
+      if (action) {
+        db.recordActivityLog({
+          action,
+          category: 'system',
+          actor_id: req.user?.id,
+          actor_name: req.user?.name,
+          actor_email: req.user?.email,
+          actor_role: req.user?.admin_type || req.user?.role,
+          ip: req.ip,
+          details: `${action}: ${(result.banner as { id: string }).id}`,
+        });
+      }
+      res.json({ success: true, ...result });
+    } catch (error) {
+      if (error instanceof HomepageBannerError) {
+        res.status(error.status).json({ success: false, error: error.message });
+        return;
+      }
+      console.error('Homepage banner error:', error);
+      res.status(500).json({ success: false, error: 'Failed to update homepage banners.' });
+    }
+  };
+};
+adminRouter.get('/homepage-banners', handleHomepageBanners(null, () => ({ banners: homepageBannerService.list() })));
+adminRouter.post(
+  '/homepage-banners/:kind',
+  handleHomepageBanners('Added homepage banner', (req) => ({
+    banner: homepageBannerService.create(req.params.kind, req.body || {}),
+  }))
+);
+adminRouter.patch(
+  '/homepage-banners/:id',
+  handleHomepageBanners('Updated homepage banner', (req) => ({
+    banner: homepageBannerService.update(req.params.id, req.body || {}),
+  }))
+);
+adminRouter.delete(
+  '/homepage-banners/:id',
+  handleHomepageBanners('Deleted homepage banner', (req) => ({ banner: homepageBannerService.delete(req.params.id) }))
+);
+
 adminRouter.put('/communication/sms', (req: Request, res: Response): void => {
   try {
     const settings = saveSmsGatewaySettings(req.body || {}, {
@@ -5026,6 +5054,15 @@ adminRouter.post('/communication/sms/test', async (req: Request, res: Response):
       error: error?.message || 'Failed to run SMS connection test.',
       settings: getCommunicationSettingsMasked(),
     });
+  }
+});
+
+adminRouter.post('/communication/sms/balance', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    await refreshSmsBalance();
+    res.json({ success: true, settings: getCommunicationSettingsMasked() });
+  } catch (error: any) {
+    res.status(502).json({ success: false, error: error?.message || 'Failed to check the SMS balance.' });
   }
 });
 
@@ -5110,6 +5147,7 @@ adminRouter.post('/communication/queue/flush', async (_req: Request, res: Respon
 });
 
 adminRouter.use('/deductions', adminDeductionRouter);
+adminRouter.use('/courier', adminCourierRouter);
 
 
 

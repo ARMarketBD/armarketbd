@@ -85,11 +85,10 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({
 
     syncSliders();
     window.addEventListener(SLIDERS_UPDATED_EVENT, syncSliders);
-    window.addEventListener('storage', syncSliders);
+    void sliderService.load();
 
     return () => {
       window.removeEventListener(SLIDERS_UPDATED_EVENT, syncSliders);
-      window.removeEventListener('storage', syncSliders);
     };
   }, []);
 

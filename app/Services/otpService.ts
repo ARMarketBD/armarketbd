@@ -209,9 +209,8 @@ export const otpService = {
       return {
         success: false,
         statusCode: 503,
-        error:
-          smsResult.error ||
-          'Unable to dispatch verification SMS. Please configure SMS Gateway or enable Sandbox Test Mode in Communication Settings.',
+        // The gateway's own error is in the communication logs. Customers must not see it.
+        error: 'We could not send the verification code. Please try again in a few minutes.',
       };
     }
 

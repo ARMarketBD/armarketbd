@@ -186,7 +186,7 @@ export const notificationQueueService = {
         } catch {}
 
         const attemptIndex = Number(job.attempts || 0);
-        let dispatchResult: { success: boolean; error?: string; provider?: string } = {
+        let dispatchResult: { success: boolean; error?: string; provider?: string; maybeSent?: boolean } = {
           success: false,
           error: 'Unknown channel',
         };
@@ -221,7 +221,8 @@ export const notificationQueueService = {
           sent += 1;
         } else {
           const nextAttempts = attemptIndex + 1;
-          const isPermanent = nextAttempts >= Number(job.max_attempts || 3);
+          // Do not repeat an SMS that may already have been sent.
+          const isPermanent = Boolean(dispatchResult.maybeSent) || nextAttempts >= Number(job.max_attempts || 3);
           const delayMs = RETRY_DELAYS_MS[Math.min(attemptIndex, RETRY_DELAYS_MS.length - 1)] || 600_000;
           const nextRunIso = new Date(Date.now() + delayMs).toISOString();
           const nextStatus = isPermanent ? 'permanent_failure' : 'failed';

@@ -361,7 +361,7 @@ export const emailService = {
       updateEmailConnectionTestResult('error', res.error || 'Email connection test failed.');
     }
 
-    (db as any).addActivityLog({
+    db.recordActivityLog({
       action: 'Tested Email Gateway Connection',
       category: 'system',
       actor_id: params.actor?.id,
@@ -369,7 +369,7 @@ export const emailService = {
       actor_email: params.actor?.email,
       actor_role: params.actor?.role || 'admin',
       ip: params.actor?.ip,
-      status: res.success ? 'success' : 'error',
+      status: res.success ? 'success' : 'failed',
       details: res.success
         ? `Test Email succeeded (${res.sandbox ? 'Sandbox Mode' : res.provider}) to ${maskEmailAddress(cleanEmail)}`
         : `Test Email failed (${res.provider}): ${res.error}`,

@@ -1,3 +1,4 @@
+import { secureFetch } from './authApi';
 import heroMarketplaceImg from '../assets/images/hero_marketplace_lifestyle_1790625704312.jpg';
 import heroMobileModelImg from '../assets/images/hero_mobile_shopping_model_1790628376818.jpg';
 import sobaiAvatarImg from '../assets/images/sobai_ai_robot_avatar_1790625723414.jpg';
@@ -39,10 +40,6 @@ export interface CategoryBannerItem {
   createdAt: string;
 }
 
-const MAIN_SLIDERS_KEY = 'armarket_main_sliders_v1';
-const SIDE_BANNERS_KEY = 'armarket_side_banners_v1';
-const CATEGORY_BANNER_KEY = 'armarket_category_banner_v1';
-const CATEGORY_BANNERS_ARRAY_KEY = 'armarket_category_banners_array_v1';
 export const SLIDERS_UPDATED_EVENT = 'armarket_sliders_updated';
 
 const DEFAULT_MAIN_SLIDERS: MainSliderItem[] = [
@@ -125,230 +122,104 @@ const DEFAULT_SIDE_BANNERS: SideBannerItem[] = [
   },
 ];
 
+type BannerKind = 'main' | 'side' | 'category';
+
+/** Images bundled with the storefront, named by the default banners in database/drizzle.ts. */
+const BUNDLED_IMAGES: Record<string, string> = {
+  'default:hero-marketplace': heroMarketplaceImg,
+  'default:hero-mobile': heroMobileModelImg,
+  'default:sobai-avatar': sobaiAvatarImg,
+};
+
+export interface HomepageBanners {
+  main: MainSliderItem[];
+  side: SideBannerItem[];
+  category: CategoryBannerItem[];
+}
+
+function fromServer(banners: Record<BannerKind, any[]>): HomepageBanners {
+  const image = (url: string) => BUNDLED_IMAGES[url] || url;
+  return {
+    main: banners.main.map((b) => {
+      const original = DEFAULT_MAIN_SLIDERS.find((d) => d.id === b.id);
+      return { ...b, imageUrl: image(b.imageUrl), themeBg: original?.themeBg, desktopBg: original?.desktopBg };
+    }),
+    side: banners.side.map((b) => ({ ...b, subtitle: b.subheading, imageUrl: image(b.imageUrl) })),
+    category: banners.category.map((b) => ({ ...b, imageUrl: image(b.imageUrl) })),
+  };
+}
+
+/** Sends a bundled image back under its stable name, because its built file name changes with each release. */
+function toServer(input: Record<string, unknown>): Record<string, unknown> {
+  const { subtitle, ...rest } = input;
+  const bundled = Object.entries(BUNDLED_IMAGES).find(([, url]) => url === input.imageUrl);
+  return {
+    ...rest,
+    ...(subtitle !== undefined ? { subheading: subtitle } : {}),
+    ...(bundled ? { imageUrl: bundled[0] } : {}),
+  };
+}
+
+async function request(path: string, method = 'GET', body?: Record<string, unknown>): Promise<any> {
+  const res = await secureFetch(path, { method, ...(body ? { body: JSON.stringify(toServer(body)) } : {}) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success) throw new Error(data.error || 'Could not reach the server. Please try again.');
+  return data;
+}
+
 class SliderService {
-  private notifyListeners() {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event(SLIDERS_UPDATED_EVENT));
-    }
-  }
+  // Shown until the server answers, and kept if it cannot be reached.
+  private banners: HomepageBanners = { main: DEFAULT_MAIN_SLIDERS, side: DEFAULT_SIDE_BANNERS, category: [] };
+  private loading: Promise<void> | null = null;
 
-  // --- Main Sliders ---
   getMainSliders(): MainSliderItem[] {
-    if (typeof window === 'undefined') return DEFAULT_MAIN_SLIDERS;
-    try {
-      const stored = localStorage.getItem(MAIN_SLIDERS_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-      this.saveMainSliders(DEFAULT_MAIN_SLIDERS);
-      return DEFAULT_MAIN_SLIDERS;
-    } catch {
-      return DEFAULT_MAIN_SLIDERS;
-    }
+    return this.banners.main;
   }
 
-  saveMainSliders(sliders: MainSliderItem[]): void {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(MAIN_SLIDERS_KEY, JSON.stringify(sliders));
-      this.notifyListeners();
-    } catch (e) {
-      console.warn('[SliderService] Error saving main sliders:', e);
-    }
-  }
-
-  addMainSlider(item: Omit<MainSliderItem, 'id' | 'createdAt'>): MainSliderItem {
-    const existing = this.getMainSliders();
-    const newItem: MainSliderItem = {
-      ...item,
-      id: `main-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [newItem, ...existing];
-    this.saveMainSliders(updated);
-    return newItem;
-  }
-
-  updateMainSlider(id: string, updates: Partial<MainSliderItem>): MainSliderItem {
-    const existing = this.getMainSliders();
-    let updatedItem: MainSliderItem | null = null;
-    const updated = existing.map((item) => {
-      if (item.id === id) {
-        updatedItem = { ...item, ...updates };
-        return updatedItem;
-      }
-      return item;
-    });
-    if (!updatedItem) throw new Error(`Main slider "${id}" not found`);
-    this.saveMainSliders(updated);
-    return updatedItem;
-  }
-
-  deleteMainSlider(id: string): void {
-    const existing = this.getMainSliders();
-    const filtered = existing.filter((item) => item.id !== id);
-    this.saveMainSliders(filtered);
-  }
-
-  // --- Side Banners ---
   getSideBanners(): SideBannerItem[] {
-    if (typeof window === 'undefined') return DEFAULT_SIDE_BANNERS;
-    try {
-      const stored = localStorage.getItem(SIDE_BANNERS_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-      this.saveSideBanners(DEFAULT_SIDE_BANNERS);
-      return DEFAULT_SIDE_BANNERS;
-    } catch {
-      return DEFAULT_SIDE_BANNERS;
-    }
-  }
-
-  saveSideBanners(banners: SideBannerItem[]): void {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(SIDE_BANNERS_KEY, JSON.stringify(banners));
-      this.notifyListeners();
-    } catch (e) {
-      console.warn('[SliderService] Error saving side banners:', e);
-    }
-  }
-
-  addSideBanner(item: Omit<SideBannerItem, 'id' | 'createdAt'>): SideBannerItem {
-    const existing = this.getSideBanners();
-    const newItem: SideBannerItem = {
-      ...item,
-      id: `side-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [newItem, ...existing];
-    this.saveSideBanners(updated);
-    return newItem;
-  }
-
-  updateSideBanner(id: string, updates: Partial<SideBannerItem>): SideBannerItem {
-    const existing = this.getSideBanners();
-    let updatedItem: SideBannerItem | null = null;
-    const updated = existing.map((item) => {
-      if (item.id === id) {
-        updatedItem = { ...item, ...updates };
-        return updatedItem;
-      }
-      return item;
-    });
-    if (!updatedItem) throw new Error(`Side banner "${id}" not found`);
-    this.saveSideBanners(updated);
-    return updatedItem;
-  }
-
-  deleteSideBanner(id: string): void {
-    const existing = this.getSideBanners();
-    const filtered = existing.filter((item) => item.id !== id);
-    this.saveSideBanners(filtered);
-  }
-
-  // --- Shop by Category Banner ---
-  getCategoryBanner(): string {
-    if (typeof window === 'undefined') return '';
-    try {
-      const array = this.getCategoryBanners();
-      const active = array.filter((b) => b.isActive);
-      if (active.length > 0) return active[0].imageUrl;
-      return localStorage.getItem(CATEGORY_BANNER_KEY) || '';
-    } catch {
-      return '';
-    }
-  }
-
-  saveCategoryBanner(url: string): void {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(CATEGORY_BANNER_KEY, url);
-      if (url) {
-        const existing = this.getCategoryBanners();
-        if (existing.length === 0) {
-          this.addCategoryBanner({ imageUrl: url, isActive: true });
-        }
-      }
-      this.notifyListeners();
-    } catch (e) {
-      console.warn('[SliderService] Error saving category banner:', e);
-    }
+    return this.banners.side;
   }
 
   getCategoryBanners(): CategoryBannerItem[] {
-    if (typeof window === 'undefined') return [];
-    try {
-      const stored = localStorage.getItem(CATEGORY_BANNERS_ARRAY_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) return parsed;
-      }
-      const single = localStorage.getItem(CATEGORY_BANNER_KEY);
-      if (single) {
-        const initialItem: CategoryBannerItem = {
-          id: 'cat-1',
-          imageUrl: single,
-          isActive: true,
-          createdAt: new Date().toISOString(),
-        };
-        this.saveCategoryBanners([initialItem]);
-        return [initialItem];
-      }
-      return [];
-    } catch {
-      return [];
+    return this.banners.category;
+  }
+
+  /** Loads the active banners once per visit. Homepage sections share the same request. */
+  load(refresh = false): Promise<void> {
+    if (!this.loading || refresh) {
+      this.loading = (async () => {
+        try {
+          const res = await fetch('/api/homepage-banners');
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.error);
+          this.banners = fromServer(data.banners);
+          window.dispatchEvent(new Event(SLIDERS_UPDATED_EVENT));
+        } catch {
+          this.loading = null; // Try again the next time a section is shown.
+        }
+      })();
     }
+    return this.loading;
   }
 
-  saveCategoryBanners(banners: CategoryBannerItem[]): void {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(CATEGORY_BANNERS_ARRAY_KEY, JSON.stringify(banners));
-      this.notifyListeners();
-    } catch (e) {
-      console.warn('[SliderService] Error saving category banners array:', e);
-    }
+  /** Every banner, including hidden ones. Admin only. */
+  async listAll(): Promise<HomepageBanners> {
+    return fromServer((await request('/api/admin/homepage-banners')).banners);
   }
 
-  addCategoryBanner(item: Omit<CategoryBannerItem, 'id' | 'createdAt'>): CategoryBannerItem {
-    const existing = this.getCategoryBanners();
-    const newItem: CategoryBannerItem = {
-      ...item,
-      id: `cat-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [newItem, ...existing];
-    this.saveCategoryBanners(updated);
-    return newItem;
+  async add(kind: BannerKind, item: Record<string, unknown>): Promise<void> {
+    await request(`/api/admin/homepage-banners/${kind}`, 'POST', item);
+    void this.load(true);
   }
 
-  updateCategoryBanner(id: string, updates: Partial<CategoryBannerItem>): CategoryBannerItem {
-    const existing = this.getCategoryBanners();
-    let updatedItem: CategoryBannerItem | null = null;
-    const updated = existing.map((item) => {
-      if (item.id === id) {
-        updatedItem = { ...item, ...updates };
-        return updatedItem;
-      }
-      return item;
-    });
-    if (!updatedItem) throw new Error(`Category banner "${id}" not found`);
-    this.saveCategoryBanners(updated);
-    return updatedItem;
+  async update(id: string, changes: Record<string, unknown>): Promise<void> {
+    await request(`/api/admin/homepage-banners/${encodeURIComponent(id)}`, 'PATCH', changes);
+    void this.load(true);
   }
 
-  deleteCategoryBanner(id: string): void {
-    const existing = this.getCategoryBanners();
-    const filtered = existing.filter((item) => item.id !== id);
-    this.saveCategoryBanners(filtered);
+  async remove(id: string): Promise<void> {
+    await request(`/api/admin/homepage-banners/${encodeURIComponent(id)}`, 'DELETE');
+    void this.load(true);
   }
 }
 

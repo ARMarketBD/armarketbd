@@ -1,5 +1,8 @@
 import { db } from '../Repositories/db';
 import { PLATFORM_NAME, SUPPORT_EMAIL } from '../../config/app';
+import { sqlite } from '../../database/drizzle';
+import { getCommunicationRuntimeConfig } from './communicationSettingsService';
+import { scrubSensitiveText } from './cryptoService';
 import { notificationQueueService } from './notificationQueueService';
 
 export type SellerStatusTemplateKey =
@@ -110,7 +113,49 @@ function wrapBrandedEmailHtml(opts: {
 </html>`;
 }
 
+const ORDER_SMS_TEXT: Record<string, string> = {
+  confirmed: 'is confirmed',
+  shipped: 'has been shipped',
+  delivered: 'has been delivered',
+  cancelled: 'has been cancelled',
+};
+
+/** Queues one SMS for each key order update. Never throws, so it cannot block the order update. */
+function queueOrderStatusSms(order: any, status: string, phone: string): boolean {
+  try {
+    const cfg = getCommunicationRuntimeConfig();
+    const update = ORDER_SMS_TEXT[status];
+    if (!update || !phone || !cfg.sms_order_updates_enabled || !(cfg.sms_enabled || cfg.sms_sandbox_mode)) return false;
+
+    const orderId = String(order.id || '').replace(/^#/, '');
+    let tracking = '';
+    if (status === 'shipped') {
+      // Only real courier shipments; older orders may hold a generated tracking number.
+      const numbers = (
+        sqlite
+          .prepare(
+            `SELECT tracking_number FROM courier_shipments
+             WHERE order_id = ? AND tracking_number IS NOT NULL AND status <> 'cancelled' ORDER BY created_at LIMIT 2`
+          )
+          .all(String(order.id)) as Array<{ tracking_number: string }>
+      ).map((row) => row.tracking_number);
+      if (numbers.length > 0) tracking = ` Tracking: ${numbers.join(', ')}.`;
+    }
+    return notificationQueueService.enqueueSmsNotification({
+      idempotencyKey: `order-sms:${orderId}:${status}`,
+      category: 'order_status',
+      to: phone,
+      userId: order.buyer_id || null,
+      message: `${PLATFORM_NAME}: Your order #${orderId} ${update}.${tracking}`,
+    }).enqueued;
+  } catch (err) {
+    console.error('Could not queue an order SMS:', scrubSensitiveText(err));
+    return false;
+  }
+}
+
 export interface OrderNotificationDispatchResult {
+  smsQueued?: boolean;
   dispatched: boolean;
   skippedDuplicate?: boolean;
   inAppRecipients: string[];
@@ -231,6 +276,8 @@ export function dispatchOrderStatusNotifications(params: {
     if (qRes.enqueued) emailJobsQueued += 1;
   }
 
+  const smsQueued = queueOrderStatusSms(order, nextKey, String(order.buyer_phone || buyer?.phone || '').trim());
+
   // 2. Seller(s) In-App Notification & Email
   sellerIds.forEach((sId) => {
     const sellerUser = db.findUserById(sId);
@@ -309,7 +356,83 @@ export function dispatchOrderStatusNotifications(params: {
     dispatched: inAppRecipients.length > 0 || emailJobsQueued > 0,
     inAppRecipients,
     emailJobsQueued,
+    smsQueued,
   };
+}
+
+export type OrderEventKey = 'placed' | 'payment_approved' | 'payment_rejected';
+
+const ORDER_EVENT_EMAILS: Record<OrderEventKey, { subject: string; badge: string; badgeColor?: string; message: string }> = {
+  placed: {
+    subject: 'We received your order',
+    badge: 'Order received',
+    message: 'Thank you for your order. We will contact you to confirm it.',
+  },
+  payment_approved: {
+    subject: 'Your payment is approved',
+    badge: 'Payment approved',
+    message: 'We checked and approved your payment. We will now confirm and prepare your order.',
+  },
+  payment_rejected: {
+    subject: 'Your payment could not be approved',
+    badge: 'Payment not approved',
+    badgeColor: '#dc2626',
+    message: 'We could not match your payment. Please check the transaction details and contact support.',
+  },
+};
+
+/** Queues one customer email for an order event. Never throws, so it cannot block checkout or payment checks. */
+export function dispatchOrderEventEmail(order: any, event: OrderEventKey): { queued: boolean } {
+  try {
+    const buyer = order?.buyer_id ? db.findUserById(String(order.buyer_id)) : undefined;
+    const to = String(buyer?.email || order?.buyer_email || '').trim().toLowerCase();
+    if (!order?.id || !to) return { queued: false };
+
+    const email = ORDER_EVENT_EMAILS[event];
+    const orderId = `#${String(order.id).replace(/^#/, '')}`;
+    const name = String(buyer?.name || order.buyer_name || 'Customer');
+    const money = (value: unknown) => `৳${Number(value || 0).toLocaleString('en-US')}`;
+    const rows: Array<[string, string]> = [
+      ['Order ID', orderId],
+      ['Total', money(order.grand_total ?? order.total_amount)],
+    ];
+    if (event !== 'payment_rejected' && Number(order.paid_amount) > 0) {
+      rows.push([event === 'placed' ? 'Payment being checked' : 'Paid', money(order.paid_amount)]);
+      rows.push(['Due on delivery', money(order.due_amount)]);
+    }
+
+    const bodyHtml = `
+      <p>Hello <strong>${escapeHtml(name)}</strong>,</p>
+      <p>${escapeHtml(email.message)}</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:16px 0;font-size:13px;">
+        ${rows
+          .map(([label, value]) => `<tr><td style="color:#64748b;width:170px;">${label}</td><td style="font-weight:700;">${escapeHtml(value)}</td></tr>`)
+          .join('')}
+      </table>
+    `;
+    // A customer can pay again after a rejection, so a payment event is unique for each transaction.
+    const reference = event === 'placed' ? '' : `:${order.transaction_id || order.payment_status || ''}`;
+    const result = notificationQueueService.enqueueEmailNotification({
+      idempotencyKey: `order-event:${orderId}:${event}${reference}`,
+      category: event === 'placed' ? 'order_placed' : 'order_payment',
+      to,
+      userId: buyer?.id || null,
+      subject: `[${PLATFORM_NAME}] ${email.subject}: ${orderId}`,
+      html: wrapBrandedEmailHtml({
+        title: `${email.subject}: ${orderId}`,
+        badgeText: email.badge,
+        badgeColor: email.badgeColor,
+        bodyHtml,
+        platformName: PLATFORM_NAME,
+        supportEmail: SUPPORT_EMAIL,
+      }),
+      text: `Hello ${name},\n\n${email.message}\n\n${rows.map(([label, value]) => `${label}: ${value}`).join('\n')}\n\nSupport: ${SUPPORT_EMAIL}`,
+    });
+    return { queued: result.enqueued };
+  } catch (err) {
+    console.error('Could not queue an order email:', scrubSensitiveText(err));
+    return { queued: false };
+  }
 }
 
 interface SellerTemplateDefinition {

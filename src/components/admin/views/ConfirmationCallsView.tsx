@@ -38,6 +38,7 @@ import {
 } from '../../../services/adminApi';
 import { usePagination } from '../../../hooks/usePagination';
 import { PaginationControl } from '../../PaginationControl';
+import { CallHistory } from '../CallHistory';
 import { useAuth } from '../../../context/AuthContext';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
 
@@ -45,7 +46,7 @@ interface ConfirmationCallsViewProps {
   onShowToast: (msg: string) => void;
 }
 
-type TabType = 'all' | 'active' | 'queue' | 'failed' | 'confirmed';
+type TabType = 'all' | 'active' | 'queue' | 'failed' | 'confirmed' | 'history';
 
 export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ onShowToast }) => {
   const { user } = useAuth();
@@ -144,23 +145,30 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
     }
   };
 
-  // MANUAL ACTION 3: Retry Call
-  const handleManualRetry = async (orderId: string, phone?: string) => {
+  // MANUAL ACTION 3: Put a failed order back in the list
+  const handleManualRetry = async (orderId: string) => {
     setActionLoadingId(orderId);
     try {
-      const res = await adminApi.manualRetryIvrOrder(orderId, phone);
-      if (res.success) {
-        onShowToast(`⚡ Retry Call Initiated for #${orderId} to ${phone || 'customer'}!`);
-        await fetchLiveMonitor(false);
-      } else {
-        onShowToast(res.error || 'Failed to retry calling order');
-      }
-    } catch {
-      onShowToast('Network error initiating retry call');
+      const res = await adminApi.manualRetryIvrOrder(orderId);
+      onShowToast(res.success ? `Order ${orderId} is back in the list.` : res.error || 'Could not update the order.');
+      if (res.success) await fetchLiveMonitor(false);
     } finally {
       setActionLoadingId(null);
     }
   };
+
+  // Places a real call through the calling provider
+  const handleCallCustomer = async (orderId: string) => {
+    setActionLoadingId(orderId);
+    try {
+      const res = await adminApi.callCustomer(orderId);
+      onShowToast(res.success ? res.message || 'Calling the customer.' : res.error || 'The call could not be placed.');
+      await fetchLiveMonitor(false);
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+  const canCall = Boolean(data?.gateway?.configured);
 
   // Extract items
   const activeCalls = data?.activeCalls || [];
@@ -211,7 +219,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
   const paginatedConfirmed = confirmedPagination.paginateItems(filteredConfirmed);
 
   // Compute live duration formatted mm:ss
-  const formatDuration = (baseSeconds: number, startedAt: number) => {
+  const formatDuration = (startedAt: number) => {
     const elapsed = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
     const mins = Math.floor(elapsed / 60);
     const secs = elapsed % 60;
@@ -229,15 +237,15 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             </span>
             <span className="inline-flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-              Live PBX Dialing Stream
+              Updates automatically
             </span>
           </div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Radio className="w-5 h-5 text-[#008080]" />
-            Live Confirmation Calls & Queue Monitor
+            Confirmation Calls
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Real-time automated IVR call dialer, bulk queue balancer, and instant manual override controls.
+            Call customers to confirm new orders, then record the answer.
           </p>
         </div>
 
@@ -260,7 +268,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
         <div className="bg-white rounded-2xl p-4 border border-blue-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-blue-50/30">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
-              Active Calls
+              Call Now
             </span>
             <div className="p-2 rounded-xl bg-blue-100 text-blue-600">
               <PhoneOutgoing className="w-4 h-4 animate-bounce" />
@@ -272,11 +280,11 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             </span>
             {stats.activeCount > 0 && (
               <span className="text-[10px] font-extrabold text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded-full animate-pulse">
-                Live In Call
+                First in line
               </span>
             )}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Dialing customer phones</p>
+          <p className="text-[10px] text-slate-400 mt-1">Oldest orders</p>
         </div>
 
         {/* Card 2: In Call Queue */}
@@ -297,7 +305,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               In Waiting Line
             </span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Sequential auto-dial next</p>
+          <p className="text-[10px] text-slate-400 mt-1">Waiting for a call</p>
         </div>
 
         {/* Card 3: Failed / Dropped */}
@@ -320,7 +328,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               </span>
             )}
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Retry scheduled / review</p>
+          <p className="text-[10px] text-slate-400 mt-1">Call again or review</p>
         </div>
 
         {/* Card 4: Confirmed Calls */}
@@ -338,17 +346,17 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               {stats.confirmedCount}
             </span>
             <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded-full">
-              100% Verified
+              Orders
             </span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">DTMF Key 1 & Admin actions</p>
+          <p className="text-[10px] text-slate-400 mt-1">By phone or by staff</p>
         </div>
 
         {/* Card 5: PBX Line Trunk Capacity */}
         <div className="bg-white rounded-2xl p-4 border border-teal-200/80 shadow-xs relative overflow-hidden bg-gradient-to-br from-white to-teal-50/30 col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#008080]">
-              SIP Trunk Lines
+              Call Now Places
             </span>
             <div className="p-2 rounded-xl bg-teal-100 text-[#008080]">
               <Server className="w-4 h-4" />
@@ -362,7 +370,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               {stats.availableChannels} Free
             </span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1">Automatic line distribution</p>
+          <p className="text-[10px] text-slate-400 mt-1">Orders shown to staff at once</p>
         </div>
       </div>
 
@@ -372,10 +380,11 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
           {[
             { key: 'all', label: 'All Sessions', count: activeCalls.length + queuedCalls.length + failedCalls.length },
-            { key: 'active', label: 'Active Calls', count: activeCalls.length, color: 'text-blue-700' },
+            { key: 'active', label: 'Call Now', count: activeCalls.length, color: 'text-blue-700' },
             { key: 'queue', label: 'Call Queue', count: queuedCalls.length, color: 'text-amber-700' },
             { key: 'failed', label: 'Failed / Dropped', count: failedCalls.length, color: 'text-rose-700' },
             { key: 'confirmed', label: 'Confirmed', count: confirmedCalls.length, color: 'text-emerald-700' },
+            { key: 'history', label: 'Call History', count: null },
           ].map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -390,6 +399,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                 }`}
               >
                 <span>{tab.label}</span>
+                {tab.count !== null && (
                 <span
                   className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
                     isActive
@@ -399,6 +409,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                 >
                   {tab.count}
                 </span>
+                )}
               </button>
             );
           })}
@@ -428,6 +439,8 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
 
       {/* 4. MAIN PANELS ACCORDING TO USER REQUIREMENTS */}
 
+      {activeTab === 'history' && <CallHistory search={searchQuery} />}
+
       {/* SECTION A: ACTIVE CALLS PANEL (Always highlighted when present) */}
       {(activeTab === 'all' || activeTab === 'active') && (
         <div className="bg-white rounded-2xl border border-blue-200 shadow-xs overflow-hidden">
@@ -436,11 +449,11 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping"></span>
               <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                 <PhoneCall className="w-4 h-4 text-blue-600" />
-                Active Confirmation Calls ({filteredActive.length})
+                Call These Customers Now ({filteredActive.length})
               </h3>
             </div>
             <span className="text-[11px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md font-mono">
-              Live PBX SIP Channels
+              {canCall ? 'Calling provider ready' : 'Call from your own phone'}
             </span>
           </div>
 
@@ -448,9 +461,9 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             {filteredActive.length === 0 ? (
               <div className="py-8 text-center text-slate-400">
                 <PhoneCall className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                <p className="text-xs font-semibold">No active calls in progress at this moment.</p>
+                <p className="text-xs font-semibold">No customers to call right now.</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  New orders will automatically trigger active IVR outbound calls here.
+                  New orders appear here.
                 </p>
               </div>
             ) : (
@@ -467,9 +480,6 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                           <span className="font-mono font-black text-sm text-slate-900">
                             {call.orderId}
                           </span>
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-mono">
-                            {call.trunk}
-                          </span>
                         </div>
                         <span className="text-[11px] text-slate-500 font-medium">
                           {call.customerName}
@@ -478,8 +488,8 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
 
                       {/* Live Timer Running */}
                       <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-600 text-white font-mono text-xs font-bold shadow-2xs">
-                        <Activity className="w-3.5 h-3.5 animate-spin" />
-                        <span>{formatDuration(call.durationSeconds, call.startedAt)}</span>
+                        <Activity className={`w-3.5 h-3.5 ${call.callStatus ? 'animate-spin' : ''}`} />
+                        <span>{call.callStatus ? formatDuration(call.startedAt) : 'Not called yet'}</span>
                       </div>
                     </div>
 
@@ -507,10 +517,10 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                     <div className="p-2 rounded-xl bg-white border border-blue-100 text-[11px] text-blue-900 flex items-center justify-between">
                       <span className="flex items-center gap-1.5 font-medium">
                         <Radio className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
-                        Dialing customer... Awaiting Key 1 (Confirm) or Key 2 (Cancel)
+                        {call.callStatus ? 'Call in progress. Waiting for the customer to press a key.' : 'Call the customer, then record the answer.'}
                       </span>
                       <span className="text-[10px] font-mono font-bold text-slate-400">
-                        Attempt #{call.attempts}
+                        Calls made: {call.attempts}
                       </span>
                     </div>
 
@@ -550,16 +560,17 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                           <span>No Answer</span>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleManualRetry(call.orderId, call.phone)}
-                          disabled={actionLoadingId === call.orderId}
-                          className="py-2 px-2 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
-                          title="Redial call immediately"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                          <span>Retry Call</span>
-                        </button>
+                        {canCall && (
+                          <button
+                            type="button"
+                            onClick={() => handleCallCustomer(call.orderId)}
+                            disabled={actionLoadingId === call.orderId || Boolean(call.callStatus)}
+                            className="py-2 px-2 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl text-[11px] flex items-center justify-center gap-1 shadow-2xs cursor-pointer transition-colors disabled:opacity-50"
+                          >
+                            <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+                            <span>Call</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -582,7 +593,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               </h3>
             </div>
             <span className="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md font-mono">
-              FIFO Auto-Dialer Queue
+              Oldest order first
             </span>
           </div>
 
@@ -592,7 +603,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                 <Clock className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                 <p className="text-xs font-semibold">Queue is currently clear.</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  When bulk orders arrive, they wait here sequentially without any dropped calls.
+                  New orders wait here in the order they were placed.
                 </p>
               </div>
             ) : (
@@ -649,15 +660,16 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                               >
                                 Cancelled
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => handleManualRetry(item.orderId, item.phone)}
-                                disabled={actionLoadingId === item.orderId}
-                                className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
-                                title="Prioritize and dial immediately"
-                              >
-                                Retry Call
-                              </button>
+                              {canCall && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCallCustomer(item.orderId)}
+                                  disabled={actionLoadingId === item.orderId}
+                                  className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50"
+                                >
+                                  Call
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <span className="text-[11px] font-semibold text-slate-400">View Only</span>
@@ -695,7 +707,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               </h3>
             </div>
             <span className="text-[11px] font-bold text-rose-800 bg-rose-100 px-2 py-0.5 rounded-md font-mono">
-              Auto-Retry & Manual Review Needed
+              Needs another call
             </span>
           </div>
 
@@ -703,9 +715,9 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
             {filteredFailed.length === 0 ? (
               <div className="py-8 text-center text-slate-400">
                 <CheckCircle2 className="w-8 h-8 mx-auto mb-2 text-emerald-400" />
-                <p className="text-xs font-semibold text-slate-600">Zero dropped or failed calls!</p>
+                <p className="text-xs font-semibold text-slate-600">No failed calls.</p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  All confirmation calls are either in progress or completed successfully.
+                  Unanswered calls appear here.
                 </p>
               </div>
             ) : (
@@ -752,7 +764,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                         </td>
                         <td className="py-3 px-3 font-mono text-[11px]">
                           <div className="text-slate-700 font-bold">
-                            Attempt {item.attempts}/3
+                            Calls made: {item.attempts}
                           </div>
                           {item.nextRetryAt && (
                             <div className="text-amber-700 text-[10px] font-bold">
@@ -783,13 +795,12 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleManualRetry(item.orderId, item.phone)}
+                                onClick={() => (canCall ? handleCallCustomer(item.orderId) : handleManualRetry(item.orderId))}
                                 disabled={actionLoadingId === item.orderId}
                                 className="px-2.5 py-1 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-lg text-xs cursor-pointer transition-colors disabled:opacity-50 flex items-center gap-1"
-                                title="Redial order immediately"
                               >
                                 <RotateCcw className="w-3 h-3" />
-                                <span>Retry Call</span>
+                                <span>{canCall ? 'Call again' : 'Back to list'}</span>
                               </button>
                             </div>
                           ) : (
@@ -825,7 +836,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
               Confirmed Orders Log ({filteredConfirmed.length})
             </h3>
             <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md font-mono">
-              Verified by IVR or Super Admin
+              Confirmed by phone or by staff
             </span>
           </div>
 
@@ -854,7 +865,7 @@ export const ConfirmationCallsView: React.FC<ConfirmationCallsViewProps> = ({ on
                       ৳{item.amount.toLocaleString()}
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 text-[11px]">
-                      {item.notes || 'Verified by automated customer confirmation.'}
+                      {item.notes || '—'}
                     </td>
                     <td className="py-2.5 px-3">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">

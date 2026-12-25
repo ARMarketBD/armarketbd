@@ -10,20 +10,16 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
-  PhoneCall,
   Store,
   Layers,
   Filter,
   AlertTriangle,
-  PhoneOutgoing,
-  PhoneForwarded,
   Zap,
   FileText,
   X,
-  Radio,
 } from 'lucide-react';
 import { adminApi, OrderRecord } from '../../../services/adminApi';
-import { courierService } from '../../../services/courierService';
+import { courierApi } from '../../../services/courierApi';
 import { PaginationControl } from '../../PaginationControl';
 import { usePagination } from '../../../hooks/usePagination';
 import { InvoiceView } from '../../InvoiceView';
@@ -42,13 +38,16 @@ interface OrderManagementViewProps {
   onShowToast: (msg: string) => void;
 }
 
+/** Older orders may hold a tracking number that was generated for testing and means nothing to a courier. */
+const isRealCourierShipment = (order: OrderRecord) => order.courier_dispatch?.provider === 'paperfly';
+
 type FilterTabKey = 'all' | 'retail' | 'wholesale' | 'import' | 'delivered' | 'cancelled';
 
 export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShowToast }) => {
   const { user } = useAuth();
   const canEdit = hasModuleActionPermission(user, 'order-management', 'edit');
   const canExport = hasModuleActionPermission(user, 'order-management', 'export_csv');
-  const canControlIvr = hasModuleActionPermission(user, 'confirmation-calls', 'edit') || canEdit;
+  const canSendCourier = hasModuleActionPermission(user, 'manage-courier', 'edit');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<FilterTabKey>('all');
@@ -56,10 +55,6 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
   const [searchQuery, setSearchQuery] = useState('');
   const [dateRange, setDateRange] = useState<DateRangeFilter>({ startDate: '', endDate: '' });
   const [processingId, setProcessingId] = useState<string | null>(null);
-
-  // Active IVR Order Management Modal
-  const [activeIvrOrder, setActiveIvrOrder] = useState<OrderRecord | null>(null);
-  const [ivrActionLoading, setIvrActionLoading] = useState(false);
 
   // Active Invoice View Modal
   const [activeInvoiceOrder, setActiveInvoiceOrder] = useState<OrderRecord | null>(null);
@@ -111,39 +106,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
     setProcessingId(orderId);
 
     try {
-      // Check Courier API Trigger conditions
-      const courierTrigger = courierService.shouldTriggerCourier(targetOrder, nextStatus);
-      const courierConfig = courierService.getSettings();
-
-      let courierDispatchData = targetOrder.courier_dispatch;
-
-      if (courierTrigger.shouldTrigger) {
-        if (courierConfig.is_enabled) {
-          // Automatic Courier API Dispatch
-          const dispatchRes = await courierService.dispatchOrder(targetOrder);
-          if (dispatchRes.success && dispatchRes.tracking_id) {
-            courierDispatchData = {
-              provider: dispatchRes.provider,
-              tracking_id: dispatchRes.tracking_id,
-              consignment_id: dispatchRes.consignment_id,
-              dispatched_at: new Date().toISOString(),
-              courier_status: 'in_transit',
-              pickup_requested: true,
-              raw_payload: dispatchRes.payload,
-              last_sync_at: new Date().toISOString(),
-            };
-            onShowToast(
-              `⚡ Courier API Activated! Dispatched to ${dispatchRes.provider.toUpperCase()} (Tracking: ${dispatchRes.tracking_id})`
-            );
-          }
-        } else {
-          onShowToast(
-            `Status changed to "${nextStatus.replace(/_/g, ' ')}", but Courier API is OFF. Turn ON in Manage Courier to auto-dispatch.`
-          );
-        }
-      }
-
-      const res = await adminApi.updateOrderStatus(targetOrder.id, nextStatus, courierDispatchData);
+      const res = await adminApi.updateOrderStatus(targetOrder.id, nextStatus);
       if (res.success) {
         const updatedRecord = res.order;
         setOrders((prev) =>
@@ -158,7 +121,6 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
               : {
                   ...o,
                   status: nextStatus,
-                  courier_dispatch: courierDispatchData,
                   updated_at: new Date().toISOString(),
                 };
           })
@@ -177,9 +139,7 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
           );
         } catch {}
 
-        if (!courierTrigger.shouldTrigger) {
-          onShowToast(`Order #${cleanId} status updated to ${nextStatus.replace(/_/g, ' ').toUpperCase()}`);
-        }
+        onShowToast(`Order #${cleanId} status updated to ${nextStatus.replace(/_/g, ' ').toUpperCase()}`);
       } else {
         onShowToast(res.error || 'Failed to update order status');
       }
@@ -191,134 +151,16 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
     }
   };
 
-  // Manual Override: "Send To Courier Now"
-  const handleManualSendToCourier = async (order: OrderRecord) => {
+  const handleSendToCourier = async (order: OrderRecord) => {
     setProcessingId(order.id);
     try {
-      const dispatchRes = await courierService.dispatchOrder(order, true);
-      if (dispatchRes.success && dispatchRes.tracking_id) {
-        const updatedDispatch = {
-          provider: dispatchRes.provider,
-          tracking_id: dispatchRes.tracking_id,
-          consignment_id: dispatchRes.consignment_id,
-          dispatched_at: new Date().toISOString(),
-          courier_status: 'in_transit' as const,
-          pickup_requested: true,
-          raw_payload: dispatchRes.payload,
-          last_sync_at: new Date().toISOString(),
-        };
-
-        await adminApi.updateOrderStatus(order.id, 'shipped');
-
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === order.id
-              ? {
-                  ...o,
-                  status: 'shipped',
-                  courier_dispatch: updatedDispatch,
-                }
-              : o
-          )
-        );
-
-        window.dispatchEvent(
-          new CustomEvent('order-status-updated', {
-            detail: { orderId: order.id, nextStatus: 'shipped', timestamp: Date.now() },
-          })
-        );
-        try {
-          localStorage.setItem(
-            'ar_last_order_sync',
-            JSON.stringify({ orderId: order.id, nextStatus: 'shipped', timestamp: Date.now() })
-          );
-        } catch {}
-
-        onShowToast(
-          `Manual Push: Dispatched to ${dispatchRes.provider.toUpperCase()}! Tracking ID: ${dispatchRes.tracking_id}`
-        );
-      } else {
-        onShowToast(dispatchRes.message || 'Failed to dispatch to courier');
-      }
-    } catch {
-      onShowToast('Network error during courier dispatch');
+      await courierApi.sendOrder(order.id);
+      onShowToast(`Order ${order.id} is being sent to the courier. Follow it in Manage Courier.`);
+      await loadOrders();
+    } catch (err: any) {
+      onShowToast(err?.message || 'Could not send the order to the courier.');
     } finally {
       setProcessingId(null);
-    }
-  };
-
-  // Trigger Outbound IVR Call for Order
-  const handleDispatchOrderIvrCall = async (orderId: string, phone?: string) => {
-    setIvrActionLoading(true);
-    try {
-      const res = await adminApi.dispatchIvrCall(orderId, phone);
-      if (res.success) {
-        onShowToast(`⚡ IVR Call Dispatched to ${phone || 'customer'}! Status: Calling...`);
-        // Refresh local order state
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === orderId
-              ? {
-                  ...o,
-                  ivr_status: 'calling',
-                  ivr_attempts: (o.ivr_attempts || 0) + 1,
-                  ivr_notes: `Outbound IVR call dispatched. Awaiting response.`,
-                }
-              : o
-          )
-        );
-        if (activeIvrOrder && activeIvrOrder.id === orderId) {
-          setActiveIvrOrder((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  ivr_status: 'calling',
-                  ivr_attempts: (prev.ivr_attempts || 0) + 1,
-                  ivr_notes: `Outbound IVR call dispatched. Awaiting response.`,
-                }
-              : null
-          );
-        }
-      } else {
-        onShowToast(res.error || 'Failed to dispatch IVR call');
-      }
-    } catch {
-      onShowToast('Network error during IVR call dispatch');
-    } finally {
-      setIvrActionLoading(false);
-    }
-  };
-
-  // Simulate IVR Keypress Response (Key 1: Confirm, Key 2: Cancel, etc.)
-  const handleSimulateKeypress = async (
-    orderId: string,
-    key: '1' | '2' | '9' | 'unanswered' | 'busy'
-  ) => {
-    setIvrActionLoading(true);
-    try {
-      const res = await adminApi.simulateIvrKeypress(orderId, key);
-      if (res.success && res.order) {
-        const updated = res.order;
-        setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
-        if (activeIvrOrder && activeIvrOrder.id === orderId) {
-          setActiveIvrOrder(updated);
-        }
-        if (key === '1') {
-          onShowToast(`✅ DTMF Key 1: Order #${orderId} Confirmed via IVR!`);
-        } else if (key === '2') {
-          onShowToast(`❌ DTMF Key 2: Order #${orderId} Cancelled via IVR.`);
-        } else if (key === '9') {
-          onShowToast(`📞 DTMF Key 9: Transferred to Support Extension.`);
-        } else {
-          onShowToast(`⚠️ Call ${key}: Auto-retry scheduled.`);
-        }
-      } else {
-        onShowToast(res.error || 'Failed to simulate keypress');
-      }
-    } catch {
-      onShowToast('Network error simulating IVR keypress');
-    } finally {
-      setIvrActionLoading(false);
     }
   };
 
@@ -469,9 +311,9 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
         ord.status,
         ord.payment_status || 'pending',
         ord.ivr_status || 'N/A',
-        ord.courier_dispatch?.provider || 'N/A',
-        ord.courier_dispatch?.tracking_id || 'N/A',
-        ord.courier_dispatch?.courier_status || 'pending',
+        (isRealCourierShipment(ord) && ord.courier_dispatch?.provider) || 'N/A',
+        (isRealCourierShipment(ord) && ord.courier_dispatch?.tracking_id) || 'N/A',
+        (isRealCourierShipment(ord) && ord.courier_dispatch?.courier_status) || 'not sent',
       ];
     });
 
@@ -607,7 +449,11 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                   const isImport = isOrderImport(ord) || activeTab === 'import';
                   const isWholesale = !isImport && (isOrderWholesale(ord) || activeTab === 'wholesale');
                   const isRetail = !isImport && !isWholesale;
-                  const isDispatched = Boolean(ord.courier_dispatch?.tracking_id);
+                  const hasOldReference = Boolean(ord.courier_dispatch?.tracking_id) && !isRealCourierShipment(ord);
+                  const canSendToCourier =
+                    canSendCourier &&
+                    !isRealCourierShipment(ord) &&
+                    ['ready_for_shipment', 'ready_for_bangladesh_delivery', 'shipped'].includes(ord.status);
 
                   return (
                     <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
@@ -754,19 +600,19 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                       <td className="py-3 px-4">
                         <div className="space-y-1">
                           {/* Courier status */}
-                          {isDispatched ? (
+                          {isRealCourierShipment(ord) ? (
                             <div>
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-[#008080] font-mono text-[10px] font-bold">
                                 <span>{ord.courier_dispatch?.provider?.toUpperCase()}:</span>
-                                <span>{ord.courier_dispatch?.tracking_id}</span>
+                                <span>{ord.courier_dispatch?.tracking_id || 'No number yet'}</span>
                               </span>
                               <div className="text-[9px] text-slate-400">
                                 Courier: <strong className="capitalize text-slate-700">{ord.courier_dispatch?.courier_status}</strong>
                               </div>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-slate-400 italic block">
-                              Courier: Not Dispatched
+                            <span className="text-[10px] text-slate-500 block">
+                              {hasOldReference ? 'Not sent (old test reference)' : 'Not sent to a courier'}
                             </span>
                           )}
                         </div>
@@ -829,21 +675,20 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
                             </select>
                           )}
 
-                          {/* Manual Override Button: Send To Courier Now */}
-                          {canEdit && (
+                          {canSendToCourier && (
                             <button
                               type="button"
-                              onClick={() => handleManualSendToCourier(ord)}
+                              onClick={() => handleSendToCourier(ord)}
                               disabled={processingId === ord.id}
                               className="px-2.5 py-1 text-xs font-bold bg-[#008080] hover:bg-[#006666] text-white rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                              title="Manually dispatch to courier immediately"
+                              title="Send this order to the courier"
                             >
                               {processingId === ord.id ? (
                                 <RefreshCw className="w-3 h-3 animate-spin" />
                               ) : (
                                 <Send className="w-3 h-3" />
                               )}
-                              <span>{isDispatched ? 'Re-send' : 'Send To Courier'}</span>
+                              <span>Send To Courier</span>
                             </button>
                           )}
                         </div>
@@ -865,217 +710,6 @@ export const OrderManagementView: React.FC<OrderManagementViewProps> = ({ onShow
           onPageSizeChange={ordersPagination.setPageSize}
         />
       </div>
-
-      {/* ORDER IVR VERIFICATION & KEYPRESS MODAL */}
-      {activeIvrOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-            {/* Modal Header */}
-            <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-teal-50 text-[#008080] border border-teal-200">
-                  <PhoneForwarded className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    IVR Call Verification Controller
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Order #{activeIvrOrder.id} · Customer: {activeIvrOrder.buyer_name}
-                  </p>
-                  {activeIvrOrder.customer_level_summary && (
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-                      <span className="px-2 py-0.5 rounded-full bg-teal-50 text-[#008080] border border-teal-200 font-bold">
-                        Level: {activeIvrOrder.customer_level_summary.level_label}
-                      </span>
-                      <span className="text-slate-600 font-medium">
-                        Completed Orders: <strong>{activeIvrOrder.customer_level_summary.completed_orders}</strong>
-                      </span>
-                      <span className="text-slate-600 font-medium">
-                        Total Purchase: <strong>৳{Math.round(activeIvrOrder.customer_level_summary.total_purchase).toLocaleString()}</strong>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveIvrOrder(null)}
-                className="p-1.5 rounded-xl hover:bg-slate-200 text-slate-500 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-5 text-xs">
-              {/* Call Details Card */}
-              <div className="p-4 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700">IVR Verification State:</span>
-                  <span
-                    className={`font-mono font-bold text-[11px] px-2.5 py-0.5 rounded-full ${
-                      activeIvrOrder.ivr_status === 'manual_review_needed'
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300 font-black animate-pulse'
-                        : activeIvrOrder.ivr_status === 'confirmed'
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 font-black'
-                        : activeIvrOrder.ivr_status === 'cancelled'
-                        ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                        : activeIvrOrder.ivr_status === 'calling'
-                        ? 'bg-blue-100 text-blue-800 border border-blue-300 animate-pulse'
-                        : 'bg-amber-50 text-amber-800 border border-amber-200'
-                    }`}
-                  >
-                    {(activeIvrOrder.ivr_status || 'READY').replace(/_/g, ' ').toUpperCase()}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 text-[11px] text-slate-600">
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Recipient Phone</span>
-                    <span className="font-mono font-semibold text-slate-900">
-                      {activeIvrOrder.buyer_phone || '+880 1711-234567'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Call Attempts</span>
-                    <span className="font-mono font-semibold text-slate-900">
-                      {activeIvrOrder.ivr_attempts || 0} / 3 Attempts
-                    </span>
-                  </div>
-                  {activeIvrOrder.ivr_last_call && (
-                    <div>
-                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Last Call Sent</span>
-                      <span className="font-mono text-slate-700">
-                        {new Date(activeIvrOrder.ivr_last_call).toLocaleTimeString()}
-                      </span>
-                    </div>
-                  )}
-                  {activeIvrOrder.ivr_next_retry && (
-                    <div>
-                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Next Auto-Retry</span>
-                      <span className="font-mono text-amber-700 font-bold">
-                        {new Date(activeIvrOrder.ivr_next_retry).toLocaleTimeString()}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {activeIvrOrder.ivr_notes && (
-                  <div className="p-2.5 bg-white rounded-xl border border-slate-200 text-[11px] text-slate-700 font-medium">
-                    <span className="font-bold text-slate-900 block mb-0.5 text-[10px] uppercase tracking-wider">
-                      Gateway Log / Notes:
-                    </span>
-                    {activeIvrOrder.ivr_notes}
-                  </div>
-                )}
-
-                {activeIvrOrder.cancellation_reason && (
-                  <div className="p-2.5 bg-rose-50 border border-rose-200 text-[11px] text-rose-800 rounded-xl font-medium">
-                    <span className="font-bold text-rose-900 block mb-0.5">Cancellation Reason:</span>
-                    {activeIvrOrder.cancellation_reason}
-                  </div>
-                )}
-              </div>
-
-              {canControlIvr && (
-                <>
-                  {/* Action 1: Dispatch Outbound Call */}
-                  <div className="space-y-2">
-                    <span className="font-bold text-slate-800 block text-xs">
-                      1. Dispatch Outbound Call via PBX Trunk:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleDispatchOrderIvrCall(activeIvrOrder.id, activeIvrOrder.buyer_phone)
-                      }
-                      disabled={ivrActionLoading}
-                      className="w-full py-2.5 px-4 bg-[#008080] hover:bg-[#006666] text-white font-bold rounded-xl flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 transition-all"
-                    >
-                      {ivrActionLoading ? (
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <PhoneOutgoing className="w-4 h-4" />
-                      )}
-                      <span>Dispatch Outbound IVR Call to {activeIvrOrder.buyer_phone || 'Customer'}</span>
-                    </button>
-                  </div>
-
-                  {/* Action 2: Simulate Keypress / Webhook Callback */}
-                  <div className="p-4 bg-amber-50/70 border border-amber-200/80 rounded-2xl space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-amber-950 flex items-center gap-1.5">
-                        <Radio className="w-3.5 h-3.5 text-amber-700" />
-                        2. Webhook Callback & DTMF Keypress Simulator:
-                      </span>
-                      <span className="text-[10px] text-amber-800 font-semibold">
-                        Test Live Verification
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleSimulateKeypress(activeIvrOrder.id, '1')}
-                        disabled={ivrActionLoading}
-                        className="p-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Press 1: Confirm Order</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleSimulateKeypress(activeIvrOrder.id, '2')}
-                        disabled={ivrActionLoading}
-                        className="p-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>Press 2: Cancel Order</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleSimulateKeypress(activeIvrOrder.id, '9')}
-                        disabled={ivrActionLoading}
-                        className="p-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
-                      >
-                        <PhoneCall className="w-3.5 h-3.5" />
-                        <span>Press 9: Transfer Support</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleSimulateKeypress(activeIvrOrder.id, 'unanswered')}
-                        disabled={ivrActionLoading}
-                        className="p-2.5 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl text-center text-xs cursor-pointer disabled:opacity-50 transition-colors shadow-2xs flex items-center justify-center gap-1.5"
-                      >
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>No Answer / Auto-Retry</span>
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 font-mono">
-                Order Status: <strong className="text-slate-800 uppercase">{activeIvrOrder.status}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveIvrOrder(null)}
-                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold rounded-xl text-xs cursor-pointer transition-colors"
-              >
-                Close Window
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* FULL INVOICE VIEW MODAL */}
       {activeInvoiceOrder && (

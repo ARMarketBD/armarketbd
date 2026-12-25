@@ -113,11 +113,10 @@ export const PopularCategories: React.FC<PopularCategoriesProps> = ({
     };
     syncCategoryBanners();
     window.addEventListener(SLIDERS_UPDATED_EVENT, syncCategoryBanners);
-    window.addEventListener('storage', syncCategoryBanners);
+    void sliderService.load();
 
     return () => {
       window.removeEventListener(SLIDERS_UPDATED_EVENT, syncCategoryBanners);
-      window.removeEventListener('storage', syncCategoryBanners);
     };
   }, []);
 

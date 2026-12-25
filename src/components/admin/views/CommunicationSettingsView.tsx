@@ -34,6 +34,7 @@ interface CommunicationSettingsViewProps {
 const SMS_PROVIDERS = [
   { value: 'ssl_wireless', label: 'SSL Wireless', hint: 'Bangladesh enterprise SMS gateway (JSON token API).' },
   { value: 'bulksmsbd', label: 'BulkSMSBD', hint: 'BulkSMSBD API (api_key + senderid).' },
+  { value: 'mimsms', label: 'MiMSMS', hint: 'MiMSMS API. Needs your username, API key and registered Sender ID.' },
   { value: 'twilio', label: 'Twilio', hint: 'Global SMS API (Account SID as API Key + Auth Token as Secret).' },
   { value: 'custom_http', label: 'Custom HTTP API', hint: 'Generic JSON POST SMS gateway endpoint.' },
 ] as const;
@@ -47,11 +48,11 @@ const EMAIL_PROVIDERS = [
 
 function StatusBadge({ status }: { status?: string }) {
   const s = String(status || 'disconnected').toLowerCase();
-  if (s === 'connected' || s === 'sent') {
+  if (s === 'connected' || s === 'sent' || s === 'delivered') {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
         <CheckCircle2 className="w-3 h-3" />
-        {s === 'sent' ? 'Sent' : 'Connected'}
+        {s === 'delivered' ? 'Delivered' : s === 'sent' ? 'Sent' : 'Connected'}
       </span>
     );
   }
@@ -63,11 +64,18 @@ function StatusBadge({ status }: { status?: string }) {
       </span>
     );
   }
-  if (s === 'error' || s === 'failed' || s === 'permanent_failure') {
+  if (s === 'waiting' || s === 'unconfirmed') {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+        {s === 'waiting' ? 'Waiting for report' : 'No report'}
+      </span>
+    );
+  }
+  if (s === 'error' || s === 'failed' || s === 'permanent_failure' || s === 'undelivered') {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
         <AlertCircle className="w-3 h-3" />
-        {s === 'permanent_failure' ? 'Permanent Failure' : s === 'failed' ? 'Failed' : 'Error'}
+        {s === 'undelivered' ? 'Not delivered' : s === 'permanent_failure' ? 'Permanent Failure' : s === 'failed' ? 'Failed' : 'Error'}
       </span>
     );
   }
@@ -104,7 +112,10 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
   });
 
   // SMS Form State (write-only secrets stay blank unless changing)
-  const [smsProvider, setSmsProvider] = useState<'ssl_wireless' | 'bulksmsbd' | 'twilio' | 'custom_http'>('ssl_wireless');
+  const [smsProvider, setSmsProvider] = useState<CommunicationSettingsMasked['sms_provider']>('ssl_wireless');
+  const [smsUsername, setSmsUsername] = useState('');
+  const [smsOrderUpdates, setSmsOrderUpdates] = useState(false);
+  const [smsBalanceLoading, setSmsBalanceLoading] = useState(false);
   const [smsApiUrl, setSmsApiUrl] = useState('');
   const [smsApiKeyInput, setSmsApiKeyInput] = useState('');
   const [smsApiSecretInput, setSmsApiSecretInput] = useState('');
@@ -153,6 +164,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
     setSettings(s);
     setSmsProvider(s.sms_provider);
     setSmsApiUrl(s.sms_api_url || '');
+    setSmsUsername(s.sms_username || '');
+    setSmsOrderUpdates(Boolean(s.sms_order_updates_enabled));
     setSmsSenderId(s.sms_sender_id || '');
     setSmsEnabled(Boolean(s.sms_enabled));
     setSmsSandboxMode(Boolean(s.sms_sandbox_mode));
@@ -231,15 +244,32 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
     }
   };
 
+  /** Names the MiMSMS fields that are still empty, or returns an empty string. */
+  const missingMimsmsFields = (values: { username: string; hasKey: boolean; senderId: string }) =>
+    [!values.username && 'Username', !values.hasKey && 'API Key', !values.senderId && 'Sender ID'].filter(Boolean).join(', ');
+
   const handleSaveSms = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
+    if (smsProvider === 'mimsms' && smsEnabled) {
+      const missing = missingMimsmsFields({
+        username: smsUsername.trim(),
+        hasKey: Boolean(smsApiKeyInput.trim() || settings?.has_sms_api_key),
+        senderId: smsSenderId.trim(),
+      });
+      if (missing) {
+        onShowToast(`Fill in these MiMSMS fields first: ${missing}.`);
+        return;
+      }
+    }
     setSmsSaving(true);
     setSmsTestBanner(null);
     const payload: Record<string, any> = {
       sms_enabled: smsEnabled,
       sms_provider: smsProvider,
       sms_api_url: smsApiUrl.trim(),
+      sms_username: smsUsername.trim(),
+      sms_order_updates_enabled: smsOrderUpdates,
       sms_sender_id: smsSenderId.trim(),
       sms_sandbox_mode: smsSandboxMode,
     };
@@ -265,8 +295,28 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
     }
   };
 
+  const handleRefreshBalance = async () => {
+    setSmsBalanceLoading(true);
+    const res = await adminApi.refreshSmsBalance();
+    setSmsBalanceLoading(false);
+    if (res.settings) setSettings(res.settings);
+    onShowToast(res.success ? 'SMS balance updated.' : res.error || 'Failed to check the SMS balance.');
+  };
+
   const handleTestSms = async () => {
     if (!canEdit) return;
+    // The test uses the saved settings, not unsaved changes in the form.
+    if (settings?.sms_provider === 'mimsms' && !settings.sms_sandbox_mode) {
+      const missing = missingMimsmsFields({
+        username: settings.sms_username,
+        hasKey: settings.has_sms_api_key,
+        senderId: settings.sms_sender_id,
+      });
+      if (missing) {
+        setSmsTestBanner({ ok: false, text: `Save these MiMSMS fields first: ${missing}.` });
+        return;
+      }
+    }
     setSmsTesting(true);
     setSmsTestBanner(null);
     const res = await adminApi.testSmsConnection(smsTestPhone.trim());
@@ -431,6 +481,22 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                   </label>
                 </div>
 
+                <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                  <div>
+                    <div className="text-xs font-bold text-slate-800">Order Status SMS</div>
+                    <div className="text-[11px] text-slate-500">
+                      Text customers when an order is confirmed, shipped, delivered or cancelled. Each SMS uses credit.
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={smsOrderUpdates}
+                    disabled={!canEdit}
+                    onChange={(e) => setSmsOrderUpdates(e.target.checked)}
+                    className="w-4 h-4 accent-[#008080]"
+                  />
+                </label>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">SMS Provider</label>
                   <select
@@ -449,6 +515,34 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                     {SMS_PROVIDERS.find((p) => p.value === smsProvider)?.hint}
                   </p>
                 </div>
+
+                {smsProvider === 'mimsms' && (
+                  <>
+                    <div>
+                      <label htmlFor="mimsms-username" className="block text-xs font-bold text-slate-700 mb-1.5">
+                        MiMSMS Username
+                      </label>
+                      <input
+                        id="mimsms-username"
+                        type="text"
+                        autoComplete="off"
+                        value={smsUsername}
+                        disabled={!canEdit}
+                        onChange={(e) => setSmsUsername(e.target.value)}
+                        placeholder="The email you use to sign in to MiMSMS"
+                        className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#008080]"
+                      />
+                    </div>
+                    <div className="p-3.5 rounded-xl border border-teal-200 bg-teal-50 text-[11px] text-slate-700">
+                      <div className="font-bold text-slate-800 mb-1">Before you send, in your MiMSMS panel:</div>
+                      <ol className="list-decimal pl-4 space-y-0.5">
+                        <li>Create and activate an API key.</li>
+                        <li>Add this server&apos;s IP address and domain to the whitelist.</li>
+                        <li>Register your Sender ID and wait for approval.</li>
+                      </ol>
+                    </div>
+                  </>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -618,6 +712,36 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 </div>
               )}
             </div>
+
+            {settings?.sms_provider === 'mimsms' && (
+              <div className="pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+                <div className="flex justify-between">
+                  <span>SMS Balance:</span>
+                  <span className="font-bold text-slate-700 tabular-nums">{settings.sms_balance ?? 'Not checked'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Credit Expires:</span>
+                  <span className="tabular-nums">{settings.sms_balance_expires_at || 'Unknown'}</span>
+                </div>
+                {settings.sms_balance_checked_at && (
+                  <div className="flex justify-between">
+                    <span>Checked:</span>
+                    <span className="tabular-nums">{new Date(settings.sms_balance_checked_at).toLocaleString()}</span>
+                  </div>
+                )}
+                {canEdit && (
+                  <button
+                    type="button"
+                    disabled={smsBalanceLoading}
+                    onClick={handleRefreshBalance}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-60 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${smsBalanceLoading ? 'animate-spin' : ''}`} />
+                    <span>Refresh Balance</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1010,6 +1134,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                 <option value="otp_registration">Registration OTP</option>
                 <option value="otp_password_reset">Password Reset OTP</option>
                 <option value="order_status">Order Status</option>
+                <option value="order_placed">Order Placed</option>
+                <option value="order_payment">Order Payment</option>
                 <option value="seller_status">Seller Status</option>
                 <option value="connection_test">Connection Test</option>
               </select>
@@ -1021,6 +1147,10 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
               >
                 <option value="all">All Statuses</option>
                 <option value="sent">Sent</option>
+                <option value="waiting">Waiting for report</option>
+                <option value="delivered">Delivered</option>
+                <option value="undelivered">Not delivered</option>
+                <option value="unconfirmed">No report</option>
                 <option value="sandbox">Sandbox</option>
                 <option value="failed">Failed</option>
                 <option value="permanent_failure">Permanent Failure</option>

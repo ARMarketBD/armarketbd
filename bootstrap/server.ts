@@ -24,11 +24,8 @@ import { closeHealthySqlite } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
 import { PORT, FRONTEND_URL, APP_URL } from '../config/app';
 import { checkoutRateLimiter, csrfProtection } from '../app/Http/Middleware/security';
-import {
-  startIvrScheduler,
-  handleIvrCallback,
-  dispatchOutboundIvrCall,
-} from '../app/Services/ivrService';
+import { startIvrScheduler } from '../app/Services/ivrService';
+import { ivrWebhookRouter } from '../routes/ivrWebhookRoutes';
 import { imageDeliveryMiddleware } from '../app/Http/Middleware/imageDeliveryMiddleware';
 import { startImageQueueWorker } from '../app/Services/imageOptimizationService';
 import { startKycBackgroundService } from '../app/Services/kycImageService';
@@ -41,6 +38,8 @@ import {
   startNotificationQueueWorker,
   stopNotificationQueueWorker,
 } from '../app/Services/notificationQueueService';
+import { getCustomerShipments, startCourierWorker } from '../app/Services/courier/courierShipmentService';
+import { startMimsmsWorker } from '../app/Services/mimsmsService';
 import {
   getTrendingProducts,
   getTopRatedProducts,
@@ -568,6 +567,7 @@ async function startServer() {
             shipped_at: statusHistory.shipped_at,
             delivered_at: statusHistory.delivered_at,
           },
+          shipments: getCustomerShipments(matchedOrder.id),
           items: enrichedItems.map((item: any) => ({
             product_id: item.product_id,
             title: item.title || item.product_title || item.name,
@@ -584,41 +584,9 @@ async function startServer() {
   // Strict Mixed Cart & Advance Payment Checkout Endpoint with Rate Limiting & Strict Validation
   app.post('/api/checkout', checkoutRateLimiter, csrfProtection, handleCheckout);
 
-  // IVR callbacks require a high-entropy shared secret configured outside source control.
-  app.post('/api/ivr/callback', async (req, res) => {
-    const configuredSecret = Buffer.from(process.env.IVR_WEBHOOK_SECRET || '', 'utf8');
-    const suppliedSecret = Buffer.from(String(req.headers['x-ivr-webhook-secret'] || ''), 'utf8');
-    if (configuredSecret.length < 32 || suppliedSecret.length !== configuredSecret.length) {
-      res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
-      return;
-    }
-    if (!crypto.timingSafeEqual(configuredSecret, suppliedSecret)) {
-      res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
-      return;
-    }
-    try {
-      const result = await handleIvrCallback(req.body);
-      res.json(result);
-    } catch (err: any) {
-      console.error('Error in IVR webhook callback:', err);
-      res.status(500).json({ success: false, error: 'Failed to process IVR webhook event.' });
-    }
-  });
+  // Calling provider webhook. Requires the shared secret from IVR_WEBHOOK_SECRET.
+  app.use('/api/ivr', ivrWebhookRouter);
 
-  app.get('/api/ivr/callback', (_req, res) => {
-    res.json({
-      status: 'active',
-      service: 'AR Market BD PBX Gateway Webhook Listener',
-      supported_events: ['dtmf_keypress', 'call_completed', 'no_answer', 'busy', 'failed'],
-      dtmf_actions: {
-        '1': 'Confirm Order',
-        '2': 'Cancel Order',
-        '9': 'Transfer to Support Extension',
-      },
-    });
-  });
-
-  // Health check endpoint
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'AR Market BD Auth API', timestamp: new Date().toISOString() });
   });
@@ -705,6 +673,10 @@ async function startServer() {
     startEmployeeSuspensionScheduler();
     // Start persistent SQLite background Email/SMS notification queue worker
     startNotificationQueueWorker();
+    // Start MiMSMS delivery report and balance checks
+    startMimsmsWorker();
+    // Start courier registrations, shipments, cancellations and tracking
+    startCourierWorker();
     // Start 15-minute Seller Automatic Deduction scheduler
     startSellerDeductionScheduler();
     // Start 30-second Market Feed poll expiry & notification worker

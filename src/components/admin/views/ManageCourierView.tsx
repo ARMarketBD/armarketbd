@@ -1,1031 +1,757 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Send,
-  Truck,
-  CheckCircle2,
-  AlertTriangle,
-  RotateCcw,
-  Save,
-  Zap,
-  Globe,
-  Store,
-  Layers,
-  Search,
-  Eye,
-  EyeOff,
-  Copy,
-  ExternalLink,
-  ShieldCheck,
-  Check,
-  RefreshCw,
-  Building2,
-  Clock,
-  HelpCircle,
-  FileCode,
-  X,
-} from 'lucide-react';
-import {
-  courierService,
-  CourierSettings,
-  CourierProvider,
-  DEFAULT_COURIER_SETTINGS,
-} from '../../../services/courierService';
-import { adminApi, OrderRecord } from '../../../services/adminApi';
-import { INITIAL_DISTRICTS } from '../../../services/deliverySettings';
-import { usePublicLocations } from '../../../services/locationService';
-import { usePagination } from '../../../hooks/usePagination';
-import PaginationControl from '../../PaginationControl';
+import React, { useCallback, useEffect, useState } from 'react';
+import { RefreshCw, Truck } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import {
+  courierApi,
+  CourierSeller,
+  CourierSettingsView,
+  CourierShipmentView,
+  CourierThana,
+  PickupDetails,
+} from '../../../services/courierApi';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
+import { EMPTY_PICKUP, PickupDetailsForm } from '../../PickupDetailsForm';
+import PaginationControl from '../../PaginationControl';
 
-interface ManageCourierViewProps {
+interface ViewProps {
+  canEdit: boolean;
   onShowToast: (message: string) => void;
 }
 
-export const ManageCourierView: React.FC<ManageCourierViewProps> = ({ onShowToast }) => {
-  const { user } = useAuth();
-  const canCreate = hasModuleActionPermission(user, 'manage-courier', 'create');
-  const canEdit = hasModuleActionPermission(user, 'manage-courier', 'edit');
-  const { locations } = usePublicLocations();
-  const [settings, setSettings] = useState<CourierSettings>(courierService.getSettings());
-  const [isSaving, setIsSaving] = useState(false);
-  const [isTesting, setIsTesting] = useState(false);
-  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+const TABS = [
+  { key: 'shipments', label: 'Shipments' },
+  { key: 'sellers', label: 'Sellers' },
+  { key: 'thanas', label: 'Thana matching' },
+  { key: 'settings', label: 'Settings' },
+] as const;
+type TabKey = (typeof TABS)[number]['key'];
 
-  // Show/Hide Secrets
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [showApiSecret, setShowApiSecret] = useState(false);
+const inputClass =
+  'w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#008080] disabled:opacity-60';
+const primaryButton =
+  'px-4 py-2 rounded-xl bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold disabled:opacity-60 cursor-pointer';
+const plainButton =
+  'px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 disabled:opacity-60 cursor-pointer';
+const cardClass = 'bg-white rounded-2xl border border-slate-200 p-5 space-y-4';
 
-  // Orders and Dispatch Queue
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [loadingOrders, setLoadingOrders] = useState(true);
-  const [selectedOrderForPayload, setSelectedOrderForPayload] = useState<OrderRecord | null>(null);
-  const [processingOrderId, setProcessingOrderId] = useState<string | null>(null);
-  const courierPagination = usePagination({ totalItems: orders.length });
-  const paginatedOrders = courierPagination.paginateItems(orders);
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Waiting',
+  processing: 'Sending',
+  submitted: 'Waiting for pickup',
+  picked: 'Picked up',
+  in_transit: 'On the way',
+  out_for_delivery: 'Out for delivery',
+  on_hold: 'On hold',
+  delivered: 'Delivered',
+  partial: 'Partly delivered',
+  returned: 'Returned',
+  cancelled: 'Cancelled',
+  failed: 'Failed',
+  registered: 'Registered',
+  needs_code: 'Needs code',
+};
 
+function Status({ value }: { value: string }) {
+  const color = ['delivered', 'registered'].includes(value)
+    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    : ['failed', 'returned'].includes(value)
+      ? 'bg-rose-50 text-rose-700 border-rose-200'
+      : ['partial', 'needs_code', 'on_hold'].includes(value)
+        ? 'bg-amber-50 text-amber-800 border-amber-200'
+        : 'bg-slate-100 text-slate-700 border-slate-200';
+  return (
+    <span className={`inline-block px-2 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap ${color}`}>
+      {STATUS_LABELS[value] || value}
+    </span>
+  );
+}
+
+/** Runs an action, shows its result, and stops a second click while it runs. */
+function useAction(onShowToast: (message: string) => void) {
+  const [busy, setBusy] = useState(false);
+  const run = async (action: () => Promise<unknown>, success?: string): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(true);
+    try {
+      await action();
+      if (success) onShowToast(success);
+      return true;
+    } catch (err: any) {
+      onShowToast(err?.message || 'Something went wrong. Please try again.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, run };
+}
+
+/** A one-line input with a save button, for a value copied from the Paperfly panel. */
+function InlineValue({ label, busy, onSave }: { label: string; busy: boolean; onSave: (value: string) => void }) {
+  const [value, setValue] = useState('');
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim()) onSave(value.trim());
+      }}
+    >
+      <input aria-label={label} placeholder={label} value={value} onChange={(e) => setValue(e.target.value)} className={`${inputClass} min-w-32`} />
+      <button type="submit" disabled={busy || !value.trim()} className={plainButton}>
+        Save
+      </button>
+    </form>
+  );
+}
+
+function ReviewForm({ busy, onSave }: { busy: boolean; onSave: (outcome: string, note: string) => void }) {
+  const [outcome, setOutcome] = useState('');
+  const [note, setNote] = useState('');
+  return (
+    <form
+      className="flex flex-col gap-2 min-w-56"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(outcome, note);
+      }}
+    >
+      <select aria-label="Review result" required value={outcome} onChange={(e) => setOutcome(e.target.value)} className={inputClass}>
+        <option value="">Choose the result</option>
+        <option value="delivered">Count as delivered (release earnings)</option>
+        <option value="returned">Count as returned (no earnings)</option>
+      </select>
+      <input aria-label="Review note" required value={note} onChange={(e) => setNote(e.target.value)} placeholder="What happened?" className={inputClass} />
+      <button type="submit" disabled={busy} className={plainButton}>
+        Finish review
+      </button>
+    </form>
+  );
+}
+
+const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
+  const [status, setStatus] = useState('attention');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [data, setData] = useState<{ shipments: CourierShipmentView[]; total: number } | null>(null);
+  const [error, setError] = useState('');
+  const { busy, run } = useAction(onShowToast);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await courierApi.getShipments({ status, search, page, pageSize }));
+      setError('');
+    } catch (err: any) {
+      setError(err.message);
+    }
+  }, [status, search, page, pageSize]);
   useEffect(() => {
-    loadSettings();
-    loadOrders();
-  }, []);
+    const timer = setTimeout(() => void load(), 250);
+    return () => clearTimeout(timer);
+  }, [load]);
 
-  const loadSettings = () => {
-    setSettings(courierService.getSettings());
-  };
-
-  const loadOrders = async () => {
-    setLoadingOrders(true);
-    try {
-      const res = await adminApi.getOrders();
-      if (res.success && res.orders) {
-        setOrders(res.orders);
-      }
-    } catch {
-      // Fallback
-    } finally {
-      setLoadingOrders(false);
-    }
-  };
-
-  const handleSaveSettings = () => {
-    setIsSaving(true);
-    courierService.saveSettings(settings);
-    setTimeout(() => {
-      setIsSaving(false);
-      onShowToast('Courier API settings & automation rules saved successfully!');
-    }, 400);
-  };
-
-  const handleTestConnection = async () => {
-    setIsTesting(true);
-    setTestResult(null);
-
-    const activeProvider = settings.selected_provider;
-    const creds = settings.credentials[activeProvider];
-
-    setTimeout(() => {
-      setIsTesting(false);
-      if (!settings.is_enabled) {
-        setTestResult({
-          success: false,
-          message: 'Courier API integration is currently toggled OFF. Turn ON to enable live connectivity.',
-        });
-        onShowToast('Courier API is OFF.');
-        return;
-      }
-
-      if (!creds.api_key.trim() || !creds.merchant_id.trim()) {
-        setTestResult({
-          success: false,
-          message: `Missing API Key or Merchant ID for ${activeProvider.toUpperCase()}. Please complete all credentials.`,
-        });
-        onShowToast('Please provide valid API Key & Merchant ID.');
-        return;
-      }
-
-      setTestResult({
-        success: true,
-        message: `Successfully connected to ${activeProvider.toUpperCase()} Gateway API! Webhook & Dispatch endpoint verified.`,
-      });
-      onShowToast(`${activeProvider.toUpperCase()} connection test successful!`);
-    }, 800);
-  };
-
-  // Manual Override: "Send To Courier Now"
-  const handleManualSendToCourier = async (order: OrderRecord) => {
-    setProcessingOrderId(order.id);
-    try {
-      const dispatchRes = await courierService.dispatchOrder(order, true);
-      if (dispatchRes.success && dispatchRes.tracking_id) {
-        // Update local order status to 'shipped' with dispatch info
-        const updatedDispatch = {
-          provider: dispatchRes.provider,
-          tracking_id: dispatchRes.tracking_id,
-          consignment_id: dispatchRes.consignment_id,
-          dispatched_at: new Date().toISOString(),
-          courier_status: 'in_transit' as const,
-          pickup_requested: true,
-          raw_payload: dispatchRes.payload,
-          last_sync_at: new Date().toISOString(),
-        };
-
-        await adminApi.updateOrderStatus(order.id, 'shipped');
-
-        // Update in-memory orders
-        setOrders((prev) =>
-          prev.map((o) =>
-            o.id === order.id
-              ? {
-                  ...o,
-                  status: 'shipped',
-                  courier_dispatch: updatedDispatch,
-                }
-              : o
-          )
-        );
-
-        onShowToast(
-          `Dispatched Order ${order.id} to ${dispatchRes.provider.toUpperCase()}! Tracking ID: ${dispatchRes.tracking_id}`
-        );
-      } else {
-        onShowToast(dispatchRes.message || 'Failed to dispatch to courier');
-      }
-    } catch {
-      onShowToast('Network error dispatching order to courier');
-    } finally {
-      setProcessingOrderId(null);
-    }
-  };
-
-  // Sync courier status simulation
-  const handleSyncStatus = (order: OrderRecord) => {
-    if (!order.courier_dispatch?.tracking_id) {
-      onShowToast('This order has not been dispatched to courier yet.');
-      return;
-    }
-
-    const currentStatus = order.courier_dispatch.courier_status;
-    let nextStatus: 'pending' | 'in_transit' | 'delivered' | 'cancelled' = 'in_transit';
-    if (currentStatus === 'in_transit') nextStatus = 'delivered';
-    else if (currentStatus === 'pending') nextStatus = 'in_transit';
-
-    const syncRule = courierService.syncStatusMapping(nextStatus);
-
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === order.id
-          ? {
-              ...o,
-              status: syncRule.targetOrderStatus as any,
-              courier_dispatch: {
-                ...o.courier_dispatch!,
-                courier_status: nextStatus,
-                last_sync_at: new Date().toISOString(),
-              },
-            }
-          : o
-      )
-    );
-
-    onShowToast(`Synced status with Courier: ${nextStatus.toUpperCase()} (${syncRule.description})`);
-  };
-
-  const activeProvider = settings.selected_provider;
-  const currentCreds = settings.credentials[activeProvider];
-
-  const updateCreds = (field: keyof typeof currentCreds, val: string) => {
-    setSettings((prev) => ({
-      ...prev,
-      credentials: {
-        ...prev.credentials,
-        [activeProvider]: {
-          ...prev.credentials[activeProvider],
-          [field]: val,
-        },
-      },
-    }));
-  };
-
-  const updatePickup = (field: keyof typeof settings.pickup_info, val: string) => {
-    setSettings((prev) => ({
-      ...prev,
-      pickup_info: {
-        ...prev.pickup_info,
-        [field]: val,
-      },
-    }));
-  };
-
-  const updateRules = (field: keyof typeof settings.automation_rules, val: any) => {
-    setSettings((prev) => ({
-      ...prev,
-      automation_rules: {
-        ...prev.automation_rules,
-        [field]: val,
-      },
-    }));
+  const act = async (action: () => Promise<unknown>, success: string) => {
+    if (await run(action, success)) await load();
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-200 pb-16">
-      {/* 1. Header Row */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-[#008080]/10 text-[#008080] border border-[#008080]/20 mb-1.5">
-            <Send className="w-3.5 h-3.5" />
-            <span>Courier & Logistics Automation</span>
-          </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight font-display">
-            Manage Courier API & Order Flow Automation
-          </h1>
-          <p className="text-xs text-slate-500 max-w-2xl mt-1">
-            Configure multi-provider courier integrations (Steadfast, Pathao, Paperfly), manage automated pickup triggers, and oversee dispatch tracking.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={handleTestConnection}
-            disabled={isTesting}
-            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Zap className={`w-3.5 h-3.5 text-amber-600 ${isTesting ? 'animate-bounce' : ''}`} />
-            <span>{isTesting ? 'Testing API...' : 'Test Connection'}</span>
-          </button>
-
-          {canEdit && (
-            <button
-              type="button"
-              onClick={handleSaveSettings}
-              disabled={isSaving}
-              className="px-5 py-2.5 bg-[#008080] hover:bg-[#006666] text-white text-xs font-bold rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {isSaving ? <RotateCcw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>Save Settings</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Test Connection Result Alert */}
-      {testResult && (
-        <div
-          className={`p-4 rounded-2xl border text-xs flex items-center justify-between gap-3 shadow-xs ${
-            testResult.success
-              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border-rose-200'
-          }`}
+    <div className={cardClass}>
+      <div className="flex flex-wrap gap-3">
+        <input
+          aria-label="Search shipments"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Order ID or tracking number"
+          className={`${inputClass} sm:max-w-64`}
+        />
+        <select
+          aria-label="Shipment status"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+          className={`${inputClass} sm:max-w-52`}
         >
-          <div className="flex items-center gap-2.5">
-            {testResult.success ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+          <option value="attention">Needs attention</option>
+          <option value="">All shipments</option>
+          {['pending', 'submitted', 'picked', 'in_transit', 'out_for_delivery', 'on_hold', 'delivered', 'partial', 'returned', 'cancelled', 'failed'].map(
+            (value) => (
+              <option key={value} value={value}>
+                {STATUS_LABELS[value]}
+              </option>
+            )
+          )}
+        </select>
+        <button type="button" onClick={() => void load()} className={`${plainButton} inline-flex items-center gap-1.5`}>
+          <RefreshCw className="w-3.5 h-3.5" /> Refresh
+        </button>
+      </div>
+      {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
+      <div className="overflow-x-auto border border-slate-200 rounded-xl">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-600">
+            <tr>
+              {['Order', 'Seller', 'Tracking number', 'To collect', 'Status', 'Action'].map((title) => (
+                <th key={title} className="px-4 py-3 font-bold">
+                  {title}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data?.shipments.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  {status === 'attention' ? 'No shipment needs attention.' : 'No shipments found.'}
+                </td>
+              </tr>
             )}
-            <span className="font-semibold">{testResult.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setTestResult(null)}
-            className="text-xs font-bold hover:underline opacity-70 hover:opacity-100 cursor-pointer"
-          >
-            Dismiss
+            {data?.shipments.map((row) => (
+              <tr key={row.id} className="align-top">
+                <td className="px-4 py-3 font-mono font-bold text-slate-900">{row.order_id}</td>
+                <td className="px-4 py-3">
+                  {row.seller_name}
+                  <div className="text-slate-500">Pickup: {row.pickup_type === 'warehouse' ? 'AR Market warehouse' : 'seller'}</div>
+                </td>
+                <td className="px-4 py-3 font-mono">{row.tracking_number || '—'}</td>
+                <td className="px-4 py-3 tabular-nums">৳{row.cod_amount.toLocaleString()}</td>
+                <td className="px-4 py-3 space-y-1 max-w-64">
+                  <Status value={row.status} />
+                  {row.cancel_state === 'requested' && <div className="text-amber-800">Cancelling...</div>}
+                  {row.last_error && <div className="text-rose-700">{row.last_error}</div>}
+                  {row.review_status === 'resolved' && (
+                    <div className="text-slate-600">
+                      Reviewed as {row.review_outcome}: {row.review_note}
+                    </div>
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  {canEdit && row.review_status === 'pending' && (
+                    <ReviewForm
+                      busy={busy}
+                      onSave={(outcome, note) => void act(() => courierApi.reviewShipment(row.id, outcome, note), 'Review saved.')}
+                    />
+                  )}
+                  {canEdit && row.status === 'failed' && !row.cancel_state && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void act(() => courierApi.retryShipment(row.id), 'The shipment will be sent again.')}
+                      className={plainButton}
+                    >
+                      Send again
+                    </button>
+                  )}
+                  {canEdit && row.cancel_state === 'failed' && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void act(() => courierApi.retryCancel(row.id), 'The cancellation will be tried again.')}
+                      className={plainButton}
+                    >
+                      Cancel again
+                    </button>
+                  )}
+                  {canEdit && row.submitted_at && !row.tracking_number && row.status !== 'cancelled' && (
+                    <InlineValue
+                      label="Tracking number"
+                      busy={busy}
+                      onSave={(value) => void act(() => courierApi.setTrackingNumber(row.id, value), 'Tracking number saved.')}
+                    />
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <PaginationControl
+        page={page}
+        pageSize={pageSize}
+        totalItems={data?.total || 0}
+        totalPages={Math.max(1, Math.ceil((data?.total || 0) / pageSize))}
+        itemLabel="shipments"
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+      />
+    </div>
+  );
+};
+
+const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
+  const [status, setStatus] = useState('');
+  const [data, setData] = useState<Awaited<ReturnType<typeof courierApi.getSellers>> | null>(null);
+  const [editing, setEditing] = useState<{ sellerId: string; name: string; details: PickupDetails } | null>(null);
+  const [error, setError] = useState('');
+  const { busy, run } = useAction(onShowToast);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await courierApi.getSellers(status));
+      setError('');
+    } catch (err: any) {
+      setError(err.message);
+    }
+  }, [status]);
+  useEffect(() => void load(), [load]);
+
+  const act = async (action: () => Promise<unknown>, success: string) => {
+    if (await run(action, success)) await load();
+  };
+  const edit = (seller: CourierSeller) =>
+    setEditing({
+      sellerId: seller.seller_id,
+      name: seller.seller_name,
+      details: Object.fromEntries(
+        (Object.keys(EMPTY_PICKUP) as Array<keyof PickupDetails>).map((field) => [field, seller[field] || ''])
+      ) as unknown as PickupDetails,
+    });
+
+  if (editing) {
+    return (
+      <div className={cardClass}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-extrabold text-slate-900">Pickup details: {editing.name}</h2>
+          <button type="button" onClick={() => setEditing(null)} className={plainButton}>
+            Back
           </button>
+        </div>
+        <PickupDetailsForm
+          initial={editing.details}
+          onSave={async (details) => {
+            await courierApi.saveSellerPickup(editing.sellerId, details);
+            onShowToast('Pickup details saved.');
+            setEditing(null);
+            await load();
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className={cardClass}>
+      <select aria-label="Registration status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} sm:max-w-52`}>
+        <option value="">All sellers</option>
+        {['pending', 'registered', 'needs_code', 'failed'].map((value) => (
+          <option key={value} value={value}>
+            {STATUS_LABELS[value]}
+          </option>
+        ))}
+      </select>
+      {error && <p className="text-xs font-semibold text-rose-700">{error}</p>}
+      <div className="overflow-x-auto border border-slate-200 rounded-xl">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-600">
+            <tr>
+              {['Seller', 'Pickup', 'Merchant code', 'Status', 'Action'].map((title) => (
+                <th key={title} className="px-4 py-3 font-bold">
+                  {title}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data?.merchants.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                  No sellers found.
+                </td>
+              </tr>
+            )}
+            {data?.merchants.map((seller) => (
+              <tr key={seller.seller_id} className="align-top">
+                <td className="px-4 py-3 font-bold text-slate-900">{seller.seller_name}</td>
+                <td className="px-4 py-3 text-slate-600">
+                  {seller.pickup_address}, {seller.pickup_thana}, {seller.pickup_district}
+                </td>
+                <td className="px-4 py-3 font-mono">{seller.merchant_code || '—'}</td>
+                <td className="px-4 py-3 space-y-1 max-w-64">
+                  <Status value={seller.status} />
+                  {seller.status === 'pending' && seller.seller_status !== 'approved' && (
+                    <div className="text-slate-500">Waiting for seller approval</div>
+                  )}
+                  {seller.last_error && <div className="text-rose-700">{seller.last_error}</div>}
+                </td>
+                <td className="px-4 py-3">
+                  {canEdit && (
+                    <div className="flex flex-col items-start gap-2">
+                      <button type="button" onClick={() => edit(seller)} className={plainButton}>
+                        Edit pickup
+                      </button>
+                      {seller.status === 'failed' && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void act(() => courierApi.retrySeller(seller.seller_id), 'The registration will be tried again.')}
+                          className={plainButton}
+                        >
+                          Register again
+                        </button>
+                      )}
+                      {(seller.status === 'failed' || seller.status === 'needs_code') && (
+                        <InlineValue
+                          label="Merchant code"
+                          busy={busy}
+                          onSave={(value) => void act(() => courierApi.setSellerCode(seller.seller_id, value), 'Merchant code saved.')}
+                        />
+                      )}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!status && data && data.missing_details.length > 0 && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+          <p className="font-bold">Approved sellers without pickup details ({data.missing_details.length}):</p>
+          <ul className="flex flex-wrap gap-2">
+            {data.missing_details.map((seller) => (
+              <li key={seller.seller_id}>
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => setEditing({ sellerId: seller.seller_id, name: seller.seller_name, details: EMPTY_PICKUP })}
+                  className={plainButton}
+                >
+                  {seller.seller_name}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
+    </div>
+  );
+};
 
-      {/* 2. Master Toggle & Provider Selection Row */}
-      <fieldset disabled={!canEdit} className="space-y-8 disabled:opacity-80">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Master API Toggle Box */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div
-                className={`p-2.5 rounded-xl border ${
-                  settings.is_enabled ? 'bg-teal-50 border-teal-200 text-[#008080]' : 'bg-slate-100 border-slate-200 text-slate-400'
-                }`}
-              >
-                <Truck className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-sm text-slate-900">Courier API Master Gateway</h3>
-                <p className="text-[11px] text-slate-500">Live automated dispatch pipeline</p>
-              </div>
-            </div>
+const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
+  const [thanas, setThanas] = useState<CourierThana[]>([]);
+  const [areas, setAreas] = useState<Array<{ district: string; thana: string }>>([]);
+  const [text, setText] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const [search, setSearch] = useState('');
+  const { busy, run } = useAction(onShowToast);
 
-            {/* Switch */}
-            <button
-              type="button"
-              onClick={() => {
-                const updated = !settings.is_enabled;
-                setSettings((prev) => ({ ...prev, is_enabled: updated }));
-                onShowToast(
-                  updated
-                    ? 'Courier API turned ON! Automatic dispatch triggers enabled.'
-                    : 'Courier API turned OFF! All automatic dispatches paused.'
-                );
-              }}
-              className={`w-14 h-8 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out ${
-                settings.is_enabled ? 'bg-[#008080]' : 'bg-slate-300'
-              }`}
-            >
-              <div
-                className={`bg-white w-6 h-6 rounded-full shadow-md transform transition-transform duration-200 ease-in-out ${
-                  settings.is_enabled ? 'translate-x-6' : 'translate-x-0'
-                }`}
-              />
-            </button>
-          </div>
+  const load = async () => {
+    const data = await courierApi.getThanas();
+    setThanas(data.thanas);
+    setAreas(data.areas);
+  };
+  useEffect(() => {
+    void run(load);
+    // Load once when the tab opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-          <div
-            className={`p-3.5 rounded-xl border text-xs leading-relaxed ${
-              settings.is_enabled
-                ? 'bg-teal-50/70 border-teal-200 text-teal-900'
-                : 'bg-rose-50 border-rose-200 text-rose-900'
-            }`}
-          >
-            {settings.is_enabled ? (
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-bold">STATUS: ON (Live Automation Active)</span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-rose-500" />
-                <span className="font-bold">STATUS: OFF (Automation Paused)</span>
-              </div>
-            )}
-            <p className="mt-1 text-[11px] opacity-90">
-              {settings.is_enabled
-                ? 'Orders moving to "Ready For Shipment" (Retail/Wholesale) or "Ready For Bangladesh Delivery" (Import) automatically generate courier shipments.'
-                : 'No automatic API calls, pickup requests, or tracking synchronizations will be executed until turned ON.'}
+  const unmatched = thanas.filter((row) => !row.courier_thana).length;
+  const visible = thanas
+    .filter((row) => showAll || !row.courier_thana)
+    .filter((row) => `${row.district} ${row.thana}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .slice(0, 100);
+
+  return (
+    <div className="space-y-5">
+      {canEdit && (
+        <form
+          className={cardClass}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(async () => {
+              const { result } = await courierApi.importThanas(text);
+              setText('');
+              await load();
+              onShowToast(`Imported ${result.imported} thanas. ${result.unmatched} of ours still need a match.`);
+            });
+          }}
+        >
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">Import Paperfly&apos;s thana list</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Paste one &quot;District, Thana&quot; pair on each line. This replaces the earlier list and keeps matches that are still valid.
             </p>
           </div>
+          <textarea
+            aria-label="Paperfly thana list"
+            rows={5}
+            required
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={'Dhaka, Dhanmondi\nDhaka, Adabor'}
+            className={`${inputClass} font-mono`}
+          />
+          <button type="submit" disabled={busy} className={primaryButton}>
+            {busy ? 'Working...' : 'Import and match'}
+          </button>
+        </form>
+      )}
+      <div className={cardClass}>
+        <p className="text-xs font-semibold text-slate-700">
+          {areas.length === 0
+            ? 'Import the list first. Orders cannot be sent until thanas are matched.'
+            : `${thanas.length - unmatched} of ${thanas.length} thanas are matched.`}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <input aria-label="Search thanas" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className={`${inputClass} sm:max-w-64`} />
+          <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+            <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} className="accent-[#008080]" />
+            Show matched thanas too
+          </label>
         </div>
-
-        {/* Provider Selection (Radio Cards) */}
-        <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-[#008080]" />
-              <span>Select Active Courier Provider (Logistics Partner)</span>
-            </h3>
-            <span className="text-[11px] font-bold text-slate-400">
-              Active: <strong className="text-[#008080] capitalize">{activeProvider}</strong>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-            {[
-              {
-                id: 'steadfast' as CourierProvider,
-                name: 'Steadfast Courier',
-                badge: 'Recommended',
-                desc: 'Fastest 24h nationwide parcel delivery & direct API v1.',
-                color: 'border-emerald-300 bg-emerald-50/40 text-emerald-950',
-                activeRing: 'ring-2 ring-emerald-500 border-emerald-500',
-              },
-              {
-                id: 'pathao' as CourierProvider,
-                name: 'Pathao Courier',
-                badge: 'Hermes API v1',
-                desc: 'Extensive merchant hub pickup across 64 districts.',
-                color: 'border-rose-300 bg-rose-50/40 text-rose-950',
-                activeRing: 'ring-2 ring-rose-500 border-rose-500',
-              },
-              {
-                id: 'paperfly' as CourierProvider,
-                name: 'Paperfly Network',
-                badge: 'Doorstep Courier',
-                desc: 'Deep union-level doorstep delivery network.',
-                color: 'border-blue-300 bg-blue-50/40 text-blue-950',
-                activeRing: 'ring-2 ring-blue-500 border-blue-500',
-              },
-            ].map((prov) => (
-              <label
-                key={prov.id}
-                onClick={() => {
-                  if (!canEdit) return;
-                  setSettings((prev) => ({ ...prev, selected_provider: prov.id }));
-                }}
-                className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between ${canEdit ? 'cursor-pointer' : 'cursor-not-allowed'} ${
-                  activeProvider === prov.id ? prov.activeRing + ' shadow-xs bg-white' : 'border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-xs text-slate-900">{prov.name}</span>
-                    <input
-                      type="radio"
-                      name="courier_provider"
-                      checked={activeProvider === prov.id}
-                      onChange={() => {}}
-                      className="text-[#008080] focus:ring-[#008080]"
-                    />
-                  </div>
-                  <span className="inline-block text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                    {prov.badge}
-                  </span>
-                  <p className="text-[10px] text-slate-500 leading-tight pt-1">{prov.desc}</p>
-                </div>
-              </label>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 3. API Credentials & Pickup Information Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* API Credentials Box */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <Zap className="w-4 h-4 text-[#008080]" />
-              <span>API Credentials ({activeProvider.toUpperCase()})</span>
-            </h3>
-            <span className="text-[10px] font-mono text-slate-400">Sandbox / Production</span>
-          </div>
-
-          <div className="space-y-3 text-xs">
-            {/* API Base URL */}
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">API Base URL</label>
-              <input
-                type="text"
-                value={currentCreds.api_base_url}
-                onChange={(e) => updateCreds('api_base_url', e.target.value)}
-                placeholder="https://portal.steadfast.com.bd/api/v1"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-slate-800 bg-slate-50/50 focus:outline-none focus:border-[#008080]"
-              />
-            </div>
-
-            {/* API Key */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="font-bold text-slate-700">API Key / Client ID</label>
-                <button
-                  type="button"
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  className="text-[11px] text-[#008080] font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  {showApiKey ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                  <span>{showApiKey ? 'Hide' : 'Show'}</span>
-                </button>
-              </div>
-              <input
-                type={showApiKey ? 'text' : 'password'}
-                value={currentCreds.api_key}
-                onChange={(e) => updateCreds('api_key', e.target.value)}
-                placeholder="Enter provider API key"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
-              />
-            </div>
-
-            {/* API Secret */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="font-bold text-slate-700">API Secret Key</label>
-                <button
-                  type="button"
-                  onClick={() => setShowApiSecret(!showApiSecret)}
-                  className="text-[11px] text-[#008080] font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  {showApiSecret ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                  <span>{showApiSecret ? 'Hide' : 'Show'}</span>
-                </button>
-              </div>
-              <input
-                type={showApiSecret ? 'text' : 'password'}
-                value={currentCreds.api_secret}
-                onChange={(e) => updateCreds('api_secret', e.target.value)}
-                placeholder="Enter secret token"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
-              />
-            </div>
-
-            {/* Merchant ID & Store ID */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Merchant ID</label>
-                <input
-                  type="text"
-                  value={currentCreds.merchant_id}
-                  onChange={(e) => updateCreds('merchant_id', e.target.value)}
-                  placeholder="e.g. ARM-MERCHANT-8801"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Store / Hub ID</label>
-                <input
-                  type="text"
-                  value={currentCreds.store_id}
-                  onChange={(e) => updateCreds('store_id', e.target.value)}
-                  placeholder="e.g. ARM-STORE-CENTRAL"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Pickup Information Fields */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-              <Store className="w-4 h-4 text-[#008080]" />
-              <span>Default Warehouse Pickup Information</span>
-            </h3>
-            <span className="text-[10px] text-slate-400">Used for Courier Handover</span>
-          </div>
-
-          <div className="space-y-3 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Pickup Contact Name</label>
-                <input
-                  type="text"
-                  value={settings.pickup_info.contact_name}
-                  onChange={(e) => updatePickup('contact_name', e.target.value)}
-                  placeholder="AR Market Logistics"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Phone Number</label>
-                <input
-                  type="text"
-                  value={settings.pickup_info.phone_number}
-                  onChange={(e) => updatePickup('phone_number', e.target.value)}
-                  placeholder="+8801711000000"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Pickup Street Address</label>
-              <input
-                type="text"
-                value={settings.pickup_info.address}
-                onChange={(e) => updatePickup('address', e.target.value)}
-                placeholder="Plot 14, Road 3, Sector 7, Central Hub"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Area / Thana</label>
-                <input
-                  type="text"
-                  value={settings.pickup_info.area}
-                  onChange={(e) => updatePickup('area', e.target.value)}
-                  placeholder="Uttara / Tejgaon"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">District</label>
+        <ul className="divide-y divide-slate-100">
+          {visible.map((row) => {
+            const inDistrict = areas.filter((area) => area.district === (row.courier_district || row.district));
+            const options = inDistrict.length > 0 ? inDistrict : areas;
+            const value = row.courier_thana ? JSON.stringify({ district: row.courier_district, thana: row.courier_thana }) : '';
+            return (
+              <li key={row.thana_id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="font-semibold text-slate-800">
+                  {row.thana}, {row.district}
+                </span>
                 <select
-                  value={settings.pickup_info.district}
-                  onChange={(e) => updatePickup('district', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-800 bg-white focus:outline-none focus:border-[#008080]"
+                  aria-label={`Paperfly name for ${row.thana}, ${row.district}`}
+                  value={value}
+                  disabled={!canEdit || busy || areas.length === 0}
+                  onChange={(e) => {
+                    const area = JSON.parse(e.target.value);
+                    void run(async () => {
+                      await courierApi.matchThana(row.thana_id, area);
+                      await load();
+                    }, 'Match saved.');
+                  }}
+                  className={`${inputClass} sm:max-w-64`}
                 >
-                  {(locations.bdDistricts.length > 0 ? locations.bdDistricts : INITIAL_DISTRICTS).map((d) => (
-                    <option key={d.id} value={d.name}>
-                      {d.name}
+                  <option value="" disabled>
+                    No match
+                  </option>
+                  {options.map((area) => (
+                    <option key={`${area.district}|${area.thana}`} value={JSON.stringify({ district: area.district, thana: area.thana })}>
+                      {area.thana}, {area.district}
                     </option>
                   ))}
                 </select>
-              </div>
-            </div>
-          </div>
-        </div>
+              </li>
+            );
+          })}
+        </ul>
+        {visible.length === 100 && <p className="text-xs text-slate-500">Showing the first 100. Search to find others.</p>}
       </div>
+    </div>
+  );
+};
 
-      {/* 4. Auto Tracking & Retry Rules */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-          <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#008080]" />
-            <span>Auto Tracking & Retry Automation Rules</span>
-          </h3>
-          <span className="text-[10px] text-slate-400">Background Worker Config</span>
+const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
+  const [settings, setSettings] = useState<CourierSettingsView | null>(null);
+  const [changes, setChanges] = useState<Record<string, string>>({});
+  const [test, setTest] = useState<{ success: boolean; message: string } | null>(null);
+  const { busy, run } = useAction(onShowToast);
+
+  useEffect(() => {
+    void run(async () => setSettings((await courierApi.getSettings()).settings));
+    // Load once when the tab opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!settings) return <div className={cardClass}>{busy ? 'Loading...' : 'The settings could not be loaded.'}</div>;
+
+  const save = (values: Record<string, unknown>, message: string) =>
+    run(async () => {
+      setSettings((await courierApi.saveSettings(values)).settings);
+      setChanges({});
+      setTest(null);
+    }, message);
+  const field = (name: keyof CourierSettingsView, label: string, placeholder = '') => (
+    <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+      <span>{label}</span>
+      <input
+        value={changes[name] ?? String(settings[name] ?? '')}
+        onChange={(e) => setChanges((prev) => ({ ...prev, [name]: e.target.value }))}
+        placeholder={placeholder}
+        className={inputClass}
+      />
+    </label>
+  );
+  const secret = (name: 'username' | 'password' | 'api_key' | 'payout_account_number', label: string) => (
+    <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+      <span>{label}</span>
+      <input
+        type="password"
+        autoComplete="new-password"
+        value={changes[name] ?? ''}
+        onChange={(e) => setChanges((prev) => ({ ...prev, [name]: e.target.value }))}
+        placeholder={settings[`has_${name}`] ? `Saved (${settings[`${name}_masked`]}). Type to replace` : 'Not set'}
+        className={inputClass}
+      />
+    </label>
+  );
+  const hasChanges = Object.keys(changes).length > 0;
+
+  return (
+    <div className="space-y-5">
+      <div className={`${cardClass} sm:flex sm:items-center sm:justify-between sm:space-y-0 gap-4`}>
+        <div>
+          <h2 className="text-sm font-extrabold text-slate-900">Paperfly is {settings.is_enabled ? 'on' : 'off'}</h2>
+          <p className="text-xs text-slate-500 mt-1">
+            {settings.is_enabled
+              ? 'Orders are sent automatically when they are ready for delivery.'
+              : 'No orders are sent to Paperfly. Parcels already sent are not tracked while it is off.'}
+          </p>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-          {/* Rule 1: Generate Tracking Automatically */}
-          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
-            <div>
-              <span className="font-bold text-slate-800 block">Generate Tracking Automatically</span>
-              <span className="text-[11px] text-slate-500">Auto-assign tracking code on trigger</span>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.automation_rules.generate_tracking_automatically}
-              onChange={(e) => updateRules('generate_tracking_automatically', e.target.checked)}
-              className="w-4 h-4 text-[#008080] rounded focus:ring-[#008080] cursor-pointer"
-            />
-          </div>
-
-          {/* Rule 2: Auto Sync Status */}
-          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
-            <div>
-              <span className="font-bold text-slate-800 block">Auto Sync Status</span>
-              <span className="text-[11px] text-slate-500">Webhook & cron polling of deliveries</span>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.automation_rules.auto_sync_status}
-              onChange={(e) => updateRules('auto_sync_status', e.target.checked)}
-              className="w-4 h-4 text-[#008080] rounded focus:ring-[#008080] cursor-pointer"
-            />
-          </div>
-
-          {/* Rule 3: Retry Failed Requests */}
-          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
-            <div>
-              <span className="font-bold text-slate-800 block">Retry Failed Requests</span>
-              <span className="text-[11px] text-slate-500">Auto-requeue if courier API times out</span>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.automation_rules.retry_failed_requests}
-              onChange={(e) => updateRules('retry_failed_requests', e.target.checked)}
-              className="w-4 h-4 text-[#008080] rounded focus:ring-[#008080] cursor-pointer"
-            />
-          </div>
-
-          {/* Retry Attempts */}
-          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between">
-            <div>
-              <span className="font-bold text-slate-800 block">Retry Attempts</span>
-              <span className="text-[11px] text-slate-500">Max retry loops for dropped requests</span>
-            </div>
-            <div className="flex items-center gap-1 font-bold text-slate-900">
-              <input
-                type="number"
-                min="1"
-                max="10"
-                value={settings.automation_rules.retry_attempts}
-                onChange={(e) => updateRules('retry_attempts', Number(e.target.value))}
-                className="w-16 px-2 py-1 border border-slate-300 rounded-lg text-center bg-white"
-              />
-              <span className="text-[10px] text-slate-400">times</span>
-            </div>
-          </div>
-
-          {/* Retry Interval */}
-          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between sm:col-span-2 lg:col-span-2">
-            <div>
-              <span className="font-bold text-slate-800 block">Retry Interval</span>
-              <span className="text-[11px] text-slate-500">Time gap between retry attempts</span>
-            </div>
-            <div className="flex items-center gap-1 font-bold text-slate-900">
-              <input
-                type="number"
-                min="1"
-                max="60"
-                value={settings.automation_rules.retry_interval_minutes}
-                onChange={(e) => updateRules('retry_interval_minutes', Number(e.target.value))}
-                className="w-16 px-2 py-1 border border-slate-300 rounded-lg text-center bg-white"
-              />
-              <span className="text-[10px] text-slate-400">minutes</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      </fieldset>
-
-      {/* 5. Order Flow Automation & Trigger Rules Visualization */}
-      <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-lg space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-teal-400 font-extrabold text-xs uppercase tracking-wider">
-            <Zap className="w-4 h-4 text-teal-400" />
-            <span>Retargeted Order Flow & Courier API Trigger Architecture</span>
-          </div>
-          <span className="text-[10px] bg-teal-500/20 text-teal-300 border border-teal-500/30 px-2.5 py-0.5 rounded-full font-mono">
-            Zero Premature Dispatch Guarantee
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          {/* Retail & Wholesale Diagram */}
-          <div className="p-4 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-200 text-xs flex items-center gap-1.5">
-                <Store className="w-4 h-4 text-[#008080]" /> Retail & Wholesale Catalog Orders
-              </span>
-              <span className="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300 font-mono">
-                Standard BD Flow
-              </span>
-            </div>
-
-            <div className="text-[11px] space-y-1.5 text-slate-300">
-              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 text-slate-400">
-                <span className="font-bold text-rose-400">Inactive Statuses (API Sleeping):</span> Pending → Confirmed → Processing → Packing
-              </div>
-              <div className="p-2 rounded-lg bg-teal-950/60 border border-teal-500/40 text-teal-200 font-bold flex items-center gap-2">
-                <Zap className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                <span>Active Trigger: 'Ready For Shipment' ➔ Generates Courier Shipment & Tracking ID</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Import Diagram */}
-          <div className="p-4 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-200 text-xs flex items-center gap-1.5">
-                <Globe className="w-4 h-4 text-indigo-400" /> Direct Import Catalog Orders
-              </span>
-              <span className="text-[10px] bg-indigo-900/60 px-2 py-0.5 rounded text-indigo-300 font-mono">
-                Bonded Customs Flow
-              </span>
-            </div>
-
-            <div className="text-[11px] space-y-1.5 text-slate-300">
-              <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800 text-slate-400">
-                <span className="font-bold text-rose-400">Inactive Statuses:</span> Pending → Confirmed → Import Processing → Awaiting BD Shipment → Packing
-              </div>
-              <div className="p-2 rounded-lg bg-indigo-950/60 border border-indigo-500/40 text-indigo-200 font-bold flex items-center gap-2">
-                <Zap className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                <span>Active Trigger: 'Ready For Bangladesh Delivery' ➔ Local Courier Pickup Initiated</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Status Mapping Sync rule footer */}
-        <div className="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-400 gap-2">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-300">Status Mapping Rules:</span>
-            <span className="text-teal-300 font-mono">Shipped → Auto Tracking Sync</span>
-            <span>·</span>
-            <span className="text-emerald-300 font-mono">Delivered → Completed</span>
-            <span>·</span>
-            <span className="text-rose-300 font-mono">Cancelled → Stop Sync</span>
-          </div>
-          <span className="text-[10px] text-slate-500">Live Webhook Handler Ready</span>
-        </div>
-      </div>
-
-      {/* 6. Active Consignment & Orders Courier Queue */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden space-y-0">
-        <div className="p-5 border-b border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-              <Truck className="w-4 h-4 text-[#008080]" />
-              <span>Courier Dispatch Queue & Manual Override Console</span>
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Review orders, trigger manual courier push ("Send To Courier Now"), and inspect JSON payloads.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={loadOrders}
-            className="px-3.5 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingOrders ? 'animate-spin text-[#008080]' : ''}`} />
-            <span>Refresh Queue</span>
-          </button>
-        </div>
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/80 border-b border-slate-200 text-[11px] font-black uppercase text-slate-600 tracking-wider">
-              <tr>
-                <th className="py-3 px-4">Order ID</th>
-                <th className="py-3 px-4">Customer & Destination</th>
-                <th className="py-3 px-4">Items & Weight</th>
-                <th className="py-3 px-4">Order Status</th>
-                <th className="py-3 px-4">Courier Dispatch & Tracking</th>
-                <th className="py-3 px-4 text-right">Manual Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {orders.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400 font-semibold">
-                    No orders currently in courier dispatch queue.
-                  </td>
-                </tr>
-              ) : (
-                paginatedOrders.map((ord) => {
-                  const isImport =
-                    ord.order_segment === 'import' ||
-                    ord.items?.some((i: any) => i.segment === 'import' || i.originCountry);
-                  const isDispatched = Boolean(ord.courier_dispatch?.tracking_id);
-
-                  return (
-                    <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                        {ord.id}
-                        <span className="block text-[10px] text-slate-400 font-sans font-medium">
-                          ৳{ord.total_amount.toLocaleString()}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-800">{ord.buyer_name}</div>
-                        <div className="text-[10px] text-slate-500">
-                          {ord.buyer_district || 'Dhaka'} {ord.buyer_phone ? `· ${ord.buyer_phone}` : ''}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-4 text-slate-600 max-w-xs">
-                        <div className="font-medium text-slate-800 truncate">
-                          {ord.items?.map((i) => i.title).join(', ') || 'Item'}
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          Qty: {ord.items?.reduce((s, i) => s + i.quantity, 0) || 1} · Weight: {ord.total_weight_kg || 1.0} KG
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-4">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            ord.status === 'ready_for_shipment' || ord.status === 'ready_for_bangladesh_delivery'
-                              ? 'bg-teal-100 text-[#008080] border border-teal-300 font-black animate-pulse'
-                              : ord.status === 'shipped' || ord.status === 'delivered' || ord.status === 'completed'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                          }`}
-                        >
-                          {ord.status.replace(/_/g, ' ').toUpperCase()}
-                        </span>
-                        {isImport && (
-                          <span className="block text-[9px] font-bold text-indigo-600 mt-0.5">
-                            (Direct Import Flow)
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3 px-4">
-                        {isDispatched ? (
-                          <div className="space-y-0.5">
-                            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 border border-teal-200 text-[#008080] text-[10px] font-mono font-bold">
-                              <span>{ord.courier_dispatch?.provider?.toUpperCase()}:</span>
-                              <span>{ord.courier_dispatch?.tracking_id}</span>
-                            </div>
-                            <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                              <span>Status: <strong className="capitalize text-slate-700">{ord.courier_dispatch?.courier_status}</strong></span>
-                              {canEdit && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleSyncStatus(ord)}
-                                  className="text-[#008080] hover:underline font-bold cursor-pointer"
-                                  title="Sync with Courier Gateway"
-                                >
-                                  Sync
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 font-medium italic">
-                            Awaiting Dispatch Trigger
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Inspect Payload Button */}
-                          <button
-                            type="button"
-                            onClick={() => setSelectedOrderForPayload(ord)}
-                            className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                            title="Inspect JSON Payload"
-                          >
-                            <FileCode className="w-4 h-4" />
-                          </button>
-
-                          {/* Manual Override Button: Send To Courier Now */}
-                          {(canCreate || canEdit) && (
-                            <button
-                              type="button"
-                              onClick={() => handleManualSendToCourier(ord)}
-                              disabled={processingOrderId === ord.id}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                                isDispatched
-                                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                                  : 'bg-[#008080] hover:bg-[#006666] text-white shadow-xs'
-                              }`}
-                              title="Send order consignment directly to courier API right now"
-                            >
-                              {processingOrderId === ord.id ? (
-                                <RotateCcw className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Send className="w-3.5 h-3.5" />
-                              )}
-                              <span>{isDispatched ? 'Re-send' : 'Send To Courier Now'}</span>
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
+        {canEdit && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy || hasChanges}
+              onClick={() =>
+                void run(async () => {
+                  const data = await courierApi.testConnection();
+                  setTest(data.result);
+                  setSettings(data.settings);
                 })
-              )}
-            </tbody>
-          </table>
-        </div>
-        <PaginationControl
-          page={courierPagination.page}
-          totalPages={courierPagination.totalPages}
-          totalItems={courierPagination.totalItems}
-          pageSize={courierPagination.pageSize}
-          onPageChange={courierPagination.setPage}
-          onPageSizeChange={courierPagination.setPageSize}
-          itemLabel="orders"
-          hideWhenEmpty
-        />
+              }
+              className={plainButton}
+            >
+              Test connection
+            </button>
+            <button
+              type="button"
+              disabled={busy || hasChanges}
+              onClick={() =>
+                void save({ is_enabled: !settings.is_enabled }, settings.is_enabled ? 'Paperfly is off.' : 'Paperfly is on.')
+              }
+              className={primaryButton}
+            >
+              Turn {settings.is_enabled ? 'off' : 'on'}
+            </button>
+          </div>
+        )}
       </div>
-
-      {/* JSON Payload Inspector Modal */}
-      {selectedOrderForPayload && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                <FileCode className="w-4 h-4 text-[#008080]" />
-                <span>
-                  Courier API Payload Inspector - Order #{selectedOrderForPayload.id} (
-                  {activeProvider.toUpperCase()})
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedOrderForPayload(null)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto flex-1 font-mono text-[11px] bg-slate-950 text-teal-300">
-              <pre className="whitespace-pre-wrap leading-relaxed">
-                {JSON.stringify(
-                  courierService.buildCourierPayload(selectedOrderForPayload, settings),
-                  null,
-                  2
-                )}
-              </pre>
-            </div>
-
-            <div className="p-3 bg-slate-100 border-t border-slate-200 flex items-center justify-between text-xs">
-              <span className="text-[11px] text-slate-500">
-                Verified JSON payload format for {activeProvider.toUpperCase()} Gateway
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(
-                    JSON.stringify(
-                      courierService.buildCourierPayload(selectedOrderForPayload, settings),
-                      null,
-                      2
-                    )
-                  );
-                  onShowToast('Copied JSON payload to clipboard!');
-                }}
-                className="px-3 py-1 bg-white hover:bg-slate-200 text-slate-800 font-bold rounded-lg border border-slate-300 transition-colors flex items-center gap-1 cursor-pointer"
-              >
-                <Copy className="w-3 h-3" />
-                <span>Copy JSON</span>
-              </button>
+      {test && (
+        <p
+          role="status"
+          className={`p-3 rounded-xl border text-xs font-semibold ${
+            test.success ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          {test.message}
+        </p>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(changes, 'Courier settings saved.');
+        }}
+      >
+        <fieldset disabled={!canEdit} className="space-y-5">
+          <div className={cardClass}>
+            <h2 className="text-sm font-extrabold text-slate-900">Paperfly account</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {secret('username', 'Panel username')}
+              {secret('password', 'Panel password')}
+              {secret('api_key', 'API key (Paperflykey)')}
+              {field('merchant_code', 'AR Market merchant code', 'M-1-0000')}
+              {field('api_base_url', 'API address')}
             </div>
           </div>
-        </div>
-      )}
+          <div className={cardClass}>
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">Payout account</h2>
+              <p className="text-xs text-slate-500 mt-1">Paperfly pays the collected cash here. Every seller is registered with this account.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="block text-xs font-bold text-slate-700 space-y-1.5">
+                <span>Payout method</span>
+                <select
+                  value={changes.payout_mode ?? settings.payout_mode}
+                  onChange={(e) => setChanges((prev) => ({ ...prev, payout_mode: e.target.value }))}
+                  className={inputClass}
+                >
+                  <option value="">Choose a method</option>
+                  <option value="beftn">Bank transfer (BEFTN)</option>
+                  <option value="cash">Cash</option>
+                  <option value="bkash">bKash</option>
+                  <option value="rocket">Rocket</option>
+                  <option value="nagad">Nagad</option>
+                </select>
+              </label>
+              {field('payout_account_name', 'Account name')}
+              {secret('payout_account_number', 'Account number')}
+              {field('payout_bank_name', 'Bank name')}
+              {field('payout_bank_branch', 'Branch')}
+              {field('payout_routing_number', 'Routing number')}
+            </div>
+          </div>
+          <div className={cardClass}>
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-900">Warehouse pickup for imports</h2>
+              <p className="text-xs text-slate-500 mt-1">Leave the address empty to use the address registered with Paperfly.</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {field('warehouse_contact_name', 'Contact name')}
+              {field('warehouse_phone', 'Phone number', '01712345678')}
+              {field('warehouse_address', 'Address')}
+              {field('warehouse_district', 'District', 'Dhaka')}
+              {field('warehouse_thana', 'Thana')}
+            </div>
+          </div>
+          {canEdit && (
+            <button type="submit" disabled={busy || !hasChanges} className={primaryButton}>
+              Save settings
+            </button>
+          )}
+        </fieldset>
+      </form>
+    </div>
+  );
+};
+
+export const ManageCourierView: React.FC<{ onShowToast: (message: string) => void }> = ({ onShowToast }) => {
+  const { user } = useAuth();
+  const canEdit = hasModuleActionPermission(user, 'manage-courier', 'edit');
+  const [tab, setTab] = useState<TabKey>('shipments');
+
+  useEffect(() => {
+    // Earlier versions kept courier keys in the browser.
+    localStorage.removeItem('armarket_courier_settings_v1');
+  }, []);
+
+  const Tab = { shipments: ShipmentsTab, sellers: SellersTab, thanas: ThanasTab, settings: SettingsTab }[tab];
+  return (
+    <div className="space-y-5 pb-16">
+      <div>
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+          <Truck className="w-6 h-6 text-[#008080]" />
+          Manage Courier
+        </h1>
+        <p className="text-xs text-slate-500 mt-1">Send orders with Paperfly and follow every parcel.</p>
+      </div>
+      <div role="tablist" aria-label="Courier sections" className="flex gap-2 overflow-x-auto">
+        {TABS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.key}
+            onClick={() => setTab(item.key)}
+            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
+              tab === item.key ? 'bg-[#008080] text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <Tab canEdit={canEdit} onShowToast={onShowToast} />
     </div>
   );
 };
