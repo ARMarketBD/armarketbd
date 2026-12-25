@@ -3,7 +3,9 @@ import { getTableName } from 'drizzle-orm';
 
 type TableSchema = Record<string, any>;
 
-const loadDriver = (specifier: string) => import(specifier);\n\nasync function openApplicationDatabase() {
+const loadDriver = (specifier: string) => import(specifier);
+
+async function openApplicationDatabase() {
   const driver = process.env.DB_CONNECTION ?? 'sqlite';
 
   if (driver === 'sqlite') {
@@ -84,7 +86,8 @@ describe(`application schema query coverage: ${process.env.DB_CONNECTION ?? 'sql
         }
       }
 
-      expect(failures, failures.join('\n')).toEqual([]);
+      expect(failures, failures.join('
+')).toEqual([]);
     } finally {
       await runtime.close();
     }
