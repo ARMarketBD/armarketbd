@@ -12,11 +12,19 @@ services:
       APP_PORT: "3000"
       APP_URL: http://localhost:3000
       WEB_URL: http://localhost:3000
-      DB_CONNECTION: sqlite
+      DB_CONNECTION: ${DB_CONNECTION:-sqlite}
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_DATABASE: ${DB_DATABASE:-armarket}
+      DB_USERNAME: ${DB_USERNAME:-armarket}
+      DB_PASSWORD: ${DB_PASSWORD:-local-docker-only-change-this-password}
+      SELF_HOSTED_POSTGRES: ${SELF_HOSTED_POSTGRES:-false}
+      PGDATA: /var/lib/postgresql/data/pgdata
       DATA_DIR: /app/storage/data
       JWT_SECRET: ${JWT_SECRET:-local-docker-only-change-this-secret-before-production}
     volumes:
       - armarket-storage:/app/storage
+      - armarket-postgres:/var/lib/postgresql/data
     healthcheck:
       test:
         - CMD
@@ -30,3 +38,4 @@ services:
 
 volumes:
   armarket-storage:
+  armarket-postgres:
