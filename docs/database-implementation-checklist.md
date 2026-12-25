@@ -1,6 +1,6 @@
 # Multi-database runtime implementation
 
-This checklist tracks the implementation work after the database architecture decision. It is separate from the architecture proposal: an item is complete only after its code and tests are present.
+This checklist tracks the implementation work after the database architecture decision. An item is complete only after its code and tests are present.
 
 ## Required architecture
 
@@ -11,9 +11,22 @@ This checklist tracks the implementation work after the database architecture de
 - [ ] Keep dialect-specific schema builders and migrations isolated.
 - [ ] Keep native driver connections out of repositories and services.
 
+## Baseline audit (completed)
+
+The current `main` baseline was inspected before changing runtime behavior:
+
+- `app/Models/schema.ts`: 65 `sqliteTable()` declarations; the file imports `drizzle-orm/sqlite-core`.
+- `database/drizzle.ts`: opens `node:sqlite` using `DatabaseSync`, configures SQLite PRAGMAs, and runs SQLite-specific integrity/recovery SQL.
+- `app/Repositories/db.ts`: 5,643 lines; 37 direct `sqlite.prepare()` calls, 15 direct `sqlite.exec()` calls, and 78 synchronous method declarations matching the repository-method audit.
+- The repository imports the SQLite connection and helper functions directly; it does not currently use `drizzleDb` for its query operations.
+- `database/connection.ts` correctly rejects MySQL/PostgreSQL at runtime today. This guard must remain until their schemas, repositories, and migrations are actually usable.
+- CI currently runs one SQLite-only job and installs with `bun install --frozen-lockfile`.
+
+These findings are the migration baseline, not claims of multi-database support. The repository has not yet been converted.
+
 ## Implementation sequence
 
-- [ ] Inventory all direct SQLite imports, synchronous statements, SQLite-only SQL, and schema dependencies.
+- [x] Inventory the current SQLite runtime, repository call sites, schema dependencies, and CI baseline.
 - [ ] Add and lock the PostgreSQL and MySQL drivers; retain the existing SQLite driver.
 - [ ] Define aligned SQLite, PostgreSQL, and MySQL Drizzle schemas.
 - [ ] Establish versioned migrations for all three dialects.
@@ -28,7 +41,7 @@ This checklist tracks the implementation work after the database architecture de
 ## Acceptance criteria
 
 - [ ] No application repository or service directly imports a native database driver.
-- [ ] No production code path depends on synchronous node:sqlite.
+- [ ] No production code path depends on synchronous `node:sqlite`.
 - [ ] The same repository contract tests pass on SQLite, PostgreSQL, and MySQL.
 - [ ] Existing SQLite data and behavior are preserved.
 - [ ] Fresh installations can be provisioned from migrations and explicit seeders.
