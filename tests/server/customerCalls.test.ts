@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -15,6 +16,7 @@ import {
   triggerTestCall,
 } from '../../app/Services/ivrService';
 import { tokenService } from '../../app/Services/tokenService';
+import { PLATFORM_SETTINGS_FILE } from '../../config/paths';
 import { adminRouter } from '../../routes/adminRoutes';
 import { ivrWebhookRouter } from '../../routes/ivrWebhookRoutes';
 
@@ -325,6 +327,38 @@ describe('settings, webhook and permissions', () => {
     expect((await request('GET', path, as(calling))).status).toBe(200);
     const unsafe = await request('POST', path, as(calling), { section: 'ipNumberApi', data: { gatewayUrl: 'http://x.example.com' } });
     expect(unsafe.status).toBe(400);
+  });
+
+  it('does not let calling staff change other settings, or other staff change calling settings indirectly', async () => {
+    const calling = addUser('admin', { admin_type: 'employee', permissions: ['module:ip-number-api:edit'] });
+    const categories = addUser('admin', { admin_type: 'employee', permissions: ['module:category:edit'] });
+    const path = '/api/admin/platform-settings';
+    const advancePayment = { accountsInfo: { bkashNumber: '01999999999' } };
+    const both = { ipNumberApi: { maxRetries: 2 }, advancePayment };
+    expect((await request('POST', path, as(calling), { data: both })).status).toBe(403);
+    expect((await request('POST', path, as(calling), { section: 'advancePayment', data: { ...advancePayment, ipNumberApi: {} } })).status).toBe(403);
+    expect((await request('POST', path, as(categories), { section: ['ipNumberApi'], data: { gatewayUrl: 'https://evil.example.com' } })).status).toBe(403);
+    expect((await request('POST', path, as(categories), { data: { ipNumberApi: null } })).status).toBe(403);
+    expect((await request('POST', path, as(calling), { data: { ipNumberApi: { maxRetries: 2 } } })).status).toBe(200);
+    expect(getIvrSettings()).toMatchObject({ gatewayUrl: 'https://calls.example.com/v1', apiAuthKey: KEY });
+  });
+
+  it('does not keep a refused key in the settings file', async () => {
+    const owner = addUser('admin', { admin_type: 'super_admin' });
+    const path = '/api/admin/platform-settings';
+    const refused = { gatewayUrl: 'http://x.example.com', apiAuthKey: 'refused-plain-key-123456' };
+    expect((await request('POST', path, as(owner), { data: { ipNumberApi: refused } })).status).toBe(400);
+    expect((await request('POST', path, as(owner), { section: 'seo', data: { keywords: 'test' } })).status).toBe(200);
+    expect(fs.readFileSync(PLATFORM_SETTINGS_FILE, 'utf-8')).not.toContain(refused.apiAuthKey);
+  });
+
+  it('asks for the key again before sending it to another address', () => {
+    expect(() => saveIvrSettings({ gatewayUrl: 'https://evil.example.com' })).toThrow(/key again/);
+    saveIvrSettings({ gatewayUrl: '' });
+    expect(() => saveIvrSettings({ gatewayUrl: 'https://evil.example.com', apiAuthKey: '••••7890' })).toThrow(/key again/);
+    saveIvrSettings({ gatewayUrl: 'https://other.example.com', apiAuthKey: 'another-key-123456' });
+    saveIvrSettings({ gatewayUrl: 'https://other.example.com/v2' });
+    expect(getIvrSettings()).toMatchObject({ gatewayUrl: 'https://other.example.com/v2', apiAuthKey: 'another-key-123456' });
   });
 
   it('refuses an unsafe provider address and treats old example values as not set up', () => {

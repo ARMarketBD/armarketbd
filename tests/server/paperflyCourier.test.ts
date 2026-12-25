@@ -218,6 +218,15 @@ describe('settings and client', () => {
     expect(() => saveCourierSettings({ api_base_url: 'http://127.0.0.1:4901' }, 'test')).toThrow(/https/);
   });
 
+  it('asks for the credentials again before sending them to another address', () => {
+    const api_base_url = 'https://evil.example.com';
+    expect(() => saveCourierSettings({ api_base_url }, 'test')).toThrow(/again/);
+    expect(() => saveCourierSettings({ api_base_url, password: 'new', api_key: '••••test' }, 'test')).toThrow(/again/);
+    saveCourierSettings({ api_base_url: 'https://api.paperfly.com.bd/' }, 'test');
+    saveCourierSettings({ api_base_url, username: 'u2', password: 'p2', api_key: 'k2' }, 'test');
+    expect(getCourierSettingsMasked().api_base_url).toContain('evil.example.com');
+  });
+
   it('reports the real result of a connection test', async () => {
     expect((await testCourierConnection()).success).toBe(true);
     expect(callsTo('/API-Order-Tracking')[0].headers).toMatchObject({
@@ -233,6 +242,18 @@ describe('settings and client', () => {
   it('reads Paperfly times as Bangladesh time', () => {
     expect(parsePaperflyTime('2019-12-04 04:21:25')).toBe('2019-12-03T22:21:25.000Z');
     expect(parsePaperflyTime('')).toBeNull();
+  });
+});
+
+describe('pickup details changed during registration', () => {
+  it('sends the new address with later orders', async () => {
+    savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0] });
+    fakePaperfly.mockImplementationOnce(async () => {
+      savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], pickup_address: 'New road 9' });
+      return ok({ merchantCode: 'M-1-1' });
+    });
+    await processSellerRegistrations();
+    expect(getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', pickup_address: 'New road 9', pickup_changed: 1 });
   });
 });
 

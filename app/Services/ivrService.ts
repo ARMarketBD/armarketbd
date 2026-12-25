@@ -16,7 +16,7 @@ import {
   CallLog,
   CallStatus,
 } from './callLogService';
-import { validateExternalGatewayUrl } from './communicationSettingsService';
+import { isSameGateway, validateExternalGatewayUrl } from './communicationSettingsService';
 import {
   decryptSecret as decryptStoredKey,
   encryptSecret,
@@ -226,6 +226,10 @@ export function saveIvrSettings(settings: Partial<IvrConfig>): IvrConfig {
         throw new IvrSettingsError(err?.message || 'The gateway address is not valid.');
       }
       if (!gatewayUrl.startsWith('https://')) throw new IvrSettingsError('The gateway address must start with https://.');
+      // Otherwise anyone who can edit this screen could send the hidden key to their own server.
+      if (plainAuthKey && plainAuthKey !== sentKey && !isSameGateway(gatewayUrl, current.gatewayUrl)) {
+        throw new IvrSettingsError('Enter the API key again when you change the gateway address.');
+      }
     }
 
     const updated: IvrConfig = {

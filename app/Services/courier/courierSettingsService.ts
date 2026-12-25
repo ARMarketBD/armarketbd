@@ -1,6 +1,6 @@
 import { INTEGRATION_SANDBOX } from '../../../config/app';
 import { sqlite } from '../../../database/drizzle';
-import { validateExternalGatewayUrl } from '../communicationSettingsService';
+import { isSameGateway, validateExternalGatewayUrl } from '../communicationSettingsService';
 import { decryptSecret, encryptSecret, maskSecretPreview } from '../cryptoService';
 import { isValidBangladeshMobile, normalizeMobileNumber } from '../smsService';
 import { createPaperflyClient, PAPERFLY_DEFAULT_URL } from './paperflyClient';
@@ -174,6 +174,14 @@ export function saveCourierSettings(input: Record<string, unknown>, updatedBy: s
     if (missing.length > 0) {
       throw new CourierSettingsError(`Before turning the courier on, add the Paperfly ${missing.join(', ')}.`);
     }
+  }
+
+  // Otherwise anyone who can edit this screen could send the hidden credentials to their own server.
+  const keepsCredential = (['username_enc', 'password_enc', 'api_key_enc'] as const).some(
+    (column) => row[column] && next[column] === undefined
+  );
+  if (next.api_base_url && keepsCredential && !isSameGateway(String(next.api_base_url), row.api_base_url || PAPERFLY_DEFAULT_URL)) {
+    throw new CourierSettingsError('Enter the username, password and API key again when you change the API address.');
   }
 
   Object.assign(next, { updated_by: updatedBy, updated_at: new Date().toISOString() });

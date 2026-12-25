@@ -7,6 +7,7 @@ import { findCourierArea } from './thanaMapService';
 import { CourierError } from './types';
 
 const MAX_ATTEMPTS = 5;
+const PICKUP_FIELDS = ['contact_name', 'contact_phone', 'pickup_address', 'pickup_district', 'pickup_thana'] as const;
 export const RETRY_DELAYS_MS = [1, 5, 15, 60, 240].map((minutes) => minutes * 60_000);
 
 /**
@@ -94,9 +95,7 @@ export function savePickupDetails(sellerId: string, input: Record<string, unknow
       .run(crypto.randomUUID(), COURIER_PROVIDER, sellerId, ...Object.values(details), now, now, now);
   } else {
     const isRegistered = existing.status === 'registered' || existing.status === 'needs_code';
-    const pickupChanged = (['contact_name', 'contact_phone', 'pickup_address', 'pickup_district', 'pickup_thana'] as const).some(
-      (field) => existing[field] !== details[field]
-    );
+    const pickupChanged = PICKUP_FIELDS.some((field) => existing[field] !== details[field]);
     // Paperfly keeps the address from registration, so later orders must carry the new one.
     sqlite
       .prepare(
@@ -166,7 +165,11 @@ export async function registerSeller(row: CourierMerchant): Promise<void> {
       },
       payout,
     });
+    // The seller may have saved a new address while Paperfly was answering.
+    const latest = getCourierMerchant(row.seller_id);
+    const pickupChanged = PICKUP_FIELDS.some((field) => latest?.[field] !== row[field]);
     update(row.id, {
+      ...(pickupChanged ? { pickup_changed: 1 } : {}),
       status: merchantCode ? 'registered' : 'needs_code',
       merchant_code: merchantCode,
       registered_at: new Date().toISOString(),

@@ -257,13 +257,16 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
   }
 
   if (p === '/platform-settings') {
-    // The calling key has its own permission, whichever way it is sent.
-    const changesCalling = m !== 'GET' && (req.body?.section === 'ipNumberApi' || Boolean(req.body?.data?.ipNumberApi));
-    if (changesCalling || (m === 'GET' && hasModuleActionPermission(actor, 'ip-number-api', 'view'))) {
-      if (changesCalling && !hasModuleActionPermission(actor, 'ip-number-api', 'edit')) {
-        deny('ip-number-api:edit');
-        return;
-      }
+    // The calling key has its own permission, whichever way it is sent. It gives no access to other settings.
+    const section = String(req.body?.section ?? '');
+    const sentKeys = Object.keys(req.body?.data ?? {});
+    const changesCalling = m !== 'GET' && (section === 'ipNumberApi' || sentKeys.includes('ipNumberApi'));
+    if (changesCalling && !hasModuleActionPermission(actor, 'ip-number-api', 'edit')) {
+      deny('ip-number-api:edit');
+      return;
+    }
+    const changesOnlyCalling = changesCalling && (section === 'ipNumberApi' || (!section && sentKeys.length === 1));
+    if (changesOnlyCalling || (m === 'GET' && hasModuleActionPermission(actor, 'ip-number-api', 'view'))) {
       next();
       return;
     }
@@ -1191,6 +1194,10 @@ adminRouter.get('/platform-settings', (_req: Request, res: Response): void => {
 adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
   try {
     const { section, data } = req.body;
+    if (section && (typeof section !== 'string' || section === '__proto__')) {
+      res.status(400).json({ success: false, error: 'Unknown settings section.' });
+      return;
+    }
     if (section === 'ipNumberApi' && data) {
       const saved = saveIvrSettings(data);
       platformSettings.ipNumberApi = { ...hideIvrKey(saved), encryptedAuthKey: saved.encryptedAuthKey };
@@ -1200,9 +1207,11 @@ adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
         ...data,
       };
     } else if (data) {
-      platformSettings = { ...platformSettings, ...data };
-      if (data.ipNumberApi) {
-        const saved = saveIvrSettings(data.ipNumberApi);
+      // Calling settings are checked first, so a refused key never reaches the shared settings.
+      const { ipNumberApi, ...otherSettings } = data;
+      const saved = ipNumberApi ? saveIvrSettings(ipNumberApi) : null;
+      platformSettings = { ...platformSettings, ...otherSettings };
+      if (saved) {
         platformSettings.ipNumberApi = { ...hideIvrKey(saved), encryptedAuthKey: saved.encryptedAuthKey };
       }
     }
