@@ -35,7 +35,9 @@ const config = connection.driver === 'sqlite'
           user: connection.username,
           password: connection.password,
           database: connection.database,
-          ssl: connection.ssl ? {} : undefined,
+          // CI's disposable MySQL service uses a self-signed certificate.
+          // Production deployments should provide a trusted CA when DB_SSL=true.
+          ssl: connection.ssl ? { rejectUnauthorized: false } : undefined,
         },
       });
 
