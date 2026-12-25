@@ -118,7 +118,13 @@ jobs:
           DB_CONNECTION: sqlite
           DB_DATABASE: /tmp/armarket-ci.db
 
-      - name: Query every SQLite application table through Drizzle\n        run: bunx vitest run tests/database/application-schema.test.ts\n        env:\n          DB_CONNECTION: sqlite\n          DB_URL: file:/tmp/armarket-ci.db\n\n      - name: Generate PostgreSQL schema migration
+      - name: Query every SQLite application table through Drizzle
+        run: bunx vitest run tests/database/application-schema.test.ts
+        env:
+          DB_CONNECTION: sqlite
+          DB_URL: file:/tmp/armarket-ci.db
+
+      - name: Generate PostgreSQL schema migration
         run: bunx drizzle-kit generate --name=ci-pgsql-schema
         env:
           DB_CONNECTION: pgsql
@@ -138,7 +144,13 @@ jobs:
           DB_USERNAME: armarket
           DB_PASSWORD: armarket_test
 
-      - name: Query every PostgreSQL application table through Drizzle\n        run: bunx vitest run tests/database/application-schema.test.ts\n        env:\n          DB_CONNECTION: pgsql\n          DB_URL: postgres://armarket:armarket_test@127.0.0.1:5432/armarket\n\n      - name: Generate MySQL schema migration
+      - name: Query every PostgreSQL application table through Drizzle
+        run: bunx vitest run tests/database/application-schema.test.ts
+        env:
+          DB_CONNECTION: pgsql
+          DB_URL: postgres://armarket:armarket_test@127.0.0.1:5432/armarket
+
+      - name: Generate MySQL schema migration
         run: bunx drizzle-kit generate --name=ci-mysql-schema
         env:
           DB_CONNECTION: mysql
@@ -179,4 +191,13 @@ jobs:
           DB_DATABASE: armarket
           DB_USERNAME: armarket
           DB_PASSWORD: armarket_test
-\n      - name: Query every MySQL application table through Drizzle\n        run: bunx vitest run tests/database/application-schema.test.ts\n        env:\n          DB_CONNECTION: mysql\n          DB_HOST: 127.0.0.1\n          DB_PORT: 3306\n          DB_DATABASE: armarket\n          DB_USERNAME: armarket\n          DB_PASSWORD: armarket_test\n
+
+      - name: Query every MySQL application table through Drizzle
+        run: bunx vitest run tests/database/application-schema.test.ts
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: armarket
+          DB_USERNAME: armarket
+          DB_PASSWORD: armarket_test
