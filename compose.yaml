@@ -16,6 +16,7 @@ services:
       DB_HOST: 127.0.0.1
       DB_PORT: "5432"
       DB_DATABASE: ${DB_DATABASE:-armarket}
+      SQLITE_DATABASE: /app/storage/data/armarket.db
       DB_USERNAME: ${DB_USERNAME:-armarket}
       DB_PASSWORD: ${DB_PASSWORD:-local-docker-only-change-this-password}
       SELF_HOSTED_POSTGRES: ${SELF_HOSTED_POSTGRES:-false}
