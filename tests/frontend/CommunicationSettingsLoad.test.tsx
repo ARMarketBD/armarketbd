@@ -21,7 +21,7 @@ it('keeps the chosen SMS provider when settings are loaded twice and one answer 
   const saved = { success: true, settings: { sms_provider: 'ssl_wireless' } };
 
   // Strict mode runs the first load twice, as the development server does.
-  render(<StrictMode><CommunicationSettingsView /></StrictMode>);
+  render(<StrictMode><CommunicationSettingsView onShowToast={vi.fn()} /></StrictMode>);
   expect(answers).toHaveLength(2);
 
   await act(async () => answers[1](saved));
