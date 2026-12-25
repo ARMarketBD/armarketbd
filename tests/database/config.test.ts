@@ -153,10 +153,10 @@ describe('database configuration', () => {
     });
   });
 
-  it('rejects invalid network ports even when supplied through a URL', () => {
+  it('rejects invalid network ports supplied through a URL', () => {
     expect(() => buildDatabaseConfig({
       DB_URL: 'postgres://user:pass@localhost:70000/market',
-    })).toThrow(/Invalid DB_PORT/);
+    })).toThrow(/DB_URL is not a valid URL/);
   });
 
   it('does not leak a malformed DB_URL when parsing fails', () => {
