@@ -13,14 +13,19 @@ export const LOG_LEVEL = process.env.LOG_LEVEL || 'debug';
 export const APP_KEY = process.env.APP_KEY || '';
 
 const isProduction = NODE_ENV === 'production';
-const accessSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
-const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET ||
-  (accessSecret
-    ? crypto.createHmac('sha256', accessSecret).update('armarket:jwt:refresh:v1').digest('hex')
-    : undefined);
+// JWT_SECRET is the single canonical signing secret. Derive independent keys
+// for access and refresh tokens so compromising one token type does not expose
+// the other signing key. Legacy variables remain supported during migration.
+const jwtSecret = process.env.JWT_SECRET || process.env.JWT_ACCESS_SECRET;
+const accessSecret = jwtSecret
+  ? crypto.createHmac('sha256', jwtSecret).update('armarket:jwt:access:v1').digest('hex')
+  : undefined;
+const refreshSecret = process.env.JWT_REFRESH_SECRET || (jwtSecret
+  ? crypto.createHmac('sha256', jwtSecret).update('armarket:jwt:refresh:v1').digest('hex')
+  : undefined);
 
-if (isProduction && (!accessSecret || accessSecret.length < 32 || !refreshSecret || refreshSecret.length < 32)) {
-  throw new Error('JWT_ACCESS_SECRET must be configured with at least 32 characters in production, and any explicit JWT_REFRESH_SECRET must also be at least 32 characters.');
+if (isProduction && (!jwtSecret || jwtSecret.length < 32 || !accessSecret || !refreshSecret)) {
+  throw new Error('JWT_SECRET must be configured with at least 32 characters in production.');
 }
 
 export const JWT_ACCESS_SECRET = accessSecret || crypto.randomBytes(48).toString('hex');
