@@ -52,11 +52,17 @@ Do not mark this work complete based on connection tests alone. The repository l
 
 ## Render production target
 
-PostgreSQL is the intended production database on Render; SQLite remains supported for local development and the SQLite CI contract. The application remains a Docker web service. The production connection must be supplied through Render environment variables (prefer a private/internal PostgreSQL connection URL), never committed credentials.
+PostgreSQL is the production database, hosted as a PostgreSQL server process inside the existing Render Docker web-service container. Do not provision a separate Render-managed PostgreSQL service. The Node.js application connects to PostgreSQL over localhost; the Docker entrypoint/supervisor owns startup, readiness, initialization, and shutdown for both processes.
 
-- [ ] Finish and verify PostgreSQL support across schemas, migrations, repositories, transactions, startup, health checks, and shutdown.
-- [ ] Provision/attach the Render PostgreSQL database and configure the app's `DB_CONNECTION=pgsql` and private `DB_URL` only after the PostgreSQL runtime tests pass.
-- [ ] Keep SQLite as the local default and keep SQLite in the CI database matrix.
-- [ ] Verify Render deployment health and persistence using PostgreSQL before changing the production service away from SQLite.
+- [ ] Keep the existing Render web service as the only Render service; do not add a managed PostgreSQL resource.
+- [ ] Add PostgreSQL server installation and a supervised startup process to the existing Docker image, with the Node.js app started only after PostgreSQL passes its readiness check.
+- [ ] Initialize the database and application role idempotently at container startup; keep credentials internal to the container and out of source control.
+- [ ] Configure the app's default production connection internally (`DB_CONNECTION=pgsql` and a localhost connection URL); do not require manually entering database connection variables in the Render Dashboard.
+- [ ] Store PostgreSQL data under a dedicated data directory and mount that directory to durable storage. Declare the disk in the repository's Render Blueprint/configuration where supported, rather than creating a separate database service.
+- [ ] Verify the current Render service plan supports the required persistent disk before enabling PostgreSQL in production. The service was inspected as a Free plan service and currently has no persistent disk; its ordinary container filesystem is ephemeral. Do not claim production persistence or switch live traffic to PostgreSQL until durable storage is available.
+- [ ] Keep SQLite as the local default and in CI; keep MySQL as a supported selectable dialect.
+- [ ] Verify PostgreSQL migrations, existing-data preservation, Docker startup, health checks, restart recovery, graceful shutdown, and persistence before the production switch.
 
-Do not set Render's production `DB_CONNECTION` to `pgsql` yet: the current runtime intentionally rejects it until the repository and schema migration is complete. Changing the environment variable before then would prevent the application from starting.
+Important deployment constraint: running PostgreSQL in the same container does not make its data persistent. If the container is restarted or redeployed without a persistent disk, PostgreSQL data can be lost. A persistent disk must be provisioned for the existing web service (via a reviewed Render Blueprint change or equivalent service configuration); this is storage for the same service, not a separate Render PostgreSQL service.
+
+Do not set production `DB_CONNECTION=pgsql` or migrate live data until the multi-dialect runtime is complete and durable storage has been verified. The current runtime intentionally rejects PostgreSQL/MySQL until the repository and schema migration is complete.
