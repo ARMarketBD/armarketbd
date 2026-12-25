@@ -11,8 +11,13 @@ services:
         value: production
       - key: APP_DEBUG
         value: "false"
+      # PostgreSQL runs inside this container. The free plan has no disk, so its data is lost at each deploy or restart.
       - key: DB_CONNECTION
-        value: sqlite
+        value: pgsql
+      - key: SELF_HOSTED_POSTGRES
+        value: "true"
+      - key: DB_PASSWORD
+        generateValue: true
       - key: DATA_DIR
         value: /tmp/armarket-data
       - key: JWT_SECRET

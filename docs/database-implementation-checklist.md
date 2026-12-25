@@ -69,4 +69,4 @@ PostgreSQL is the production database, hosted as a PostgreSQL server process ins
 
 Important deployment constraint: running PostgreSQL in the same container does not make its data persistent. If the container is restarted or redeployed without a persistent disk, PostgreSQL data can be lost. A persistent disk must be provisioned for the existing web service (via a reviewed Render Blueprint change or equivalent service configuration); this is storage for the same service, not a separate Render PostgreSQL service.
 
-Do not set production `DB_CONNECTION=pgsql` or migrate live data until durable storage has been verified on the live service. `render.yaml` stays on the Free plan with SQLite; [docker.md](docker.md) lists the steps to switch.
+`render.yaml` runs PostgreSQL in the container on the Free plan, for staging only. Do not keep live data there until durable storage has been verified; see [docker.md](docker.md).
