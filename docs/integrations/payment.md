@@ -22,7 +22,13 @@ Cash on Delivery allows the customer to pay the amount due when the order is del
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Enable or configure Cash on Delivery through the application's checkout/payment settings, including any availability rules applied by the shop.
+
+##### Environment Configuration
+
+No payment-gateway environment variables are required for the manual payment methods documented here. These methods use the shop's configured receiving account details; they do not connect to automated payment gateway APIs.
 
 #### Setup
 
@@ -34,9 +40,11 @@ Enable or configure Cash on Delivery through the application's checkout/payment 
 
 Use the checkout/payment settings to control Cash on Delivery availability. Verify the method is shown to customers at checkout when applicable.
 
-#### Live Testing
+#### Testing
 
-Place a test order using Cash on Delivery and verify the selected method, amount due and order status in the admin order view. Do not dispatch a real parcel for a test.
+##### Sandbox Testing
+
+No automated payment-provider sandbox is available for these manual payment methods. Use a clearly marked test order and test instructions; do not submit a real transfer during sandbox testing.Place a test order using Cash on Delivery and verify the selected method, amount due and order status in the admin order view. Do not dispatch a real parcel for a test.
 
 #### Troubleshooting
 
@@ -50,7 +58,13 @@ Customers select a supported transfer method and submit the sender account detai
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Admin settings allow the shop to provide payment account details for bKash, Nagad, Rocket or bank transfer. Configure the account information and any advance-payment percentage required by the checkout flow. Sellers can also maintain payout account details for supported methods; seller payout details are not payment gateway credentials.
+
+##### Environment Configuration
+
+No payment-gateway environment variables are required for the manual payment methods documented here. These methods use the shop's configured receiving account details; they do not connect to automated payment gateway APIs.
 
 #### Setup
 
@@ -63,9 +77,13 @@ Admin settings allow the shop to provide payment account details for bKash, Naga
 
 Use the admin advance-payment settings to maintain the shop's receiving account details and advance-payment percentage. Customers enter their sender details and transaction reference in the checkout flow; staff review the submitted information when verifying payment.
 
-#### Live Testing
+#### Testing
 
-Use a test order and clearly marked test instructions. Verify that checkout records the selected method, sender account information and transaction ID. If you perform a real transfer, use an account you control and reconcile it manually before changing the order's payment status.
+##### Sandbox Testing
+
+No automated payment-provider sandbox is available for these manual payment methods. Use a clearly marked test order and test instructions; do not submit a real transfer during sandbox testing.##### Production Testing
+
+For a production check, use an account you control and a low-value transfer only with explicit approval. Reconcile the transfer manually before changing the order's payment status.
 
 #### Troubleshooting
 
@@ -73,4 +91,4 @@ Check the configured receiving account, selected payment method, required sender
 
 ## Automated Gateway Integrations
 
-No automated payment gateway provider integration is documented here. Do not describe manual bKash, Nagad or Rocket transfers as API-based checkout integrations. A gateway integration should have its own provider guide covering credentials, callbacks/webhooks, signature verification, payment status reconciliation, sandbox testing and failure handling.
+No automated payment gateway provider integration is documented here. Do not describe manual bKash, Nagad or Rocket transfers as API-based checkout integrations. A future gateway guide should cover credentials, callbacks/webhooks, signature verification, payment status reconciliation, sandbox testing and failure handling.
