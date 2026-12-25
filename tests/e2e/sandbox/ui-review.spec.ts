@@ -83,7 +83,7 @@ test('captures and checks the core UI at mobile, tablet and desktop sizes in bot
         await page.goto(route.path, { waitUntil: 'domcontentloaded' });
         await page.locator('body').waitFor({ state: 'visible' });
         await page.waitForTimeout(900);
-        await expect(page.locator('html').evaluate((element) => element.classList.contains('dark'))).resolves.toBe(theme === 'dark');
+        expect(await page.locator('html').evaluate((element) => element.classList.contains('dark'))).toBe(theme === 'dark');
 
         const screenshotPath = testInfo.outputPath(`ui-review/${route.name}-${viewport.width}-${theme}.png`);
         await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled' });
