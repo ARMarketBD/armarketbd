@@ -22,7 +22,13 @@ MiMSMS is an SMS provider covered by the project's integration sandbox.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 You need an active MiMSMS API key, an approved Sender ID, and the server's public IP address and domain allowed by the provider. In **Communication Settings > SMS**, configure the provider, username (the panel login email), API key and Sender ID.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these dashboard-configured SMS providers. Set `INTEGRATION_SANDBOX=true` only when running the local integration sandbox.
 
 #### Setup
 
@@ -34,9 +40,11 @@ You need an active MiMSMS API key, an approved Sender ID, and the server's publi
 
 Use **Communication Settings > SMS** to select the provider, enter its credentials, set the Sender ID, control Sandbox Test Mode and enable or disable the gateway. Use **Test SMS Connection** and **Communication Logs** for the corresponding checks.
 
-#### Live Testing
+#### Testing
 
-Live tests use paid SMS credit. Use **Test SMS Connection** with your own number, confirm that the message arrives, then check **Communication Logs** after approximately five minutes for a Delivered status. Automated sandbox tests do not send real SMS or validate your account.
+##### Sandbox Testing
+
+Automated sandbox tests use a local MiMSMS-compatible server and do not send real SMS or consume paid credit. They do not validate your live provider account.
 
 #### Troubleshooting
 
@@ -54,7 +62,13 @@ SSL Wireless is available as an SMS provider option.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Configure the account credentials and sender information issued by SSL Wireless in **Communication Settings > SMS**.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these dashboard-configured SMS providers. Set `INTEGRATION_SANDBOX=true` only when running the local integration sandbox.
 
 #### Setup
 
@@ -66,9 +80,11 @@ Configure the account credentials and sender information issued by SSL Wireless 
 
 Use **Communication Settings > SMS** to select SSL Wireless, enter the provider details, enable the gateway and save.
 
-#### Live Testing
+#### Testing
 
-Use the SMS connection test with a phone number you control. Confirm receipt and review the communication log.
+##### Sandbox Testing
+
+Use **Test SMS Connection** with a phone number you control. Confirm receipt and review the communication log. Live messages may consume paid credit.
 
 #### Troubleshooting
 
@@ -82,7 +98,13 @@ BulkSMSBD is available as an SMS provider option.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Configure the credentials and sender information supplied by BulkSMSBD in **Communication Settings > SMS**.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these dashboard-configured SMS providers. Set `INTEGRATION_SANDBOX=true` only when running the local integration sandbox.
 
 #### Setup
 
@@ -94,9 +116,11 @@ Configure the credentials and sender information supplied by BulkSMSBD in **Comm
 
 Use **Communication Settings > SMS** to select BulkSMSBD, enter the provider details, enable the gateway and save.
 
-#### Live Testing
+#### Testing
 
-Use the SMS connection test with a phone number you control. Confirm receipt and review the communication log.
+##### Sandbox Testing
+
+Use **Test SMS Connection** with a phone number you control. Confirm receipt and review the communication log. Live messages may consume paid credit.
 
 #### Troubleshooting
 
@@ -110,7 +134,13 @@ Twilio is available as an SMS provider option.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Use the account credentials and sender or messaging configuration issued by Twilio in **Communication Settings > SMS**.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these dashboard-configured SMS providers. Set `INTEGRATION_SANDBOX=true` only when running the local integration sandbox.
 
 #### Setup
 
@@ -122,9 +152,11 @@ Use the account credentials and sender or messaging configuration issued by Twil
 
 Use **Communication Settings > SMS** to select Twilio, enter the account and sender details, enable the gateway and save.
 
-#### Live Testing
+#### Testing
 
-Send a test SMS only to a number permitted by your Twilio account. Confirm receipt and review the communication log.
+##### Sandbox Testing
+
+Send a test SMS only to a number permitted by your Twilio account. Confirm receipt and review the communication log. The message may incur charges.
 
 #### Troubleshooting
 
@@ -138,7 +170,13 @@ Custom HTTP allows the SMS integration to use a configured HTTP API endpoint.
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Use the endpoint, authentication details, request format and response format required by your SMS API. Different vendors may require different payloads.
+
+##### Environment Configuration
+
+No provider-specific environment variables are documented for these dashboard-configured SMS providers. Set `INTEGRATION_SANDBOX=true` only when running the local integration sandbox.
 
 #### Setup
 
@@ -150,9 +188,11 @@ Use the endpoint, authentication details, request format and response format req
 
 Use the custom HTTP provider fields in **Communication Settings > SMS** to enter the endpoint and the request, authentication and response settings exposed by the application.
 
-#### Live Testing
+#### Testing
 
-Use the connection test with a number you control. Verify both the provider response and actual message delivery.
+##### Sandbox Testing
+
+Use the connection test with a number you control. Verify both the provider response and actual message delivery. The message may incur charges.
 
 #### Troubleshooting
 
