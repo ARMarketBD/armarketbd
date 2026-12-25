@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git \
 
 COPY package.json bun.lock ./
 RUN git init \
-    && bun install --frozen-lockfile \
+    && bun install \
     && rm -rf .git
 
 COPY . .
