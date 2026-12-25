@@ -15,50 +15,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  provision:
-    name: Provision SQLite, PostgreSQL, and MySQL
+  suite:
+    name: Full suite on ${{ matrix.engine }}
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: armarket
-          POSTGRES_USER: armarket
-          POSTGRES_PASSWORD: armarket_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U armarket -d armarket"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_DATABASE: armarket
-          MYSQL_USER: armarket
-          MYSQL_PASSWORD: armarket_test
-          MYSQL_ROOT_PASSWORD: root_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root -proot_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 30
-
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: sqlite
+          - engine: pgsql
+            url: postgres://armarket:armarket_test@127.0.0.1:5432/armarket
+            start: >-
+              docker run -d --name database -p 5432:5432
+              -e POSTGRES_USER=armarket -e POSTGRES_PASSWORD=armarket_test -e POSTGRES_DB=armarket
+              postgres:16
+            ready: docker exec database pg_isready -h 127.0.0.1 -U armarket
+          - engine: mysql
+            # Each test file creates its own database, which only root may do in this image.
+            url: mysql://root:armarket_test@127.0.0.1:3306/armarket
+            ssl: "true"
+            start: >-
+              docker run -d --name database -p 3306:3306
+              -e MYSQL_ROOT_PASSWORD=armarket_test -e MYSQL_DATABASE=armarket
+              mysql:8.0
+            ready: docker exec database mysqladmin ping -h 127.0.0.1 --protocol=tcp -uroot -parmarket_test --silent
     env:
-      DB_DATABASE: armarket
-      DB_USERNAME: armarket
-      DB_PASSWORD: armarket_test
-      PGHOST: 127.0.0.1
-      PGPORT: 5432
-      PGUSER: armarket
-      PGPASSWORD: armarket_test
-      PGDATABASE: armarket
-      MYSQL_HOST: 127.0.0.1
-      MYSQL_TCP_PORT: 3306
-
+      DB_CONNECTION: ${{ matrix.engine }}
+      DB_URL: ${{ matrix.url }}
+      DB_SSL: ${{ matrix.ssl || 'false' }}
+      # The test server uses a certificate that it made itself.
+      DB_SSL_VERIFY: "false"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -72,137 +59,46 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
-      - name: Verify PostgreSQL is ready
+      - name: Start the database
+        if: matrix.start
         run: |
-          for attempt in $(seq 1 30); do
-            if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"; then
-              break
-            fi
+          ${{ matrix.start }}
+          for attempt in $(seq 1 60); do
+            if ${{ matrix.ready }}; then exit 0; fi
             sleep 2
           done
-          pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE"
-        env:
-          PGPASSWORD: ${{ env.PGPASSWORD }}
+          docker logs database
+          exit 1
 
-      - name: Verify MySQL is ready
+      - name: Run the whole backend suite
+        run: node node_modules/vitest/vitest.mjs run tests/server tests/database
+
+  schema:
+    name: Schema and migrations are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate schemas and migrations
         run: |
-          for attempt in $(seq 1 30); do
-            if mysqladmin ping -h 127.0.0.1 -P 3306 -u root -proot_test --silent; then
-              break
-            fi
-            sleep 2
-          done
-          mysqladmin ping -h 127.0.0.1 -P 3306 -u root -proot_test
+          bun run db:schema
+          bun run db:generate ci_check
 
-      - name: Verify SQLite runtime
+      - name: Fail if anything was missing
         run: |
-          node --input-type=module -e "import { DatabaseSync } from 'node:sqlite'; const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE probe (id INTEGER PRIMARY KEY, value TEXT NOT NULL)'); db.prepare('INSERT INTO probe (value) VALUES (?)').run('ready'); if (db.prepare('SELECT value FROM probe').get()?.value !== 'ready') process.exit(1); db.close();"
-
-      - name: Run database configuration tests
-        run: bunx vitest run tests/database/config.test.ts tests/database/connections.test.ts tests/database/schema-parity.test.ts
-
-      - name: Generate SQLite schema migration
-        run: bunx drizzle-kit generate --name=ci-sqlite-schema
-        env:
-          DB_CONNECTION: sqlite
-          DB_DATABASE: /tmp/armarket-ci.db
-
-      - name: Apply SQLite schema to a fresh CI database
-        run: bunx drizzle-kit push --force
-        env:
-          DB_CONNECTION: sqlite
-          DB_DATABASE: /tmp/armarket-ci.db
-
-      - name: Query every SQLite application table through Drizzle
-        run: bunx vitest run tests/database/application-schema.test.ts
-        env:
-          DB_CONNECTION: sqlite
-          DB_URL: file:/tmp/armarket-ci.db
-
-      - name: Generate PostgreSQL schema migration
-        run: bunx drizzle-kit generate --name=ci-pgsql-schema
-        env:
-          DB_CONNECTION: pgsql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 5432
-          DB_DATABASE: armarket
-          DB_USERNAME: armarket
-          DB_PASSWORD: armarket_test
-
-      - name: Apply PostgreSQL schema to a fresh CI database
-        run: bunx drizzle-kit push --force
-        env:
-          DB_CONNECTION: pgsql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 5432
-          DB_DATABASE: armarket
-          DB_USERNAME: armarket
-          DB_PASSWORD: armarket_test
-
-      - name: Query every PostgreSQL application table through Drizzle
-        run: bunx vitest run tests/database/application-schema.test.ts
-        env:
-          DB_CONNECTION: pgsql
-          DB_URL: postgres://armarket:armarket_test@127.0.0.1:5432/armarket
-
-      - name: Generate MySQL schema migration
-        run: bunx drizzle-kit generate --name=ci-mysql-schema
-        env:
-          DB_CONNECTION: mysql
-          DB_SSL: true
-          DB_SSL_VERIFY: false
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: armarket
-          DB_USERNAME: armarket
-          DB_PASSWORD: armarket_test
-
-      - name: Apply MySQL schema to a fresh CI database
-        run: bunx drizzle-kit push --force
-        env:
-          DB_CONNECTION: mysql
-          DB_SSL: true
-          DB_SSL_VERIFY: false
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: armarket
-          DB_USERNAME: armarket
-          DB_PASSWORD: armarket_test
-
-      - name: Run shared Drizzle contract against SQLite
-        run: bunx vitest run tests/database/contracts.test.ts
-        env:
-          DB_CONNECTION: sqlite
-          DB_URL: file:/tmp/armarket-contract.db
-
-      - name: Run shared Drizzle contract against PostgreSQL
-        run: bunx vitest run tests/database/contracts.test.ts
-        env:
-          DB_CONNECTION: pgsql
-          DB_URL: postgres://armarket:armarket_test@127.0.0.1:5432/armarket
-
-      - name: Run shared Drizzle contract against MySQL
-        run: bunx vitest run tests/database/contracts.test.ts
-        env:
-          DB_CONNECTION: mysql
-          DB_SSL: true
-          DB_SSL_VERIFY: false
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: armarket
-          DB_USERNAME: armarket
-          DB_PASSWORD: armarket_test
-
-      - name: Query every MySQL application table through Drizzle
-        run: bunx vitest run tests/database/application-schema.test.ts
-        env:
-          DB_CONNECTION: mysql
-          DB_SSL: true
-          DB_SSL_VERIFY: false
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: armarket
-          DB_USERNAME: armarket
-          DB_PASSWORD: armarket_test
+          git status --porcelain app/Models database/migrations
+          test -z "$(git status --porcelain app/Models database/migrations)"

@@ -40,31 +40,9 @@ jobs:
           docker compose logs app
           exit 1
 
-      - name: Smoke test self-hosted PostgreSQL and persistent volume
-        env:
-          SELF_HOSTED_POSTGRES: "true"
-          DB_DATABASE: armarket
-          DB_USERNAME: armarket
-          DB_PASSWORD: docker_ci_test_password
-        run: |
-          docker compose up -d --force-recreate app
-          for attempt in $(seq 1 30); do
-            if docker compose exec -T app pg_isready -h 127.0.0.1 -p 5432 -U armarket; then
-              break
-            fi
-            sleep 2
-          done
-          docker compose exec -T app pg_isready -h 127.0.0.1 -p 5432 -U armarket
-          docker compose exec -T app gosu postgres psql -d armarket -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS docker_persistence_probe (id integer PRIMARY KEY, value text NOT NULL); INSERT INTO docker_persistence_probe (id, value) VALUES (1, 'persisted') ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value;"
-          docker compose restart app
-          for attempt in $(seq 1 30); do
-            if docker compose exec -T app pg_isready -h 127.0.0.1 -p 5432 -U armarket; then
-              break
-            fi
-            sleep 2
-          done
-          test "$(docker compose exec -T app gosu postgres psql -d armarket -Atc "SELECT value FROM docker_persistence_probe WHERE id = 1" | tr -d '\r')" = "persisted"
-
       - name: Stop application
         if: always()
         run: docker compose down -v
+
+      - name: Test the app on its self-hosted PostgreSQL
+        run: docker/smoke-test.sh

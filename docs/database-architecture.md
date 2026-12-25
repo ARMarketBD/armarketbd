@@ -1,5 +1,8 @@
 # Database architecture
 
+> This was the plan. The implementation differs in one point: repositories use one awaited SQL client instead of
+> Drizzle's query builder. See [database.md](database.md) for how it works now.
+
 ## Decision
 
 Use **Drizzle ORM** as the single application query API for SQLite, PostgreSQL, and MySQL.

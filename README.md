@@ -29,7 +29,7 @@ AR Market BD brings product discovery, seller storefronts, customer accounts, or
 
 The React frontend sends requests to the Express API, while a WebSocket connection handles real-time chat. The API coordinates the application services, which:
 
-- Store application data in SQLite through Drizzle ORM.
+- Store application data in SQLite, PostgreSQL or MySQL, chosen by `DB_CONNECTION` ([details](docs/database.md)).
 - Manage uploaded files through FlyDrive disks, including local storage and S3-compatible object storage.
 - Send media, KYC, and notification tasks to background workers.
 
@@ -39,8 +39,8 @@ flowchart TD
     A <-->|Live Chat| C[WebSocket Hub]
     B --> D[Application Services]
     C --> D
-    D --> E[Drizzle ORM]
-    E --> F[(SQLite Database)]
+    D --> E[Database client]
+    E --> F[(SQLite, PostgreSQL or MySQL)]
     D --> G[FlyDrive File Storage]
     G --> H[Local filesystem or S3-compatible storage]
     D --> I[Background Queues]
@@ -74,7 +74,7 @@ No reproducible load-test benchmark results are currently published; figures are
 | ----- | ------------ |
 | Backend | Node.js 22+, TypeScript, Express 4, WebSocket |
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
-| Database | SQLite, Drizzle ORM |
+| Database | SQLite (default), PostgreSQL or MySQL; Drizzle ORM schemas and migrations |
 | Infrastructure | FlyDrive, local filesystem, S3-compatible object storage, Sharp, background workers |
 
 ## Quick Start
@@ -85,7 +85,7 @@ No reproducible load-test benchmark results are currently published; figures are
 docker compose up -d --build
 ```
 
-Open http://localhost:3000. The Compose setup includes persistent local storage and requires no separate database setup. See [Docker Deployment](docs/docker.md) for Render deployment and its free-instance limitations.
+Open http://localhost:3000. The Compose setup includes persistent local storage and requires no separate database setup. See [Docker Deployment](docs/docker.md) for PostgreSQL in the container and Render deployment.
 
 **Manual setup:** Node.js 22+, Bun, and a supported Node.js SQLite runtime.
 
