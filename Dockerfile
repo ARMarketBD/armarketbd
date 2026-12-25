@@ -13,10 +13,7 @@ RUN git init \
     && rm -rf .git
 
 COPY . .
-# Vite reads .env, not .env.example; load the documented defaults for the build only.
-RUN cp .env.example .env \
-    && bun run build \
-    && rm .env
+RUN bun run build
 
 # Run the application on Node.js so node:sqlite uses the supported runtime.
 FROM node:22-bookworm-slim AS runtime

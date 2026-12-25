@@ -17,7 +17,3 @@ services:
         value: /tmp/armarket-data
       - key: JWT_SECRET
         generateValue: true
-      - key: BOOTSTRAP_ADMIN_EMAIL
-        sync: false
-      - key: BOOTSTRAP_ADMIN_PASSWORD
-        sync: false
