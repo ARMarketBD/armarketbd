@@ -8,7 +8,7 @@ The application must use Drizzle's dialect-specific drivers and schema builders 
 
 Use the maintained Drizzle drivers:
 
-- SQLite: `better-sqlite3` (or the supported libSQL driver where its runtime semantics are explicitly required)
+- SQLite: the already-installed `@libsql/client` with Drizzle's libSQL adapter (local `file:` URL for local/staging use)
 - PostgreSQL: `pg`
 - MySQL: `mysql2`
 
