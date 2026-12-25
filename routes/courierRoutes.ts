@@ -14,6 +14,7 @@ import {
   setSellerMerchantCode,
 } from '../app/Services/courier/courierMerchantService';
 import {
+  checkShipmentNow,
   createOrderShipments,
   listShipments,
   releaseThanaShipments,
@@ -169,6 +170,13 @@ const shipmentAction = (path: string, action: string, run: (req: Request) => voi
       return {};
     })
   );
+adminCourierRouter.post(
+  '/shipments/:id/check',
+  respond(async (req) => {
+    await checkShipmentNow(req.params.id);
+    return {};
+  })
+);
 shipmentAction('retry', 'Retried courier shipment', (req) => retryShipment(req.params.id));
 shipmentAction('retry-cancel', 'Retried courier cancellation', (req) => retryShipmentCancellation(req.params.id));
 shipmentAction('tracking-number', 'Set courier tracking number', (req) => setTrackingNumber(req.params.id, req.body?.tracking_number));

@@ -1,3 +1,4 @@
+import { INTEGRATION_SANDBOX } from '../../../config/app';
 import { sqlite } from '../../../database/drizzle';
 import { validateExternalGatewayUrl } from '../communicationSettingsService';
 import { decryptSecret, encryptSecret, maskSecretPreview } from '../cryptoService';
@@ -28,6 +29,12 @@ const TEXT_FIELDS = {
   payout_bank_branch: 100,
   payout_routing_number: 30,
 } as const;
+
+/** The login is sent with every request, so only https is allowed, except for the local test sandbox. */
+function isSafeApiUrl(value: string): boolean {
+  const url = new URL(value);
+  return url.protocol === 'https:' || (INTEGRATION_SANDBOX && url.hostname === '127.0.0.1');
+}
 
 export class CourierSettingsError extends Error {
   readonly status = 400;
@@ -163,7 +170,7 @@ export function saveCourierSettings(input: Record<string, unknown>, updatedBy: s
       ['merchant_code', 'merchant code'],
     ];
     const missing = required.filter(([column]) => !merged[column]).map(([, label]) => label);
-    if (!String(merged.api_base_url || PAPERFLY_DEFAULT_URL).startsWith('https:')) missing.push('https:// API address');
+    if (!isSafeApiUrl(String(merged.api_base_url || PAPERFLY_DEFAULT_URL))) missing.push('https:// API address');
     if (missing.length > 0) {
       throw new CourierSettingsError(`Before turning the courier on, add the Paperfly ${missing.join(', ')}.`);
     }

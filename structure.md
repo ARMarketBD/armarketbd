@@ -50,7 +50,8 @@ The following is the proposed application structure. It separates business logic
 | `database/drizzle.ts` | SQLite connection, initialization, row parsers |
 | `database/seeders/` | Seed data; `database/migrations/` is the drizzle-kit output |
 | `routes/` | Express routers (`*Routes.ts`) |
-| `docs/integrations.md` | Setup, live test and troubleshooting for SMS, courier and calling |
+| `docs/integrations.md` | Setup, sandbox tests and troubleshooting for SMS, courier and calling |
+| `tests/sandbox` | Local stand-ins for the Paperfly and MiMSMS APIs |
 | `src/` | React + Vite frontend (unchanged location) |
 | `src/components/ui/`, `src/lib/utils.ts` | shadcn/ui components (`bunx shadcn@latest add <name>`) and the `cn()` helper; config in `components.json` |
 | `tests/server`, `tests/frontend`, `tests/e2e` | Vitest server tests, Vitest UI tests, Playwright specs |

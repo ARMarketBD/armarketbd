@@ -7,3 +7,5 @@ coverage/
 .env*
 !.env.example
 storage/private/
+test-results/
+playwright-report/

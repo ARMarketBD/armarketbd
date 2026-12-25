@@ -8,7 +8,7 @@ import path from 'path';
  */
 function resolveDataDir(): string {
   const isVitest = process.env.VITEST === 'true' && process.env.AR_TEST_USE_MAIN_DB !== 'true';
-  if (!isVitest) return path.join(STORAGE_ROOT, 'data');
+  if (!isVitest) return process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(STORAGE_ROOT, 'data');
   const shared = globalThis as { __arTestDataDir?: string };
   if (!shared.__arTestDataDir) {
     const prefix = 'armarket-vitest-data-';

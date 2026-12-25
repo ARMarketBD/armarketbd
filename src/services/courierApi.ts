@@ -112,6 +112,7 @@ export const courierApi = {
     ),
   sendOrder: (orderId: string) => request<object>(`${admin}/orders/${id(orderId)}/shipments`, 'POST'),
   retryShipment: (shipmentId: string) => request<object>(`${admin}/shipments/${id(shipmentId)}/retry`, 'POST'),
+  checkShipment: (shipmentId: string) => request<object>(`${admin}/shipments/${id(shipmentId)}/check`, 'POST'),
   retryCancel: (shipmentId: string) => request<object>(`${admin}/shipments/${id(shipmentId)}/retry-cancel`, 'POST'),
   setTrackingNumber: (shipmentId: string, trackingNumber: string) =>
     request<object>(`${admin}/shipments/${id(shipmentId)}/tracking-number`, 'POST', { tracking_number: trackingNumber }),
