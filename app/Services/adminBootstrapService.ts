@@ -24,7 +24,7 @@ export async function ensureBootstrapAdmin(): Promise<void> {
     throw new Error('BOOTSTRAP_ADMIN_PASSWORD must be at least 16 characters and have no leading or trailing spaces.');
   }
 
-  const existing = db.findUserByEmail(email);
+  const existing = await db.findUserByEmail(email);
   if (existing) {
     if (existing.role !== 'admin') {
       throw new Error('The configured bootstrap admin email already belongs to a non-admin account.');
@@ -34,7 +34,7 @@ export async function ensureBootstrapAdmin(): Promise<void> {
   }
 
   const password_hash = await bcrypt.hash(password, 12);
-  db.createUser({
+  await db.createUser({
     name: 'Platform Administrator',
     email,
     password_hash,

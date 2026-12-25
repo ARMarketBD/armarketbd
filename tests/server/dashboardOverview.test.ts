@@ -44,8 +44,8 @@ describe('admin dashboard figures', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('counts real records and leaves cancelled and returned orders out of the revenue', () => {
-    const { cards, charts, alerts } = getDashboardOverview(admin);
+  it('counts real records and leaves cancelled and returned orders out of the revenue', async () => {
+    const { cards, charts, alerts } = await getDashboardOverview(admin);
     const counts = Object.fromEntries(Object.entries(cards).map(([id, card]) => [id, card.count]));
     expect(counts).toMatchObject({
       total_customers: 2,
@@ -75,15 +75,15 @@ describe('admin dashboard figures', () => {
     expect(alerts).toEqual({ pendingSellers: 1, lowStockProducts: 1 });
   });
 
-  it('limits the cards to the chosen dates', () => {
-    const { cards } = getDashboardOverview(admin, { startDate: daysAgo(30).slice(0, 10) });
+  it('limits the cards to the chosen dates', async () => {
+    const { cards } = await getDashboardOverview(admin, { startDate: daysAgo(30).slice(0, 10) });
     expect(cards.total_orders.count).toBe(3);
     expect(cards.total_customers.count).toBe(1);
     expect(cards.total_revenue.amount).toBe(2000);
   });
 
-  it('sends staff only the cards they may see', () => {
+  it('sends staff only the cards they may see', async () => {
     const staff = { id: 'e1', role: 'admin', admin_type: 'employee', permissions: ['overview:card:total_orders:view'] } as any;
-    expect(getDashboardOverview(staff)).toEqual({ cards: { total_orders: { count: 5 } }, charts: {} });
+    expect(await getDashboardOverview(staff)).toEqual({ cards: { total_orders: { count: 5 } }, charts: {} });
   });
 });

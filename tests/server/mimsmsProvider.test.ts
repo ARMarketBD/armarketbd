@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, database } from '../../database/drizzle';
 import {
   getCommunicationSettingsMasked,
   invalidateCommunicationSettingsCache,
@@ -30,13 +30,13 @@ const reply = (body: unknown, status = 200) =>
   );
 const sentBody = () => JSON.parse(fetchMock.mock.calls[0][1].body);
 const send = () => smsService.sendSms({ to: '01700000001', message: 'Your code: 483920', category: 'otp_registration' });
-const logs = () => JSON.stringify(sqlite.prepare('SELECT * FROM communication_logs').all());
+const logs = async () => JSON.stringify(await database.prepare('SELECT * FROM communication_logs').all());
 
 describe('MiMSMS provider', () => {
-  beforeEach(() => {
-    sqlite.exec('DELETE FROM communication_logs; DELETE FROM otp_verifications; DELETE FROM communication_settings;');
+  beforeEach(async () => {
+    await database.exec('DELETE FROM communication_logs; DELETE FROM otp_verifications; DELETE FROM communication_settings;');
     invalidateCommunicationSettingsCache();
-    saveSmsGatewaySettings({
+    await saveSmsGatewaySettings({
       sms_enabled: true,
       sms_provider: 'mimsms',
       sms_api_key: API_KEY,
@@ -67,7 +67,7 @@ describe('MiMSMS provider', () => {
       mobileNumber: '8801700000001',
       message: 'Your code: 483920',
     });
-    expect(logs()).toContain('TRACK1');
+    expect(await logs()).toContain('TRACK1');
   });
 
   it('reads the tracking ID from a nested result and falls back to the transaction ID', async () => {
@@ -98,7 +98,7 @@ describe('MiMSMS provider', () => {
   it('keeps credentials, codes and phone numbers out of errors and logs', async () => {
     reply({ statusCode: '400', responseResult: `Rejected ${API_KEY} ${USERNAME} 8801700000001 Your code: 483920` });
     const { error } = await send();
-    for (const text of [error, logs()]) {
+    for (const text of [error, await logs()]) {
       for (const secret of [API_KEY, USERNAME, '8801700000001', '483920']) expect(text).not.toContain(secret);
     }
   });
@@ -108,7 +108,7 @@ describe('MiMSMS provider', () => {
     ['Sender ID', { sms_sender_id: '' }],
     ['API key', { clear_sms_api_key: true }],
   ])('does not call MiMSMS without the %s', async (_name, change) => {
-    saveSmsGatewaySettings(change);
+    await saveSmsGatewaySettings(change);
     expect((await send()).success).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -117,26 +117,26 @@ describe('MiMSMS provider', () => {
     reply(accepted);
     expect((await otpService.issueOtp({ phone: PHONE, purpose })).success).toBe(true);
     const otp = sentBody().message.match(/\b\d{6}\b/)[0];
-    expect(logs()).not.toContain(otp);
-    expect(otpService.verifyOtp({ phone: PHONE, otp, purpose }).success).toBe(true);
+    expect(await logs()).not.toContain(otp);
+    expect((await otpService.verifyOtp({ phone: PHONE, otp, purpose })).success).toBe(true);
   });
 
-  it('keeps the username when other settings change and never returns the API key', () => {
-    saveSmsGatewaySettings({ sms_enabled: false });
-    const view = getCommunicationSettingsMasked();
+  it('keeps the username when other settings change and never returns the API key', async () => {
+    await saveSmsGatewaySettings({ sms_enabled: false });
+    const view = await getCommunicationSettingsMasked();
     expect(view).toMatchObject({ sms_provider: 'mimsms', sms_username: USERNAME, has_sms_api_key: true });
     expect(JSON.stringify(view)).not.toContain(API_KEY);
   });
 
   it('records settings changes and connection tests in the activity log', async () => {
-    sqlite.exec('DELETE FROM activity_logs');
+    await database.exec('DELETE FROM activity_logs');
     reply(accepted);
-    saveSmsGatewaySettings({ sms_enabled: true });
+    await saveSmsGatewaySettings({ sms_enabled: true });
     expect(await smsService.testSmsConnection({ testPhone: PHONE })).toMatchObject({ status: 'connected' });
-    saveEmailGatewaySettings({ email_sandbox_mode: true });
+    await saveEmailGatewaySettings({ email_sandbox_mode: true });
     await emailService.testEmailConnection({ testEmail: 'inbox@example.test' });
 
-    const actions = (sqlite.prepare('SELECT action FROM activity_logs').all() as any[]).map((row) => row.action).sort();
+    const actions = (await database.prepare('SELECT action FROM activity_logs').all() as any[]).map((row) => row.action).sort();
     expect(actions).toEqual([
       'Tested Email Gateway Connection',
       'Tested SMS Gateway Connection',
@@ -145,11 +145,12 @@ describe('MiMSMS provider', () => {
     ]);
   });
 
-  it('adds the username column to an existing database and keeps its settings', () => {
-    sqlite.exec('ALTER TABLE communication_settings DROP COLUMN sms_username');
-    initializeDatabase();
+  // Older SQLite files are upgraded in place. PostgreSQL and MySQL use database/migrations.
+  it.runIf(database.dialect === 'sqlite')('adds the username column to an existing database and keeps its settings', async () => {
+    await database.exec('ALTER TABLE communication_settings DROP COLUMN sms_username');
+    await initializeDatabase();
     invalidateCommunicationSettingsCache();
-    expect(getCommunicationSettingsMasked()).toMatchObject({
+    expect(await getCommunicationSettingsMasked()).toMatchObject({
       sms_provider: 'mimsms',
       sms_username: '',
       sms_sender_id: 'ARMARKET',
@@ -161,7 +162,7 @@ describe('MiMSMS provider', () => {
     ['ssl_wireless', 'https://smsplus.sslwireless.com/api/v3/send-sms', { status: 'SUCCESS' }],
     ['bulksmsbd', 'https://bulksmsbd.net/api/smsapi', { response_code: 202 }],
   ])('leaves the %s provider unchanged', async (provider, url, body) => {
-    saveSmsGatewaySettings({ sms_provider: provider });
+    await saveSmsGatewaySettings({ sms_provider: provider });
     reply(body);
     expect(await send()).toMatchObject({ success: true, provider });
     expect(fetchMock.mock.calls[0][0]).toBe(url);

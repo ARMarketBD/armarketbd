@@ -26,7 +26,7 @@ const chatRateLimiter = rateLimit({
   },
 });
 
-function resolveOptionalUser(req: Request): User | undefined {
+async function resolveOptionalUser(req: Request): Promise<User | undefined> {
   let token = req.cookies?.access_token;
   if (!token) {
     const authHeader = req.headers.authorization;
@@ -42,7 +42,7 @@ function resolveOptionalUser(req: Request): User | undefined {
   if (token) {
     const payload = tokenService.verifyAccessToken(token);
     if (payload?.userId) {
-      const user = db.findUserById(payload.userId);
+      const user = await db.findUserById(payload.userId);
       if (user && !user.is_banned) return user;
     }
   }
@@ -51,7 +51,7 @@ function resolveOptionalUser(req: Request): User | undefined {
   if (refreshToken) {
     const refreshPayload = tokenService.verifyRefreshToken(refreshToken);
     if (refreshPayload?.userId) {
-      const user = db.findUserById(refreshPayload.userId);
+      const user = await db.findUserById(refreshPayload.userId);
       if (user && !user.is_banned) return user;
     }
   }
@@ -87,9 +87,9 @@ function resolveGuestCreds(req: Request): { sessionId: string; guestToken: strin
  * GET /api/chat/config
  * Public chat widget branding (Name, Colour, Logo) & active FAQs
  */
-chatRouter.get('/config', (_req: Request, res: Response) => {
+chatRouter.get('/config', async (_req: Request, res: Response) => {
   try {
-    const config = liveChatService.getPublicConfig();
+    const config = await liveChatService.getPublicConfig();
     res.json({ success: true, ...config });
   } catch (err) {
     console.error('Error fetching public chat config:', err);
@@ -101,10 +101,10 @@ chatRouter.get('/config', (_req: Request, res: Response) => {
  * GET /api/chat/ws-token
  * Issues a short-lived signed WebSocket auth token matching the caller's verified identity
  */
-chatRouter.get('/ws-token', (req: Request, res: Response) => {
+chatRouter.get('/ws-token', async (req: Request, res: Response) => {
   try {
     const modeParam = String(req.query?.mode || '').trim();
-    const user = resolveOptionalUser(req);
+    const user = await resolveOptionalUser(req);
 
     if (user) {
       if (modeParam === 'staff' && hasLiveChatPermission(user)) {
@@ -119,7 +119,7 @@ chatRouter.get('/ws-token', (req: Request, res: Response) => {
 
     const { sessionId, guestToken } = resolveGuestCreds(req);
     if (sessionId && guestToken) {
-      const guestSession = liveChatService.getGuestSession(sessionId, guestToken);
+      const guestSession = await liveChatService.getGuestSession(sessionId, guestToken);
       if (guestSession) {
         const wsToken = signChatWsToken({
           actorKind: 'guest',
@@ -141,10 +141,10 @@ chatRouter.get('/ws-token', (req: Request, res: Response) => {
  * POST /api/chat/guest/start
  * Pre-Chat form submission for logged-out visitors
  */
-chatRouter.post('/guest/start', chatRateLimiter, (req: Request, res: Response) => {
+chatRouter.post('/guest/start', chatRateLimiter, async (req: Request, res: Response) => {
   try {
     const { name, phone, email, problem } = req.body || {};
-    const result = liveChatService.startGuestSession({ name, phone, email, problem });
+    const result = await liveChatService.startGuestSession({ name, phone, email, problem });
     if (!result.success) {
       res.status(400).json({ success: false, error: result.error });
       return;
@@ -176,14 +176,14 @@ chatRouter.post('/guest/start', chatRateLimiter, (req: Request, res: Response) =
  * GET /api/chat/session
  * Returns active/latest session for registered users, or verified guest session, or guest_required
  */
-chatRouter.get('/session', (req: Request, res: Response) => {
+chatRouter.get('/session', async (req: Request, res: Response) => {
   try {
-    const user = resolveOptionalUser(req);
+    const user = await resolveOptionalUser(req);
     const forceNew = req.query?.new === '1';
 
     if (user) {
-      const data = liveChatService.getOrStartRegisteredSession(user, { forceNew });
-      const history = liveChatService.getCustomerSessionsHistory(user.id);
+      const data = await liveChatService.getOrStartRegisteredSession(user, { forceNew });
+      const history = await liveChatService.getCustomerSessionsHistory(user.id);
       const wsToken = signChatWsToken({ actorKind: 'customer', userId: user.id });
       res.json({
         success: true,
@@ -199,7 +199,7 @@ chatRouter.get('/session', (req: Request, res: Response) => {
     if (!forceNew) {
       const { sessionId, guestToken } = resolveGuestCreds(req);
       if (sessionId && guestToken) {
-        const guestData = liveChatService.getGuestSession(sessionId, guestToken);
+        const guestData = await liveChatService.getGuestSession(sessionId, guestToken);
         if (guestData) {
           const wsToken = signChatWsToken({
             actorKind: 'guest',
@@ -234,9 +234,9 @@ chatRouter.get('/session', (req: Request, res: Response) => {
  * POST /api/chat/session/messages
  * Customer or guest sends a real-time chat message
  */
-chatRouter.post('/session/messages', chatRateLimiter, (req: Request, res: Response) => {
+chatRouter.post('/session/messages', chatRateLimiter, async (req: Request, res: Response) => {
   try {
-    const user = resolveOptionalUser(req);
+    const user = await resolveOptionalUser(req);
     const { sessionId: guestSessionId, guestToken } = resolveGuestCreds(req);
     const targetSessionId = String(req.body?.sessionId || guestSessionId || '').trim();
     const content = String(req.body?.content || '');
@@ -246,7 +246,7 @@ chatRouter.post('/session/messages', chatRateLimiter, (req: Request, res: Respon
       return;
     }
 
-    const result = liveChatService.sendCustomerMessage({
+    const result = await liveChatService.sendCustomerMessage({
       sessionId: targetSessionId,
       content,
       user,
@@ -273,9 +273,9 @@ chatRouter.post('/session/messages', chatRateLimiter, (req: Request, res: Respon
  * POST /api/chat/session/faq
  * Customer or guest clicks an inline FAQ question to post question + answer into the chat
  */
-chatRouter.post('/session/faq', chatRateLimiter, (req: Request, res: Response) => {
+chatRouter.post('/session/faq', chatRateLimiter, async (req: Request, res: Response) => {
   try {
-    const user = resolveOptionalUser(req);
+    const user = await resolveOptionalUser(req);
     const { sessionId: guestSessionId, guestToken } = resolveGuestCreds(req);
     const targetSessionId = String(req.body?.sessionId || guestSessionId || '').trim();
     const faqId = String(req.body?.faqId || '').trim();
@@ -285,7 +285,7 @@ chatRouter.post('/session/faq', chatRateLimiter, (req: Request, res: Response) =
       return;
     }
 
-    const result = liveChatService.selectFaqInSession({
+    const result = await liveChatService.selectFaqInSession({
       sessionId: targetSessionId,
       faqId,
       user,
@@ -312,9 +312,9 @@ chatRouter.post('/session/faq', chatRateLimiter, (req: Request, res: Response) =
  * PATCH /api/chat/session/messages/:messageId
  * Customer or guest edits their own message within 2 minutes of sending
  */
-chatRouter.patch('/session/messages/:messageId', chatRateLimiter, (req: Request, res: Response) => {
+chatRouter.patch('/session/messages/:messageId', chatRateLimiter, async (req: Request, res: Response) => {
   try {
-    const user = resolveOptionalUser(req);
+    const user = await resolveOptionalUser(req);
     const { sessionId: guestSessionId, guestToken } = resolveGuestCreds(req);
     const targetSessionId = String(req.body?.sessionId || guestSessionId || '').trim();
     const messageId = String(req.params.messageId || '').trim();
@@ -325,7 +325,7 @@ chatRouter.patch('/session/messages/:messageId', chatRateLimiter, (req: Request,
       return;
     }
 
-    const result = liveChatService.editCustomerMessage({
+    const result = await liveChatService.editCustomerMessage({
       sessionId: targetSessionId,
       messageId,
       content,
@@ -353,16 +353,16 @@ chatRouter.patch('/session/messages/:messageId', chatRateLimiter, (req: Request,
  * POST /api/chat/session/read
  * Marks customer unread count as read
  */
-chatRouter.post('/session/read', (req: Request, res: Response) => {
+chatRouter.post('/session/read', async (req: Request, res: Response) => {
   try {
-    const user = resolveOptionalUser(req);
+    const user = await resolveOptionalUser(req);
     const { sessionId: guestSessionId, guestToken } = resolveGuestCreds(req);
     const targetSessionId = String(req.body?.sessionId || guestSessionId || '').trim();
     if (!targetSessionId) {
       res.status(400).json({ success: false, error: 'Session ID is required.' });
       return;
     }
-    const ok = liveChatService.markCustomerRead({
+    const ok = await liveChatService.markCustomerRead({
       sessionId: targetSessionId,
       user,
       guestToken: guestToken || undefined,
@@ -381,9 +381,9 @@ chatRouter.post('/session/read', (req: Request, res: Response) => {
  * POST /api/chat/typing
  * REST fallback for customer typing indicators
  */
-chatRouter.post('/typing', chatRateLimiter, (req: Request, res: Response) => {
+chatRouter.post('/typing', chatRateLimiter, async (req: Request, res: Response) => {
   try {
-    const user = resolveOptionalUser(req);
+    const user = await resolveOptionalUser(req);
     const { sessionId: guestSessionId, guestToken } = resolveGuestCreds(req);
     const targetSessionId = String(req.body?.sessionId || guestSessionId || '').trim();
     const isTyping = Boolean(req.body?.isTyping);
@@ -394,7 +394,7 @@ chatRouter.post('/typing', chatRateLimiter, (req: Request, res: Response) => {
     }
 
     if (user) {
-      const history = liveChatService.getCustomerSessionsHistory(user.id);
+      const history = await liveChatService.getCustomerSessionsHistory(user.id);
       if (!history.some((s) => s.id === targetSessionId)) {
         res.status(403).json({ success: false, error: 'Forbidden.' });
         return;
@@ -410,7 +410,7 @@ chatRouter.post('/typing', chatRateLimiter, (req: Request, res: Response) => {
       return;
     }
 
-    const guestData = liveChatService.getGuestSession(targetSessionId, guestToken);
+    const guestData = await liveChatService.getGuestSession(targetSessionId, guestToken);
     if (!guestData) {
       res.status(403).json({ success: false, error: 'Forbidden.' });
       return;
@@ -459,7 +459,7 @@ function requireChatSettingsAccess(req: Request, res: Response): User | null {
 /**
  * GET /api/admin/chat/sessions
  */
-adminChatRouter.get('/sessions', (req: Request, res: Response) => {
+adminChatRouter.get('/sessions', async (req: Request, res: Response) => {
   const actor = requireLiveChatAccess(req, res);
   if (!actor) return;
 
@@ -468,18 +468,18 @@ adminChatRouter.get('/sessions', (req: Request, res: Response) => {
     rawStatus === 'active' ? 'active' : rawStatus === 'closed' || rawStatus === 'previous' ? 'closed' : 'all';
   const search = String(req.query?.q || '');
 
-  const data = liveChatService.listStaffSessions(actor, { status, search });
+  const data = await liveChatService.listStaffSessions(actor, { status, search });
   res.json({ success: true, ...data });
 });
 
 /**
  * GET /api/admin/chat/sessions/:id
  */
-adminChatRouter.get('/sessions/:id', (req: Request, res: Response) => {
+adminChatRouter.get('/sessions/:id', async (req: Request, res: Response) => {
   const actor = requireLiveChatAccess(req, res);
   if (!actor) return;
 
-  const result = liveChatService.getSessionDetailForStaff(actor, req.params.id);
+  const result = await liveChatService.getSessionDetailForStaff(actor, req.params.id);
   if (!result.success) {
     res.status(result.status).json({ success: false, error: result.error });
     return;
@@ -496,12 +496,12 @@ adminChatRouter.get('/sessions/:id', (req: Request, res: Response) => {
 /**
  * POST /api/admin/chat/sessions/:id/messages
  */
-adminChatRouter.post('/sessions/:id/messages', (req: Request, res: Response) => {
+adminChatRouter.post('/sessions/:id/messages', async (req: Request, res: Response) => {
   const actor = requireLiveChatAccess(req, res);
   if (!actor) return;
 
   const content = String(req.body?.content || '');
-  const result = liveChatService.sendStaffMessage(actor, req.params.id, content);
+  const result = await liveChatService.sendStaffMessage(actor, req.params.id, content);
   if (!result.success) {
     res.status(result.status).json({ success: false, error: result.error });
     return;
@@ -518,12 +518,12 @@ adminChatRouter.post('/sessions/:id/messages', (req: Request, res: Response) => 
  * PATCH /api/admin/chat/sessions/:id/messages/:messageId
  * Admin or authorized employee edits their own reply within 2 minutes of sending
  */
-adminChatRouter.patch('/sessions/:id/messages/:messageId', (req: Request, res: Response) => {
+adminChatRouter.patch('/sessions/:id/messages/:messageId', async (req: Request, res: Response) => {
   const actor = requireLiveChatAccess(req, res);
   if (!actor) return;
 
   const content = String(req.body?.content || '');
-  const result = liveChatService.editStaffMessage(
+  const result = await liveChatService.editStaffMessage(
     actor,
     req.params.id,
     req.params.messageId,
@@ -544,7 +544,7 @@ adminChatRouter.patch('/sessions/:id/messages/:messageId', (req: Request, res: R
 /**
  * POST /api/admin/chat/sessions/:id/assign
  */
-adminChatRouter.post('/sessions/:id/assign', (req: Request, res: Response) => {
+adminChatRouter.post('/sessions/:id/assign', async (req: Request, res: Response) => {
   const actor = requireLiveChatAccess(req, res);
   if (!actor) return;
 
@@ -554,7 +554,7 @@ adminChatRouter.post('/sessions/:id/assign', (req: Request, res: Response) => {
     return;
   }
 
-  const result = liveChatService.assignChatToEmployee(actor, req.params.id, employeeId);
+  const result = await liveChatService.assignChatToEmployee(actor, req.params.id, employeeId);
   if (!result.success) {
     res.status(result.status).json({ success: false, error: result.error });
     return;
@@ -570,7 +570,7 @@ adminChatRouter.post('/sessions/:id/assign', (req: Request, res: Response) => {
 /**
  * PATCH /api/admin/chat/sessions/:id/status
  */
-adminChatRouter.patch('/sessions/:id/status', (req: Request, res: Response) => {
+adminChatRouter.patch('/sessions/:id/status', async (req: Request, res: Response) => {
   const actor = requireLiveChatAccess(req, res);
   if (!actor) return;
 
@@ -580,7 +580,7 @@ adminChatRouter.patch('/sessions/:id/status', (req: Request, res: Response) => {
     return;
   }
 
-  const result = liveChatService.updateSessionStatus(actor, req.params.id, status);
+  const result = await liveChatService.updateSessionStatus(actor, req.params.id, status);
   if (!result.success) {
     res.status(result.status).json({ success: false, error: result.error });
     return;
@@ -609,7 +609,7 @@ adminChatRouter.get('/staff', (req: Request, res: Response) => {
  * POST /api/admin/chat/typing
  * REST fallback for staff typing indicators
  */
-adminChatRouter.post('/typing', (req: Request, res: Response) => {
+adminChatRouter.post('/typing', async (req: Request, res: Response) => {
   const actor = requireLiveChatAccess(req, res);
   if (!actor) return;
 
@@ -620,7 +620,7 @@ adminChatRouter.post('/typing', (req: Request, res: Response) => {
     return;
   }
 
-  const detail = liveChatService.getSessionDetailForStaff(actor, sessionId);
+  const detail = await liveChatService.getSessionDetailForStaff(actor, sessionId);
   if (!detail.success) {
     res.status(detail.status).json({ success: false, error: detail.error });
     return;
@@ -640,21 +640,21 @@ adminChatRouter.post('/typing', (req: Request, res: Response) => {
 // ADMIN CHAT SETTINGS & FAQ MANAGEMENT (/api/admin/chat/settings, /faqs)
 // ============================================================================
 
-adminChatRouter.get('/settings', (req: Request, res: Response) => {
+adminChatRouter.get('/settings', async (req: Request, res: Response) => {
   if (!req.user || (!hasChatSettingsPermission(req.user) && !hasLiveChatPermission(req.user))) {
     res.status(403).json({ success: false, error: 'Forbidden.' });
     return;
   }
-  const settings = liveChatService.getSettings();
-  const faqs = liveChatService.listFaqs({ activeOnly: false });
+  const settings = await liveChatService.getSettings();
+  const faqs = await liveChatService.listFaqs({ activeOnly: false });
   res.json({ success: true, settings, faqs });
 });
 
-adminChatRouter.put('/settings', (req: Request, res: Response) => {
+adminChatRouter.put('/settings', async (req: Request, res: Response) => {
   const actor = requireChatSettingsAccess(req, res);
   if (!actor) return;
 
-  const result = liveChatService.updateSettings(req.body || {});
+  const result = await liveChatService.updateSettings(req.body || {});
   if (!result.success) {
     res.status(400).json({ success: false, error: result.error });
     return;
@@ -663,20 +663,20 @@ adminChatRouter.put('/settings', (req: Request, res: Response) => {
   res.json({ success: true, settings: result.settings });
 });
 
-adminChatRouter.get('/faqs', (req: Request, res: Response) => {
+adminChatRouter.get('/faqs', async (req: Request, res: Response) => {
   if (!req.user || (!hasChatSettingsPermission(req.user) && !hasLiveChatPermission(req.user))) {
     res.status(403).json({ success: false, error: 'Forbidden.' });
     return;
   }
-  const faqs = liveChatService.listFaqs({ activeOnly: false });
+  const faqs = await liveChatService.listFaqs({ activeOnly: false });
   res.json({ success: true, faqs });
 });
 
-adminChatRouter.post('/faqs', (req: Request, res: Response) => {
+adminChatRouter.post('/faqs', async (req: Request, res: Response) => {
   const actor = requireChatSettingsAccess(req, res);
   if (!actor) return;
 
-  const result = liveChatService.createFaq(req.body || {});
+  const result = await liveChatService.createFaq(req.body || {});
   if (!result.success) {
     res.status(400).json({ success: false, error: result.error });
     return;
@@ -685,11 +685,11 @@ adminChatRouter.post('/faqs', (req: Request, res: Response) => {
   res.status(201).json({ success: true, faq: result.faq });
 });
 
-adminChatRouter.put('/faqs/:id', (req: Request, res: Response) => {
+adminChatRouter.put('/faqs/:id', async (req: Request, res: Response) => {
   const actor = requireChatSettingsAccess(req, res);
   if (!actor) return;
 
-  const result = liveChatService.updateFaq(req.params.id, req.body || {});
+  const result = await liveChatService.updateFaq(req.params.id, req.body || {});
   if (!result.success) {
     res.status(result.error === 'FAQ item not found.' ? 404 : 400).json({
       success: false,
@@ -701,11 +701,11 @@ adminChatRouter.put('/faqs/:id', (req: Request, res: Response) => {
   res.json({ success: true, faq: result.faq });
 });
 
-adminChatRouter.delete('/faqs/:id', (req: Request, res: Response) => {
+adminChatRouter.delete('/faqs/:id', async (req: Request, res: Response) => {
   const actor = requireChatSettingsAccess(req, res);
   if (!actor) return;
 
-  const result = liveChatService.deleteFaq(req.params.id);
+  const result = await liveChatService.deleteFaq(req.params.id);
   if (!result.success) {
     res.status(404).json({ success: false, error: result.error });
     return;

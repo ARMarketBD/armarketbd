@@ -43,3 +43,6 @@ jobs:
       - name: Stop application
         if: always()
         run: docker compose down -v
+
+      - name: Test the app on its self-hosted PostgreSQL
+        run: docker/smoke-test.sh

@@ -11,7 +11,7 @@ import { getPublicSellerLevelMap } from '../app/Services/levelService';
 import { getSiteBranding } from '../app/Services/brandingService';
 import { hydratePollStateForPosts } from '../app/Services/marketFeedPollService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
-import { sqlite } from '../database/drizzle';
+import { database } from '../database/drizzle';
 import {
   ensureMarketFeedSynced,
   getFeedAlgorithmConfig,
@@ -37,7 +37,7 @@ import {
 
 export const marketplaceRouter = Router();
 
-function resolveOptionalViewer(req: Request): { id?: string; role?: string } | null {
+async function resolveOptionalViewer(req: Request): Promise<{ id?: string; role?: string } | null> {
   try {
     let token = req.cookies?.access_token as string | undefined;
     if (!token && req.headers.authorization?.startsWith('Bearer ')) {
@@ -49,7 +49,7 @@ function resolveOptionalViewer(req: Request): { id?: string; role?: string } | n
     if (token) {
       const payload = tokenService.verifyAccessToken(token);
       if (payload?.userId) {
-        const u = db.findUserById(payload.userId);
+        const u = await db.findUserById(payload.userId);
         if (u && !u.is_banned) return { id: u.id, role: u.role };
       }
     }
@@ -57,7 +57,7 @@ function resolveOptionalViewer(req: Request): { id?: string; role?: string } | n
     if (refreshToken) {
       const refreshPayload = tokenService.verifyRefreshToken(refreshToken);
       if (refreshPayload?.userId) {
-        const u = db.findUserById(refreshPayload.userId);
+        const u = await db.findUserById(refreshPayload.userId);
         if (u && !u.is_banned) return { id: u.id, role: u.role };
       }
     }
@@ -68,9 +68,9 @@ function resolveOptionalViewer(req: Request): { id?: string; role?: string } | n
 }
 
 // GET /api/profile & GET /api/profile/:userId - Returns Facebook-style public/owner profile with live follower/following counts, Market Feed posts, and store products
-marketplaceRouter.get(['/profile', '/profile/:userId'], (req: Request, res: Response): void => {
+marketplaceRouter.get(['/profile', '/profile/:userId'], async (req: Request, res: Response): Promise<void> => {
   try {
-    const viewer = resolveOptionalViewer(req);
+    const viewer = await resolveOptionalViewer(req);
     const rawParam = typeof req.params.userId === 'string' ? decodeURIComponent(req.params.userId).trim() : '';
     const targetIdentifier =
       !rawParam || rawParam.toLowerCase() === 'me' ? viewer?.id || '' : rawParam;
@@ -83,7 +83,7 @@ marketplaceRouter.get(['/profile', '/profile/:userId'], (req: Request, res: Resp
       return;
     }
 
-    const payload = buildPublicProfilePayload(targetIdentifier, viewer);
+    const payload = await buildPublicProfilePayload(targetIdentifier, viewer);
     if (!payload) {
       res.status(404).json({
         success: false,
@@ -96,9 +96,9 @@ marketplaceRouter.get(['/profile', '/profile/:userId'], (req: Request, res: Resp
       const sessionKey =
         (typeof req.headers['x-guest-session-id'] === 'string' && req.headers['x-guest-session-id'].trim()) ||
         (req.ip ? String(req.ip) : null);
-      const recorded = recordProfileView(payload.profile.id, viewer?.id || null, sessionKey);
+      const recorded = await recordProfileView(payload.profile.id, viewer?.id || null, sessionKey);
       if (recorded) {
-        payload.stats.profileViewsCount = getProfileViewsCount(payload.profile.id);
+        payload.stats.profileViewsCount = await getProfileViewsCount(payload.profile.id);
       }
     }
 
@@ -114,16 +114,16 @@ marketplaceRouter.get(['/profile', '/profile/:userId'], (req: Request, res: Resp
 
 // GET /api/reviews?product_id=... - Returns public reviews for a product
 /** GET /api/homepage-banners: active homepage sliders and banners only. */
-marketplaceRouter.get('/homepage-banners', (_req: Request, res: Response): void => {
+marketplaceRouter.get('/homepage-banners', async (_req: Request, res: Response): Promise<void> => {
   try {
-    res.json({ success: true, banners: homepageBannerService.list({ activeOnly: true }) });
+    res.json({ success: true, banners: await homepageBannerService.list({ activeOnly: true }) });
   } catch (error) {
     console.error('Error loading homepage banners:', error);
     res.status(500).json({ success: false, error: 'Failed to load homepage banners.' });
   }
 });
 
-marketplaceRouter.get('/reviews', (req: Request, res: Response): void => {
+marketplaceRouter.get('/reviews', async (req: Request, res: Response): Promise<void> => {
   try {
     const { product_id } = req.query;
     if (!product_id) {
@@ -133,7 +133,7 @@ marketplaceRouter.get('/reviews', (req: Request, res: Response): void => {
     const allReviews = db.getAllReviews();
     const allUsers = db.getAllUsers();
     const allProducts = db.getAllProducts();
-    const { sellerLevels } = getPublicSellerLevelMap();
+    const { sellerLevels } = await getPublicSellerLevelMap();
     const productReviews = allReviews
       .filter((r) => r.product_id === product_id && r.status !== 'unpublished')
       .map((r) => {
@@ -161,11 +161,11 @@ marketplaceRouter.get('/reviews', (req: Request, res: Response): void => {
 });
 
 // GET /api/posts - Returns strictly published public community and seller posts for the Market Feed
-marketplaceRouter.get('/posts', (req: Request, res: Response): void => {
+marketplaceRouter.get('/posts', async (req: Request, res: Response): Promise<void> => {
   try {
-    const moderationState = marketFeedReportService.getPublicModerationState();
+    const moderationState = await marketFeedReportService.getPublicModerationState();
     const hiddenSet = new Set(moderationState.hiddenPostIds);
-    const { sellerLevels } = getPublicSellerLevelMap();
+    const { sellerLevels } = await getPublicSellerLevelMap();
     const publishedPosts = db
       .getAllPosts({ status: 'published' })
       .filter((p) => !hiddenSet.has(String(p.id)))
@@ -194,8 +194,8 @@ marketplaceRouter.get('/posts', (req: Request, res: Response): void => {
           comments,
         };
       });
-    const viewer = resolveOptionalViewer(req);
-    const hydratedPosts = hydratePollStateForPosts(publishedPosts, viewer?.id || null);
+    const viewer = await resolveOptionalViewer(req);
+    const hydratedPosts = await hydratePollStateForPosts(publishedPosts, viewer?.id || null);
 
     const pq = parsePaginationQuery(req);
     if (pq.isPaginated) {
@@ -220,10 +220,10 @@ marketplaceRouter.get('/posts', (req: Request, res: Response): void => {
 });
 
 // GET /api/market-feed - Personalized Smart Feed with keyset/cursor pagination & non-empty recycling
-marketplaceRouter.get('/market-feed', (req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed', async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureMarketFeedSynced();
-    const viewer = resolveOptionalViewer(req);
+    await ensureMarketFeedSynced();
+    const viewer = await resolveOptionalViewer(req);
     const rawFilter = String(req.query.filter || 'all').trim().toLowerCase();
     const filter: FeedFilterMode =
       rawFilter === 'sellers' ||
@@ -239,7 +239,7 @@ marketplaceRouter.get('/market-feed', (req: Request, res: Response): void => {
     const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 10;
     const sessionKey = typeof req.headers['x-guest-session-id'] === 'string' ? req.headers['x-guest-session-id'] : null;
 
-    const payload = getRankedMarketFeed({
+    const payload = await getRankedMarketFeed({
       viewer,
       filter,
       tag,
@@ -260,12 +260,12 @@ marketplaceRouter.get('/market-feed', (req: Request, res: Response): void => {
 });
 
 // GET /api/market-feed/discover-products - Personalized mixed Retail, Wholesale & Import active products
-marketplaceRouter.get('/market-feed/discover-products', (req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/discover-products', async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureMarketFeedSynced();
-    const viewer = resolveOptionalViewer(req);
+    await ensureMarketFeedSynced();
+    const viewer = await resolveOptionalViewer(req);
     const limit = typeof req.query.limit === 'string' ? Math.min(24, Math.max(4, Number.parseInt(req.query.limit, 10) || 12)) : 12;
-    const products = getDiscoverProductsForFeed(viewer?.id || null, limit);
+    const products = await getDiscoverProductsForFeed(viewer?.id || null, limit);
     res.json({ success: true, products });
   } catch (error) {
     console.error('Error fetching discover products:', error);
@@ -274,11 +274,11 @@ marketplaceRouter.get('/market-feed/discover-products', (req: Request, res: Resp
 });
 
 // GET /api/market-feed/discover-groups - Active public unjoined groups matched to viewer interest
-marketplaceRouter.get('/market-feed/discover-groups', (req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/discover-groups', async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureMarketFeedSynced();
-    const viewer = resolveOptionalViewer(req);
-    const groups = getDiscoverGroupsForFeed(viewer?.id || null);
+    await ensureMarketFeedSynced();
+    const viewer = await resolveOptionalViewer(req);
+    const groups = await getDiscoverGroupsForFeed(viewer?.id || null);
     res.json({ success: true, groups });
   } catch (error) {
     console.error('Error fetching discover groups:', error);
@@ -287,11 +287,11 @@ marketplaceRouter.get('/market-feed/discover-groups', (req: Request, res: Respon
 });
 
 // GET /api/market-feed/sidebar-summary - Real DB-computed Profile Summary Card metrics for current user
-marketplaceRouter.get('/market-feed/sidebar-summary', (req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/sidebar-summary', async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureMarketFeedSynced();
-    const viewer = resolveOptionalViewer(req);
-    const summary = getUserFeedSidebarSummary(viewer?.id || null);
+    await ensureMarketFeedSynced();
+    const viewer = await resolveOptionalViewer(req);
+    const summary = await getUserFeedSidebarSummary(viewer?.id || null);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ success: true, summary });
   } catch (error) {
@@ -301,11 +301,11 @@ marketplaceRouter.get('/market-feed/sidebar-summary', (req: Request, res: Respon
 });
 
 // GET /api/market-feed/trends - Real DB-computed hashtag counts from active/non-deleted feed posts
-marketplaceRouter.get('/market-feed/trends', (req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/trends', async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureMarketFeedSynced();
+    await ensureMarketFeedSynced();
     const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 6;
-    const trends = getMarketFeedTrends(limit);
+    const trends = await getMarketFeedTrends(limit);
     res.setHeader('Cache-Control', 'no-store');
     res.json({ success: true, trends });
   } catch (error) {
@@ -315,9 +315,9 @@ marketplaceRouter.get('/market-feed/trends', (req: Request, res: Response): void
 });
 
 // POST /api/market-feed/track - Lightweight impression, post click, and interest signal tracker
-marketplaceRouter.post('/market-feed/track', (req: Request, res: Response): void => {
+marketplaceRouter.post('/market-feed/track', async (req: Request, res: Response): Promise<void> => {
   try {
-    const viewer = resolveOptionalViewer(req);
+    const viewer = await resolveOptionalViewer(req);
     const guestSid =
       typeof req.headers['x-guest-session-id'] === 'string'
         ? req.headers['x-guest-session-id'].trim().slice(0, 80)
@@ -330,7 +330,7 @@ marketplaceRouter.post('/market-feed/track', (req: Request, res: Response): void
 
     const impressions = Array.isArray(req.body?.impressions) ? req.body.impressions : [];
     if (impressions.length > 0) {
-      trackFeedImpressions(trackerId, impressions);
+      await trackFeedImpressions(trackerId, impressions);
     }
 
     if (viewer?.id) {
@@ -338,7 +338,7 @@ marketplaceRouter.post('/market-feed/track', (req: Request, res: Response): void
       const signalKey = typeof req.body?.signalKey === 'string' ? req.body.signalKey.trim() : '';
       const signalWeight = Number(req.body?.weight) || 1;
       if (signalType && signalKey) {
-        recordUserInterestSignal(viewer.id, signalType, signalKey, signalWeight);
+        await recordUserInterestSignal(viewer.id, signalType, signalKey, signalWeight);
       }
     }
 
@@ -350,9 +350,9 @@ marketplaceRouter.post('/market-feed/track', (req: Request, res: Response): void
 });
 
 // GET /api/market-feed/notifications - Dedicated isolated Market Feed notification inbox
-marketplaceRouter.get('/market-feed/notifications', (req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/notifications', async (req: Request, res: Response): Promise<void> => {
   try {
-    const viewer = resolveOptionalViewer(req);
+    const viewer = await resolveOptionalViewer(req);
     if (!viewer?.id) {
       res.status(401).json({ success: false, error: 'Authentication required for Market Feed notifications.' });
       return;
@@ -361,7 +361,7 @@ marketplaceRouter.get('/market-feed/notifications', (req: Request, res: Response
     const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 15;
     const unreadOnly = req.query.unreadOnly === 'true';
 
-    const payload = listFeedNotifications(viewer.id, { cursor, limit, unreadOnly });
+    const payload = await listFeedNotifications(viewer.id, { cursor, limit, unreadOnly });
     res.json({ success: true, ...payload });
   } catch (error) {
     console.error('Error listing Market Feed notifications:', error);
@@ -370,14 +370,14 @@ marketplaceRouter.get('/market-feed/notifications', (req: Request, res: Response
 });
 
 // GET /api/market-feed/notifications/unread-count - Dedicated unread badge count
-marketplaceRouter.get('/market-feed/notifications/unread-count', (req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/notifications/unread-count', async (req: Request, res: Response): Promise<void> => {
   try {
-    const viewer = resolveOptionalViewer(req);
+    const viewer = await resolveOptionalViewer(req);
     if (!viewer?.id) {
       res.status(401).json({ success: false, error: 'Authentication required.' });
       return;
     }
-    const unreadCount = getFeedUnreadCount(viewer.id);
+    const unreadCount = await getFeedUnreadCount(viewer.id);
     res.json({ success: true, unreadCount });
   } catch (error) {
     console.error('Error counting unread Market Feed notifications:', error);
@@ -386,15 +386,15 @@ marketplaceRouter.get('/market-feed/notifications/unread-count', (req: Request, 
 });
 
 // PATCH /api/market-feed/notifications/:id/read - Marks a single Market Feed notification as read
-marketplaceRouter.patch('/market-feed/notifications/:id/read', (req: Request, res: Response): void => {
+marketplaceRouter.patch('/market-feed/notifications/:id/read', async (req: Request, res: Response): Promise<void> => {
   try {
-    const viewer = resolveOptionalViewer(req);
+    const viewer = await resolveOptionalViewer(req);
     if (!viewer?.id) {
       res.status(401).json({ success: false, error: 'Authentication required.' });
       return;
     }
-    const updated = markFeedNotificationRead(viewer.id, String(req.params.id));
-    const unreadCount = getFeedUnreadCount(viewer.id);
+    const updated = await markFeedNotificationRead(viewer.id, String(req.params.id));
+    const unreadCount = await getFeedUnreadCount(viewer.id);
     res.json({ success: true, updated, unreadCount });
   } catch (error) {
     console.error('Error marking Market Feed notification read:', error);
@@ -403,14 +403,14 @@ marketplaceRouter.patch('/market-feed/notifications/:id/read', (req: Request, re
 });
 
 // POST /api/market-feed/notifications/read-all - Marks all Market Feed notifications read
-marketplaceRouter.post('/market-feed/notifications/read-all', (req: Request, res: Response): void => {
+marketplaceRouter.post('/market-feed/notifications/read-all', async (req: Request, res: Response): Promise<void> => {
   try {
-    const viewer = resolveOptionalViewer(req);
+    const viewer = await resolveOptionalViewer(req);
     if (!viewer?.id) {
       res.status(401).json({ success: false, error: 'Authentication required.' });
       return;
     }
-    const count = markAllFeedNotificationsRead(viewer.id);
+    const count = await markAllFeedNotificationsRead(viewer.id);
     res.json({ success: true, updatedCount: count, unreadCount: 0 });
   } catch (error) {
     console.error('Error marking all Market Feed notifications read:', error);
@@ -419,24 +419,24 @@ marketplaceRouter.post('/market-feed/notifications/read-all', (req: Request, res
 });
 
 // GET /api/market-feed/ranking-config - Returns configurable ranking weights & carousel rules
-marketplaceRouter.get('/market-feed/ranking-config', (_req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/ranking-config', async (_req: Request, res: Response): Promise<void> => {
   try {
-    ensureMarketFeedSynced();
-    res.json({ success: true, config: getFeedAlgorithmConfig() });
+    await ensureMarketFeedSynced();
+    res.json({ success: true, config: await getFeedAlgorithmConfig() });
   } catch (error) {
     res.status(500).json({ success: false, error: 'Failed to load ranking config.' });
   }
 });
 
 // PUT /api/market-feed/ranking-config - Admin-only live tuning of feed ranking weights & intervals
-marketplaceRouter.put('/market-feed/ranking-config', (req: Request, res: Response): void => {
+marketplaceRouter.put('/market-feed/ranking-config', async (req: Request, res: Response): Promise<void> => {
   try {
-    const viewer = resolveOptionalViewer(req);
+    const viewer = await resolveOptionalViewer(req);
     if (!viewer?.id || viewer.role !== 'admin') {
       res.status(403).json({ success: false, error: 'Admin access required to modify feed ranking config.' });
       return;
     }
-    const config = saveFeedAlgorithmConfig(req.body || {}, viewer.id);
+    const config = await saveFeedAlgorithmConfig(req.body || {}, viewer.id);
     invalidateFeedRankingCache();
     res.json({ success: true, config });
   } catch (error) {
@@ -445,9 +445,9 @@ marketplaceRouter.put('/market-feed/ranking-config', (req: Request, res: Respons
 });
 
 // GET /api/market-feed/moderation-state - Returns hidden post/comment IDs and persisted published comments
-marketplaceRouter.get('/market-feed/moderation-state', (_req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/moderation-state', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const moderationState = marketFeedReportService.getPublicModerationState();
+    const moderationState = await marketFeedReportService.getPublicModerationState();
     res.json({
       success: true,
       ...moderationState,
@@ -459,7 +459,7 @@ marketplaceRouter.get('/market-feed/moderation-state', (_req: Request, res: Resp
 });
 
 // DELETE /api/posts/:id - Deletes a market feed post
-marketplaceRouter.delete('/posts/:id', authMiddleware, csrfProtection, (req: Request, res: Response): void => {
+marketplaceRouter.delete('/posts/:id', authMiddleware, csrfProtection, async (req: Request, res: Response): Promise<void> => {
   try {
     const postId = req.params.id;
     const found = db.findPostById(postId);
@@ -472,7 +472,7 @@ marketplaceRouter.delete('/posts/:id', authMiddleware, csrfProtection, (req: Req
       res.status(403).json({ success: false, error: 'You may only delete your own post.' });
       return;
     }
-    const deleted = db.deleteFeedPost(postId);
+    const deleted = await db.deleteFeedPost(postId);
     if (deleted) {
       invalidateFeedRankingCache();
       res.json({ success: true, message: 'Post deleted successfully.' });
@@ -530,10 +530,10 @@ const DEFAULT_SUGGESTED_GROUPS = [
 ];
 
 // GET /api/groups/public - Returns active, non-blocked public community groups from DB
-marketplaceRouter.get('/groups/public', (_req: Request, res: Response): void => {
+marketplaceRouter.get('/groups/public', async (_req: Request, res: Response): Promise<void> => {
   try {
-    ensureMarketFeedSynced();
-    const rows = sqlite
+    await ensureMarketFeedSynced();
+    const rows = await database
       .prepare(
         `SELECT * FROM feed_groups
          WHERE privacy = 'public' AND status = 'active' AND is_blocked = 0
@@ -561,12 +561,12 @@ marketplaceRouter.get('/groups/public', (_req: Request, res: Response): void => 
 });
 
 // GET /api/blogs/public - Paginated & category-filtered list of strictly published blog posts
-marketplaceRouter.get('/blogs/public', (req: Request, res: Response): void => {
+marketplaceRouter.get('/blogs/public', async (req: Request, res: Response): Promise<void> => {
   try {
     const category = typeof req.query.category === 'string' ? req.query.category : undefined;
     const page = typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : 1;
     const limit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 9;
-    const result = blogService.listPublicBlogs({ category, page, limit });
+    const result = await blogService.listPublicBlogs({ category, page, limit });
     res.json({
       success: true,
       ...result,
@@ -578,9 +578,9 @@ marketplaceRouter.get('/blogs/public', (req: Request, res: Response): void => {
 });
 
 // GET /api/blogs/public/:slug - Single published blog post by slug + up to 3 related published blogs
-marketplaceRouter.get('/blogs/public/:slug', (req: Request, res: Response): void => {
+marketplaceRouter.get('/blogs/public/:slug', async (req: Request, res: Response): Promise<void> => {
   try {
-    const data = blogService.getPublicBlogBySlug(req.params.slug);
+    const data = await blogService.getPublicBlogBySlug(req.params.slug);
     if (!data) {
       res.status(404).json({ success: false, error: 'Blog post not found.' });
       return;
@@ -597,14 +597,14 @@ marketplaceRouter.get('/blogs/public/:slug', (req: Request, res: Response): void
 });
 
 // POST /api/analytics/track - Lightweight real-time telemetry for product views & storefront traffic
-marketplaceRouter.post('/analytics/track', (req: Request, res: Response): void => {
+marketplaceRouter.post('/analytics/track', async (req: Request, res: Response): Promise<void> => {
   try {
     const eventTypeRaw = String(req.body?.event_type || '').trim();
     if (!['product_view', 'page_view', 'checkout_start'].includes(eventTypeRaw)) {
       res.status(400).json({ success: false, error: 'Invalid analytics event_type.' });
       return;
     }
-    const event = db.recordAnalyticsEvent({
+    const event = await db.recordAnalyticsEvent({
       event_type: eventTypeRaw as 'product_view' | 'page_view' | 'checkout_start',
       product_id: req.body?.product_id ? String(req.body.product_id).slice(0, 120) : undefined,
       seller_id: req.body?.seller_id ? String(req.body.seller_id).slice(0, 120) : undefined,
@@ -623,9 +623,9 @@ marketplaceRouter.post('/analytics/track', (req: Request, res: Response): void =
 });
 
 // GET /api/marketplace-branding - Public read-only projection of configured platform logos and favicon
-marketplaceRouter.get('/marketplace-branding', (_req: Request, res: Response): void => {
+marketplaceRouter.get('/marketplace-branding', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const branding = getSiteBranding();
+    const branding = await getSiteBranding();
     res.setHeader('Cache-Control', 'no-cache');
     res.json({
       success: true,
@@ -638,9 +638,9 @@ marketplaceRouter.get('/marketplace-branding', (_req: Request, res: Response): v
 });
 
 // GET /api/market-feed/search-all - Search across posts, profiles, and groups
-marketplaceRouter.get('/market-feed/search-all', (req: Request, res: Response): void => {
+marketplaceRouter.get('/market-feed/search-all', async (req: Request, res: Response): Promise<void> => {
   try {
-    ensureMarketFeedSynced();
+    await ensureMarketFeedSynced();
     const q = String(req.query.q || '').trim().toLowerCase();
     if (!q) {
       res.json({ success: true, posts: [], profiles: [], groups: [] });
@@ -678,7 +678,7 @@ marketplaceRouter.get('/market-feed/search-all', (req: Request, res: Response): 
         customer_id: u.customer_id || '',
       }));
 
-    const groupRows = sqlite
+    const groupRows = await database
       .prepare(
         `SELECT * FROM feed_groups
          WHERE privacy = 'public' AND status = 'active' AND is_blocked = 0

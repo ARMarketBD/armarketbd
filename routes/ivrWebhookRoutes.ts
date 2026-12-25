@@ -12,13 +12,13 @@ function hasValidSecret(req: Request): boolean {
   return supplied.length === expected.length && crypto.timingSafeEqual(expected, supplied);
 }
 
-ivrWebhookRouter.post('/callback', (req: Request, res: Response): void => {
+ivrWebhookRouter.post('/callback', async (req: Request, res: Response): Promise<void> => {
   if (!hasValidSecret(req)) {
     res.status(401).json({ success: false, error: 'Webhook authentication failed.' });
     return;
   }
   try {
-    const { status, ...result } = handleIvrCallback(req.body || {});
+    const { status, ...result } = await handleIvrCallback(req.body || {});
     res.status(status || 200).json(result);
   } catch (err: any) {
     console.error('Error in IVR webhook callback:', err?.name);

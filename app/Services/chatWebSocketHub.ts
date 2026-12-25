@@ -1,6 +1,7 @@
 import type { Server as HttpServer, IncomingMessage } from 'http';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { database } from '../../database/drizzle';
 import { WebSocketServer, WebSocket } from 'ws';
 import { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } from '../../config/app';
 import { db, User } from '../Repositories/db';
@@ -91,17 +92,18 @@ function hashToken(raw: string): string {
 class ChatWebSocketHub {
   private wss: WebSocketServer | null = null;
   private clients = new Set<ChatWsClient>();
+  private deliveries: Promise<void> = Promise.resolve();
   private typingTimeouts = new Map<string, NodeJS.Timeout>();
   private heartbeatInterval: NodeJS.Timeout | null = null;
-  private guestSessionValidator: ((sessionId: string, tokenHash: string) => boolean) | null = null;
-  private sessionAccessValidator: ((client: { actorKind: ChatWsActorKind; userId?: string; isSuperAdmin?: boolean; guestSessionId?: string }, sessionId: string) => boolean) | null = null;
+  private guestSessionValidator: ((sessionId: string, tokenHash: string) => Promise<boolean>) | null = null;
+  private sessionAccessValidator: ((client: { actorKind: ChatWsActorKind; userId?: string; isSuperAdmin?: boolean; guestSessionId?: string }, sessionId: string) => Promise<boolean>) | null = null;
 
   public registerValidators(validators: {
-    verifyGuestSession: (sessionId: string, tokenHash: string) => boolean;
+    verifyGuestSession: (sessionId: string, tokenHash: string) => Promise<boolean>;
     canSubscribeSession: (
       actor: { actorKind: ChatWsActorKind; userId?: string; isSuperAdmin?: boolean; guestSessionId?: string },
       sessionId: string
-    ) => boolean;
+    ) => Promise<boolean>;
   }) {
     this.guestSessionValidator = validators.verifyGuestSession;
     this.sessionAccessValidator = validators.canSubscribeSession;
@@ -120,14 +122,14 @@ class ChatWebSocketHub {
     const wss = new WebSocketServer({ noServer: true });
     this.wss = wss;
 
-    httpServer.on('upgrade', (request: IncomingMessage, socket, head) => {
+    httpServer.on('upgrade', async (request: IncomingMessage, socket, head) => {
       try {
         const parsedUrl = new URL(request.url || '/', 'http://localhost');
         if (parsedUrl.pathname !== '/ws/chat') {
           return;
         }
 
-        const identity = this.authenticateUpgrade(request, parsedUrl);
+        const identity = await this.authenticateUpgrade(request, parsedUrl);
         if (!identity) {
           socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
           socket.destroy();
@@ -167,8 +169,12 @@ class ChatWebSocketHub {
         client.isAlive = true;
       });
 
+      // One message at a time, so "subscribe" has finished before the next message relies on it.
+      let handled: Promise<void> = Promise.resolve();
       ws.on('message', (raw) => {
-        this.handleIncomingMessage(client, String(raw || ''));
+        handled = handled
+          .then(() => this.handleIncomingMessage(client, String(raw || '')))
+          .catch((err) => console.error('[Chat] Message handling failed:', err?.message));
       });
 
       ws.on('close', () => {
@@ -205,10 +211,10 @@ class ChatWebSocketHub {
     this.heartbeatInterval.unref();
   }
 
-  private authenticateUpgrade(
+  private async authenticateUpgrade(
     request: IncomingMessage,
     parsedUrl: URL
-  ): Omit<ChatWsClient, 'ws' | 'subscribedSessions' | 'isAlive'> | null {
+  ): Promise<Omit<ChatWsClient, 'ws' | 'subscribedSessions' | 'isAlive'> | null> {
     const cookies = parseCookies(request.headers.cookie);
 
     // 1. Check short-lived signed wsToken (works cleanly in iframe / Vite dev / tests)
@@ -223,8 +229,8 @@ class ChatWebSocketHub {
           };
         }
         if (claims.userId) {
-          const rawUser = db.findUserById(claims.userId);
-          const user = rawUser ? hydrateUserEffectiveAccess(rawUser) || rawUser : undefined;
+          const rawUser = await db.findUserById(claims.userId);
+          const user = rawUser ? await hydrateUserEffectiveAccess(rawUser) || rawUser : undefined;
           const isLockedStatus = Boolean(
             user &&
               !isProtectedSuperAdminSubject(user) &&
@@ -263,13 +269,13 @@ class ChatWebSocketHub {
       try {
         const decoded = jwt.verify(rawJwt, JWT_ACCESS_SECRET) as { userId?: string; sessionVersion?: number };
         if (decoded?.userId) {
-          const candidate = db.findUserById(decoded.userId);
+          const candidate = await db.findUserById(decoded.userId);
           if (
             candidate &&
             (decoded.sessionVersion === undefined ||
               Number(candidate.session_version || 1) === Number(decoded.sessionVersion))
           ) {
-            authedUser = hydrateUserEffectiveAccess(candidate) || candidate;
+            authedUser = await hydrateUserEffectiveAccess(candidate) || candidate;
           }
         }
       } catch {
@@ -280,13 +286,13 @@ class ChatWebSocketHub {
       try {
         const decoded = jwt.verify(refreshCookie, JWT_REFRESH_SECRET) as { userId?: string; sessionVersion?: number };
         if (decoded?.userId) {
-          const candidate = db.findUserById(decoded.userId);
+          const candidate = await db.findUserById(decoded.userId);
           if (
             candidate &&
             (decoded.sessionVersion === undefined ||
               Number(candidate.session_version || 1) === Number(decoded.sessionVersion))
           ) {
-            authedUser = hydrateUserEffectiveAccess(candidate) || candidate;
+            authedUser = await hydrateUserEffectiveAccess(candidate) || candidate;
           }
         }
       } catch {
@@ -333,7 +339,7 @@ class ChatWebSocketHub {
     const guestSessionId = parsedUrl.searchParams.get('guestSessionId') || cookies.guest_chat_session_id;
     const guestToken = parsedUrl.searchParams.get('guestToken') || cookies.guest_chat_token;
     if (guestSessionId && guestToken && this.guestSessionValidator) {
-      if (this.guestSessionValidator(guestSessionId, hashToken(guestToken))) {
+      if (await this.guestSessionValidator(guestSessionId, hashToken(guestToken))) {
         return {
           actorKind: 'guest',
           guestSessionId,
@@ -351,7 +357,7 @@ class ChatWebSocketHub {
     return null;
   }
 
-  private handleIncomingMessage(client: ChatWsClient, raw: string) {
+  private async handleIncomingMessage(client: ChatWsClient, raw: string): Promise<void> {
     if (!raw || raw.length > 8192) return;
     let parsed: any;
     try {
@@ -369,7 +375,7 @@ class ChatWebSocketHub {
     if (type === 'subscribe') {
       const sessionId = String(parsed?.sessionId || '').trim();
       if (!sessionId) return;
-      if (this.sessionAccessValidator && !this.sessionAccessValidator(client, sessionId)) {
+      if (this.sessionAccessValidator && !(await this.sessionAccessValidator(client, sessionId))) {
         this.sendToClient(client, { type: 'error', error: 'Forbidden session subscription.' });
         return;
       }
@@ -387,7 +393,7 @@ class ChatWebSocketHub {
     if (type === 'typing_start' || type === 'typing_stop') {
       const sessionId = String(parsed?.sessionId || '').trim();
       if (!sessionId) return;
-      if (this.sessionAccessValidator && !this.sessionAccessValidator(client, sessionId)) {
+      if (this.sessionAccessValidator && !(await this.sessionAccessValidator(client, sessionId))) {
         return;
       }
       const isTyping = type === 'typing_start';
@@ -512,12 +518,21 @@ class ChatWebSocketHub {
     }
   }
 
+  /** Queued, because access checks query the database and events must still arrive in order. */
   private broadcastToSessionAndStaff(sessionId: string, eventPayload: Record<string, any>) {
+    database.afterCommit(() => {
+      this.deliveries = this.deliveries
+        .then(() => this.deliverToSessionAndStaff(sessionId, eventPayload))
+        .catch((err) => console.error('[Chat] Broadcast failed:', err?.message));
+    });
+  }
+
+  private async deliverToSessionAndStaff(sessionId: string, eventPayload: Record<string, any>): Promise<void> {
     for (const client of this.clients) {
       if (client.ws.readyState !== WebSocket.OPEN) continue;
 
       if (client.actorKind === 'staff') {
-        if (!this.sessionAccessValidator || this.sessionAccessValidator(client, sessionId)) {
+        if (!this.sessionAccessValidator || (await this.sessionAccessValidator(client, sessionId))) {
           this.sendToClient(client, eventPayload);
         }
         continue;

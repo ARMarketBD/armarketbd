@@ -202,12 +202,12 @@ const BAN_EXEMPT_AUTH_PATHS = new Set([
   '/api/auth/csrf-token',
 ]);
 
-function checkAndBlockAccountStatus(
+async function checkAndBlockAccountStatus(
   req: Request,
   res: Response,
   rawUser: User
-): User | null {
-  const user = hydrateUserEffectiveAccess(rawUser) || rawUser;
+): Promise<User | null> {
+  const user = await hydrateUserEffectiveAccess(rawUser) || rawUser;
   const cleanUrl = (req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`).split('?')[0];
   const isExempt = BAN_EXEMPT_AUTH_PATHS.has(cleanUrl);
 
@@ -250,7 +250,7 @@ function checkAndBlockAccountStatus(
   return user;
 }
 
-export const authenticate = (req: Request, res: Response, next: NextFunction): void => {
+export const authenticate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   let token = req.cookies?.access_token;
 
   if (!token) {
@@ -280,9 +280,9 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     if (refreshToken) {
       const refreshPayload = tokenService.verifyRefreshToken(refreshToken);
       if (refreshPayload) {
-        const user = db.findUserById(refreshPayload.userId);
+        const user = await db.findUserById(refreshPayload.userId);
         if (user) {
-          const checked = checkAndBlockAccountStatus(req, res, user);
+          const checked = await checkAndBlockAccountStatus(req, res, user);
           if (!checked) return;
           if (
             refreshPayload.sessionVersion !== undefined &&
@@ -309,7 +309,7 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     return;
   }
 
-  const user = db.findUserById(payload.userId);
+  const user = await db.findUserById(payload.userId);
   if (!user) {
     res.status(401).json({
       error: 'User account not found or has been removed.',
@@ -318,7 +318,7 @@ export const authenticate = (req: Request, res: Response, next: NextFunction): v
     return;
   }
 
-  const checked = checkAndBlockAccountStatus(req, res, user);
+  const checked = await checkAndBlockAccountStatus(req, res, user);
   if (!checked) return;
 
   const cleanUrl = (req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`).split('?')[0];
@@ -377,7 +377,7 @@ export const requireRole = (...roles: Array<'buyer' | 'seller' | 'admin'>) => {
  * Granular Module Action RBAC Middleware
  */
 export const requirePermission = (moduleKey: SidebarModuleKey, action: RbacAction) => {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.user) {
       res.status(401).json({
         success: false,
@@ -387,7 +387,7 @@ export const requirePermission = (moduleKey: SidebarModuleKey, action: RbacActio
       return;
     }
 
-    const hydrated = hydrateUserEffectiveAccess(req.user) || req.user;
+    const hydrated = await hydrateUserEffectiveAccess(req.user) || req.user;
     req.user = hydrated;
 
     if (!hasModuleActionPermission(hydrated, moduleKey, action)) {

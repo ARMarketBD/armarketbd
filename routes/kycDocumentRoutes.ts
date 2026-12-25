@@ -18,10 +18,10 @@ kycDocumentRouter.use(authMiddleware);
  * Returns background processing readiness for a private KYC document.
  * Restricted strictly to Super Admin, Admin, Verification Staff, or the owning Seller.
  */
-kycDocumentRouter.get('/documents/:docId/status', (req: Request, res: Response): void => {
+kycDocumentRouter.get('/documents/:docId/status', async (req: Request, res: Response): Promise<void> => {
   try {
     const docId = String(req.params.docId || '').trim();
-    const doc = getKycDocumentById(docId);
+    const doc = await getKycDocumentById(docId);
 
     if (!doc) {
       res.status(404).json({ success: false, error: 'KYC document not found.' });
@@ -65,7 +65,7 @@ kycDocumentRouter.get('/documents/:docId/status', (req: Request, res: Response):
 kycDocumentRouter.get('/documents/:docId/image', async (req: Request, res: Response): Promise<void> => {
   try {
     const docId = String(req.params.docId || '').trim();
-    let doc = getKycDocumentById(docId);
+    let doc = await getKycDocumentById(docId);
 
     if (!doc) {
       res.status(404).json({ success: false, error: 'KYC document not found.' });

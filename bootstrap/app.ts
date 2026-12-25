@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import './suppressWarnings';
+import './asyncHandlers';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -10,6 +11,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { authRouter } from '../routes/authRoutes';
 import { adminRouter } from '../routes/adminRoutes';
+import { healthRouter } from '../routes/healthRoutes';
 import { staffRbacRouter } from '../routes/staffRbacRoutes';
 import { sellerRouter } from '../routes/sellerRoutes';
 import { userRouter } from '../routes/userRoutes';
@@ -21,7 +23,7 @@ import { chatRouter, adminChatRouter } from '../routes/chatRoutes';
 import { attachChatWebSocketServer } from '../app/Services/chatWebSocketHub';
 import { db } from '../app/Repositories/db';
 import { ensureBootstrapAdmin } from '../app/Services/adminBootstrapService';
-import { closeHealthySqlite } from '../database/drizzle';
+import { closeDatabase } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
 import { PORT, FRONTEND_URL, APP_URL, NODE_ENV } from '../config/app';
 import { checkoutRateLimiter, csrfProtection } from '../app/Http/Middleware/security';
@@ -62,8 +64,8 @@ const __dirname = path.dirname(__filename);
 
 async function startServer() {
   await ensureBootstrapAdmin();
-  ensureLocationsSeeded();
-  ensureMarketFeedSynced();
+  await ensureLocationsSeeded();
+  await ensureMarketFeedSynced();
   const app = express();
 
   // Trust proxy for secure cookie handling in Cloud Run / reverse proxies
@@ -210,7 +212,7 @@ async function startServer() {
   });
 
   // Authoritative coupon validation endpoint for checkout & customer dashboard cart
-  app.post('/api/coupons/validate', (req, res) => {
+  app.post('/api/coupons/validate', async (req, res) => {
     try {
       const token =
         req.cookies?.access_token ||
@@ -221,7 +223,7 @@ async function startServer() {
       if (token) {
         const payload = tokenService.verifyAccessToken(token);
         if (payload) {
-          authUser = db.findUserById(payload.userId) || null;
+          authUser = await db.findUserById(payload.userId) || null;
         }
       }
 
@@ -271,9 +273,9 @@ async function startServer() {
   });
 
   // Public endpoint for Trending Products
-  app.get('/api/products/trending', (_req, res) => {
+  app.get('/api/products/trending', async (_req, res) => {
     try {
-      const trending = getTrendingProducts(50);
+      const trending = await getTrendingProducts(50);
       res.json({ success: true, products: trending });
     } catch (err) {
       console.error('Error fetching trending products:', err);
@@ -293,9 +295,9 @@ async function startServer() {
   });
 
   // Public endpoint for Seller Level badge assets & seller tier map (strictly non-PII, no KYC data, no Customer levels)
-  app.get('/api/levels/public-badges', (_req, res) => {
+  app.get('/api/levels/public-badges', async (_req, res) => {
     try {
-      const data = getPublicSellerLevelMap();
+      const data = await getPublicSellerLevelMap();
       res.json({ success: true, ...data });
     } catch (err) {
       res.status(500).json({ success: false, error: 'Failed to retrieve public seller level badges.' });
@@ -303,10 +305,10 @@ async function startServer() {
   });
 
   // Public endpoint for market feed seller statuses (For real-time auto-hide/restore of posts)
-  app.get('/api/market-feed/sellers-status', (_req, res) => {
+  app.get('/api/market-feed/sellers-status', async (_req, res) => {
     try {
       const sellers = db.getAllSellers();
-      const { sellerLevels } = getPublicSellerLevelMap();
+      const { sellerLevels } = await getPublicSellerLevelMap();
       const statusMap: Record<
         string,
         {
@@ -347,9 +349,9 @@ async function startServer() {
   });
 
   // Public endpoint for all approved sellers in the database with real marketplace metrics
-  app.get('/api/sellers/public', (req, res) => {
+  app.get('/api/sellers/public', async (req, res) => {
     try {
-      const enrichedSellers = buildPublicSellersDirectory();
+      const enrichedSellers = await buildPublicSellersDirectory();
 
       const pq = parsePaginationQuery(req);
       if (pq.isPaginated) {
@@ -365,9 +367,9 @@ async function startServer() {
   });
 
   // Public endpoint for all in-stock active products in the database (For multi-vendor dynamic section display)
-  app.get('/api/products/public', (_req, res) => {
+  app.get('/api/products/public', async (_req, res) => {
     try {
-      const { sellerLevels } = getPublicSellerLevelMap();
+      const { sellerLevels } = await getPublicSellerLevelMap();
       const visibleProducts = db
         .getAllProducts()
         .filter(
@@ -433,14 +435,14 @@ async function startServer() {
   });
 
   // Public endpoint for Popular Brands sorted descending by sales / order popularity with safe fallback
-  app.get('/api/brands/popular', (req, res) => {
+  app.get('/api/brands/popular', async (req, res) => {
     try {
       const rawLimit = req.query.limit !== undefined ? Number(req.query.limit) : undefined;
       const limit =
         rawLimit !== undefined && Number.isFinite(rawLimit) && rawLimit > 0
           ? Math.min(100, Math.floor(rawLimit))
           : undefined;
-      const popularBrands = getPopularBrands(limit);
+      const popularBrands = await getPopularBrands(limit);
       res.json({ success: true, brands: popularBrands });
     } catch (err) {
       console.error('Error fetching popular brands:', err);
@@ -493,25 +495,25 @@ async function startServer() {
   });
 
   // Public endpoint for Central Location Management (active countries, districts, thanas & per-page display settings)
-  app.get('/api/locations/public', (_req, res) => {
+  app.get('/api/locations/public', async (_req, res) => {
     try {
-      res.json({ success: true, ...locationService.getPublicLocationsPayload() });
+      res.json({ success: true, ...await locationService.getPublicLocationsPayload() });
     } catch (err) {
       res.status(500).json({ success: false, error: 'Failed to retrieve central location directory.' });
     }
   });
 
   // Public endpoint for Bangladesh district & per-KG delivery settings (authoritative sync with Admin)
-  app.get('/api/delivery-settings', (_req, res) => {
+  app.get('/api/delivery-settings', async (_req, res) => {
     try {
-      res.json({ success: true, settings: getServerDeliverySettings() });
+      res.json({ success: true, settings: await getServerDeliverySettings() });
     } catch (err) {
       res.status(500).json({ error: 'Failed to retrieve delivery settings' });
     }
   });
 
   // Public Real-Time Order Tracking Endpoint (Used by QR Code Scanner & Tracking Page)
-  app.get(['/api/orders/track/:orderId', '/api/orders/:orderId/track', '/api/orders/:orderId'], (req, res) => {
+  app.get(['/api/orders/track/:orderId', '/api/orders/:orderId/track', '/api/orders/:orderId'], async (req, res) => {
     try {
       const rawId = req.params.orderId;
       if (!rawId) {
@@ -575,7 +577,7 @@ async function startServer() {
             shipped_at: statusHistory.shipped_at,
             delivered_at: statusHistory.delivered_at,
           },
-          shipments: getCustomerShipments(matchedOrder.id),
+          shipments: await getCustomerShipments(matchedOrder.id),
           items: enrichedItems.map((item: any) => ({
             product_id: item.product_id,
             title: item.title || item.product_title || item.name,
@@ -595,9 +597,7 @@ async function startServer() {
   // Calling provider webhook. Requires the shared secret from IVR_WEBHOOK_SECRET.
   app.use('/api/ivr', ivrWebhookRouter);
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'AR Market BD Auth API', timestamp: new Date().toISOString() });
-  });
+  app.use('/api/health', healthRouter);
 
   // Ensure unmatched /api/* endpoints always return JSON 404 instead of falling through to SPA HTML
   app.use('/api', (_req, res) => {
@@ -669,38 +669,45 @@ async function startServer() {
     }
   }
 
-  const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[AR Market BD Server] Listening on http://0.0.0.0:${PORT}`);
+  const startWorkers = async () => {
     // Start automated background scheduler for IVR call retries & cron tasks
     startIvrScheduler();
-    // Start persistent SQLite background Sharp image optimization worker
-    startImageQueueWorker();
+    // Start persistent background Sharp image optimization worker
+    await startImageQueueWorker();
     // Start private KYC background Sharp converter, temp sweeper & legacy migration
-    startKycBackgroundService();
+    await startKycBackgroundService();
     // Start periodic employee temporary suspension expiry sweep
-    startEmployeeSuspensionScheduler();
-    // Start persistent SQLite background Email/SMS notification queue worker
+    await startEmployeeSuspensionScheduler();
+    // Start persistent background Email/SMS notification queue worker
     startNotificationQueueWorker();
     // Start MiMSMS delivery report and balance checks
     startMimsmsWorker();
     // Start courier registrations, shipments, cancellations and tracking
     startCourierWorker();
     // Start 15-minute Seller Automatic Deduction scheduler
-    startSellerDeductionScheduler();
+    await startSellerDeductionScheduler();
     // Start 30-second Market Feed poll expiry & notification worker
-    startMarketFeedWorker();
+    await startMarketFeedWorker();
+  };
+
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[AR Market BD Server] Listening on http://0.0.0.0:${PORT}`);
+    startWorkers().catch((err) => console.error('[AR Market BD Server] Background workers failed to start:', err));
   });
 
   // Attach Real-Time Live Chat WebSocket Server on /ws/chat
   attachChatWebSocketServer(server);
 
   // Graceful shutdown handler for process signals
+  let shuttingDown = false;
   const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     console.log(`\n[AR Market BD Server] ${signal} received. Closing HTTP server...`);
     const forceTimer = setTimeout(() => {
       console.error('[AR Market BD Server] Forced shutdown due to timeout.');
       process.exit(1);
-    }, 2000);
+    }, 8000);
     forceTimer.unref();
 
     stopNotificationQueueWorker();
@@ -717,9 +724,9 @@ async function startServer() {
       (server as any).closeAllConnections();
     }
 
-    server.close(() => {
+    server.close(async () => {
+      await closeDatabase().catch((err) => console.error('[Database] Close failed:', err?.message));
       clearTimeout(forceTimer);
-      closeHealthySqlite();
       console.log('[AR Market BD Server] HTTP server closed.');
       process.exit(0);
     });

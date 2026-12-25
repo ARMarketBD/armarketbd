@@ -69,12 +69,12 @@ function isExcludedOrderForSales(order: Order): boolean {
   );
 }
 
-export function buildPublicSellersDirectory(): PublicSellerDirectoryItem[] {
+export async function buildPublicSellersDirectory(): Promise<PublicSellerDirectoryItem[]> {
   const approvedSellers = db
     .getAllSellers()
     .filter((s) => s.seller_status === 'approved' && !s.is_banned);
 
-  const { sellerLevels } = getPublicSellerLevelMap();
+  const { sellerLevels } = await getPublicSellerLevelMap();
   const allProducts = db.getAllProducts();
   const allOrders = db.getAllOrders();
   const allReviews = db.getAllReviews();

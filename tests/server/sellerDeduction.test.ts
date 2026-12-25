@@ -6,7 +6,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db, User } from '../../app/Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { adminRouter } from '../../routes/adminRoutes';
 import { sellerRouter } from '../../routes/sellerRoutes';
 import { tokenService } from '../../app/Services/tokenService';
@@ -40,12 +40,12 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     Accept: 'application/json',
   });
 
-  function seedDeliveredOrderForSeller(
+  async function seedDeliveredOrderForSeller(
     seller: User,
     totalAmount: number,
     status: 'pending' | 'confirmed' | 'shipped' | 'delivered' = 'delivered'
-  ): string {
-    const order = db.createOrder({
+  ): Promise<string> {
+    const order = await db.createOrder({
       buyer_id: buyerUser.id,
       buyer_name: 'Buyer Test',
       buyer_phone: '01700000001',
@@ -77,9 +77,9 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
   }
 
   beforeAll(async () => {
-    let sa = db.findUserByEmail('admin@armarket.com') || db.findUserById('usr_armarket_super_admin');
+    let sa = await db.findUserByEmail('admin@armarket.com') || await db.findUserById('usr_armarket_super_admin');
     if (!sa) {
-      sa = db.createUser({
+      sa = await db.createUser({
         name: 'AR Super Admin',
         email: 'admin@armarket.com',
         password_hash: 'hash',
@@ -105,7 +105,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
       sessionVersion: Number(sa.session_version || 1),
     });
 
-    sellerA = db.createUser({
+    sellerA = await db.createUser({
       name: `Seller A ${unique}`,
       email: `seller_a_${unique}@test.local`,
       password_hash: 'hash',
@@ -130,7 +130,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
       sessionVersion: Number(sellerA.session_version || 1),
     });
 
-    sellerB = db.createUser({
+    sellerB = await db.createUser({
       name: `Seller B ${unique}`,
       email: `seller_b_${unique}@test.local`,
       password_hash: 'hash',
@@ -155,7 +155,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
       sessionVersion: Number(sellerB.session_version || 1),
     });
 
-    buyerUser = db.createUser({
+    buyerUser = await db.createUser({
       name: `Buyer ${unique}`,
       email: `buyer_${unique}@test.local`,
       password_hash: 'hash',
@@ -171,7 +171,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     });
     createdUserIds.push(buyerUser.id);
 
-    const product = db.createProduct({
+    const product = await db.createProduct({
       seller_id: sellerA.id,
       title: `Deduction Product ${unique}`,
       description: 'Test product',
@@ -207,34 +207,34 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
 
     // Clean up deduction data created for test sellers & settings
     for (const sid of createdUserIds) {
-      sqlite.prepare('DELETE FROM seller_deduction_invoices WHERE seller_id = ?').run(sid);
-      sqlite.prepare('DELETE FROM seller_deduction_adjustments WHERE seller_id = ?').run(sid);
-      sqlite.prepare('DELETE FROM seller_deduction_records WHERE seller_id = ?').run(sid);
-      sqlite.prepare('DELETE FROM seller_deduction_schedules WHERE seller_id = ?').run(sid);
-      sqlite.prepare('DELETE FROM seller_outstanding_balances WHERE seller_id = ?').run(sid);
-      sqlite.prepare('DELETE FROM seller_deduction_exemptions WHERE seller_id = ?').run(sid);
-      sqlite.prepare('DELETE FROM seller_deduction_audit_logs WHERE seller_id = ?').run(sid);
+      await database.prepare('DELETE FROM seller_deduction_invoices WHERE seller_id = ?').run(sid);
+      await database.prepare('DELETE FROM seller_deduction_adjustments WHERE seller_id = ?').run(sid);
+      await database.prepare('DELETE FROM seller_deduction_records WHERE seller_id = ?').run(sid);
+      await database.prepare('DELETE FROM seller_deduction_schedules WHERE seller_id = ?').run(sid);
+      await database.prepare('DELETE FROM seller_outstanding_balances WHERE seller_id = ?').run(sid);
+      await database.prepare('DELETE FROM seller_deduction_exemptions WHERE seller_id = ?').run(sid);
+      await database.prepare('DELETE FROM seller_deduction_audit_logs WHERE seller_id = ?').run(sid);
     }
     for (const setId of createdSettingIds) {
-      sqlite.prepare('DELETE FROM seller_deduction_schedules WHERE setting_id = ?').run(setId);
-      sqlite.prepare('DELETE FROM seller_deduction_settings WHERE id = ?').run(setId);
+      await database.prepare('DELETE FROM seller_deduction_schedules WHERE setting_id = ?').run(setId);
+      await database.prepare('DELETE FROM seller_deduction_settings WHERE id = ?').run(setId);
     }
     for (const wid of createdWithdrawalIds) {
       try {
-        sqlite.prepare('DELETE FROM seller_withdrawals WHERE id = ?').run(wid);
+        await database.prepare('DELETE FROM seller_withdrawals WHERE id = ?').run(wid);
       } catch {}
     }
     for (const oid of createdOrderIds) {
-      sqlite.prepare('DELETE FROM orders WHERE id = ?').run(oid);
+      await database.prepare('DELETE FROM orders WHERE id = ?').run(oid);
     }
     for (const pid of createdProductIds) {
-      sqlite.prepare('DELETE FROM products WHERE id = ?').run(pid);
+      await database.prepare('DELETE FROM products WHERE id = ?').run(pid);
     }
     for (const rid of createdRoleIds) {
-      sqlite.prepare('DELETE FROM rbac_roles WHERE id = ?').run(rid);
+      await database.prepare('DELETE FROM rbac_roles WHERE id = ?').run(rid);
     }
     for (const uid of createdUserIds) {
-      sqlite.prepare('DELETE FROM users WHERE id = ?').run(uid);
+      await database.prepare('DELETE FROM users WHERE id = ?').run(uid);
     }
 
     const cleanJsonList = (file: string, idSet: Set<string>) => {
@@ -256,7 +256,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
 
   it('Automatic deduction defaults to active, anchors timer to confirmed_at (not created_at), executes once after 30 days with notification & invoice, and cancels when cancelled', async () => {
     // Seed Seller A with ৳1,000 delivered balance
-    seedDeliveredOrderForSeller(sellerA, 1000, 'delivered');
+    await seedDeliveredOrderForSeller(sellerA, 1000, 'delivered');
 
     // Create 30-day ৳200 automatic deduction rule WITHOUT sending is_active or cancel_on_completed
     const createRuleRes = await fetch(`${baseUrl}/api/admin/deductions/settings`, {
@@ -280,18 +280,18 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
 
     // Order 1 created 40 days ago (pending), confirmed NOW -> timer MUST start from confirmed_at, NOT created_at
     const fortyDaysAgoIso = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
-    const ord1Id = seedDeliveredOrderForSeller(sellerA, 500, 'pending');
-    sqlite.prepare('UPDATE orders SET created_at = ? WHERE id = ?').run(fortyDaysAgoIso, ord1Id);
+    const ord1Id = await seedDeliveredOrderForSeller(sellerA, 500, 'pending');
+    await database.prepare('UPDATE orders SET created_at = ? WHERE id = ?').run(fortyDaysAgoIso, ord1Id);
     const ord1Cached = db.findOrderById(ord1Id);
     if (ord1Cached) ord1Cached.created_at = fortyDaysAgoIso;
 
-    db.updateOrderStatus(ord1Id, 'confirmed');
+    await db.updateOrderStatus(ord1Id, 'confirmed');
 
     // Re-confirming Order 1 should NEVER create a second schedule
-    db.updateOrderStatus(ord1Id, 'confirmed');
+    await db.updateOrderStatus(ord1Id, 'confirmed');
 
-    const beforeDue = sellerDeductionService.processScheduledDeductionQueue();
-    const schedRows1 = sqlite
+    const beforeDue = await sellerDeductionService.processScheduledDeductionQueue();
+    const schedRows1 = await database
       .prepare('SELECT * FROM seller_deduction_schedules WHERE order_id = ? AND setting_id = ?')
       .all(ord1Id, settingId) as any[];
     expect(schedRows1.length).toBe(1);
@@ -304,11 +304,11 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     expect(schedRows1[0].trigger_time).not.toBe(fortyDaysAgoIso);
 
     // Order 2 confirmed then cancelled -> schedule must become cancelled
-    const ord2Id = seedDeliveredOrderForSeller(sellerA, 400, 'pending');
-    db.updateOrderStatus(ord2Id, 'confirmed');
-    db.updateOrderStatus(ord2Id, 'cancelled');
+    const ord2Id = await seedDeliveredOrderForSeller(sellerA, 400, 'pending');
+    await db.updateOrderStatus(ord2Id, 'confirmed');
+    await db.updateOrderStatus(ord2Id, 'cancelled');
 
-    const schedRows2 = sqlite
+    const schedRows2 = await database
       .prepare('SELECT * FROM seller_deduction_schedules WHERE order_id = ? AND setting_id = ?')
       .all(ord2Id, settingId) as any[];
     expect(schedRows2.length).toBe(1);
@@ -316,32 +316,32 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
 
     // Simulate 30 days elapsed for Order 1 schedule
     const pastIso = new Date(Date.now() - 60_000).toISOString();
-    sqlite
+    await database
       .prepare('UPDATE seller_deduction_schedules SET scheduled_execution_time = ? WHERE id = ?')
       .run(pastIso, schedRows1[0].id);
 
-    const run1 = sellerDeductionService.processScheduledDeductionQueue();
+    const run1 = await sellerDeductionService.processScheduledDeductionQueue();
     expect(run1.executed).toBeGreaterThanOrEqual(1);
 
     // Run queue a second time immediately -> duplicate check must skip!
-    const run2 = sellerDeductionService.processScheduledDeductionQueue();
+    const run2 = await sellerDeductionService.processScheduledDeductionQueue();
     expect(run2.executed).toBe(0);
 
     // Verify exactly 1 automatic deduction record of ৳200 and 1 invoice
-    const autoRecords = sqlite
+    const autoRecords = await database
       .prepare('SELECT * FROM seller_deduction_records WHERE related_order_id = ? AND setting_id = ?')
       .all(ord1Id, settingId) as any[];
     expect(autoRecords.length).toBe(1);
     expect(Number(autoRecords[0].total_amount)).toBe(200);
     expect(Number(autoRecords[0].deducted_from_balance)).toBe(200);
 
-    const invoices = sqlite
+    const invoices = await database
       .prepare('SELECT * FROM seller_deduction_invoices WHERE deduction_id = ?')
       .all(autoRecords[0].id) as any[];
     expect(invoices.length).toBe(1);
 
     // Verify seller notification includes deduction amount and reason
-    const updatedSellerA = db.findUserById(sellerA.id)!;
+    const updatedSellerA = (await db.findUserById(sellerA.id))!;
     const notif = (updatedSellerA.notifications || []).find(
       (n: any) => n.transaction_id === autoRecords[0].transaction_id
     );
@@ -360,7 +360,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
 
   it('Permanently exempts orders that reach Shipped (including Delivered/Completed afterwards), cancels Rejected orders, and still deducts non-Shipped orders (Ready for Shipment or Delivered without Shipped)', async () => {
     // Seed Seller A with extra delivered balance
-    seedDeliveredOrderForSeller(sellerA, 1500, 'delivered');
+    await seedDeliveredOrderForSeller(sellerA, 1500, 'delivered');
 
     const createRuleRes = await fetch(`${baseUrl}/api/admin/deductions/settings`, {
       method: 'POST',
@@ -382,83 +382,83 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     const pastIso = new Date(Date.now() - 60_000).toISOString();
 
     // Case 1: Confirmed -> Shipped -> Delivered -> Completed (permanently exempt via shipped_at)
-    const ordShippedId = seedDeliveredOrderForSeller(sellerA, 600, 'pending');
-    db.updateOrderStatus(ordShippedId, 'confirmed');
-    db.updateOrderStatus(ordShippedId, 'shipped');
+    const ordShippedId = await seedDeliveredOrderForSeller(sellerA, 600, 'pending');
+    await db.updateOrderStatus(ordShippedId, 'confirmed');
+    await db.updateOrderStatus(ordShippedId, 'shipped');
     const afterShip = db.findOrderById(ordShippedId)!;
     expect(afterShip.status_history?.shipped_at).toBeTruthy();
 
-    db.updateOrderStatus(ordShippedId, 'delivered');
-    db.updateOrderStatus(ordShippedId, 'completed');
+    await db.updateOrderStatus(ordShippedId, 'delivered');
+    await db.updateOrderStatus(ordShippedId, 'completed');
     const afterComplete = db.findOrderById(ordShippedId)!;
     expect(afterComplete.status_history?.shipped_at).toBe(afterShip.status_history?.shipped_at);
 
-    const schedShipped = sqlite
+    const schedShipped = await database
       .prepare('SELECT * FROM seller_deduction_schedules WHERE order_id = ? AND setting_id = ?')
       .get(ordShippedId, ruleId) as any;
     expect(schedShipped.status).toBe('cancelled');
 
     // Case 2: Confirmed -> Ready for Shipment (NOT Shipped -> MUST NOT be exempt)
-    const ordReadyId = seedDeliveredOrderForSeller(sellerA, 600, 'pending');
-    db.updateOrderStatus(ordReadyId, 'confirmed');
-    db.updateOrderStatus(ordReadyId, 'ready_for_shipment');
+    const ordReadyId = await seedDeliveredOrderForSeller(sellerA, 600, 'pending');
+    await db.updateOrderStatus(ordReadyId, 'confirmed');
+    await db.updateOrderStatus(ordReadyId, 'ready_for_shipment');
     const readyOrder = db.findOrderById(ordReadyId)!;
     expect(readyOrder.status_history?.shipped_at).toBeUndefined();
 
-    const schedReady = sqlite
+    const schedReady = await database
       .prepare('SELECT * FROM seller_deduction_schedules WHERE order_id = ? AND setting_id = ?')
       .get(ordReadyId, ruleId) as any;
     expect(schedReady.status).toBe('pending');
-    sqlite
+    await database
       .prepare('UPDATE seller_deduction_schedules SET scheduled_execution_time = ? WHERE id = ?')
       .run(pastIso, schedReady.id);
 
     // Case 3: Confirmed -> Delivered directly WITHOUT passing through Shipped (MUST NOT be exempt)
-    const ordDirectDelivId = seedDeliveredOrderForSeller(sellerA, 600, 'pending');
-    db.updateOrderStatus(ordDirectDelivId, 'confirmed');
-    db.updateOrderStatus(ordDirectDelivId, 'delivered');
+    const ordDirectDelivId = await seedDeliveredOrderForSeller(sellerA, 600, 'pending');
+    await db.updateOrderStatus(ordDirectDelivId, 'confirmed');
+    await db.updateOrderStatus(ordDirectDelivId, 'delivered');
     const directDelivOrder = db.findOrderById(ordDirectDelivId)!;
     expect(directDelivOrder.status_history?.shipped_at).toBeUndefined();
 
-    const schedDirectDeliv = sqlite
+    const schedDirectDeliv = await database
       .prepare('SELECT * FROM seller_deduction_schedules WHERE order_id = ? AND setting_id = ?')
       .get(ordDirectDelivId, ruleId) as any;
     expect(schedDirectDeliv.status).toBe('pending');
-    sqlite
+    await database
       .prepare('UPDATE seller_deduction_schedules SET scheduled_execution_time = ? WHERE id = ?')
       .run(pastIso, schedDirectDeliv.id);
 
     // Case 4: Confirmed -> Rejected (exempt / cancelled)
-    const ordRejectedId = seedDeliveredOrderForSeller(sellerA, 600, 'pending');
-    db.updateOrderStatus(ordRejectedId, 'confirmed');
-    db.updateOrderStatus(ordRejectedId, 'rejected');
-    const schedRejected = sqlite
+    const ordRejectedId = await seedDeliveredOrderForSeller(sellerA, 600, 'pending');
+    await db.updateOrderStatus(ordRejectedId, 'confirmed');
+    await db.updateOrderStatus(ordRejectedId, 'rejected');
+    const schedRejected = await database
       .prepare('SELECT * FROM seller_deduction_schedules WHERE order_id = ? AND setting_id = ?')
       .get(ordRejectedId, ruleId) as any;
     expect(schedRejected.status).toBe('cancelled');
 
     // Run processor
-    const res = sellerDeductionService.processScheduledDeductionQueue();
+    const res = await sellerDeductionService.processScheduledDeductionQueue();
     expect(res.executed).toBe(2);
 
     // Verify deduction records exist ONLY for Case 2 (ready_for_shipment) & Case 3 (delivered without shipped)
-    const shippedDed = sqlite
+    const shippedDed = await database
       .prepare('SELECT * FROM seller_deduction_records WHERE related_order_id = ? AND setting_id = ?')
       .all(ordShippedId, ruleId) as any[];
     expect(shippedDed.length).toBe(0);
 
-    const rejectedDed = sqlite
+    const rejectedDed = await database
       .prepare('SELECT * FROM seller_deduction_records WHERE related_order_id = ? AND setting_id = ?')
       .all(ordRejectedId, ruleId) as any[];
     expect(rejectedDed.length).toBe(0);
 
-    const readyDed = sqlite
+    const readyDed = await database
       .prepare('SELECT * FROM seller_deduction_records WHERE related_order_id = ? AND setting_id = ?')
       .all(ordReadyId, ruleId) as any[];
     expect(readyDed.length).toBe(1);
     expect(Number(readyDed[0].total_amount)).toBe(150);
 
-    const directDelivDed = sqlite
+    const directDelivDed = await database
       .prepare('SELECT * FROM seller_deduction_records WHERE related_order_id = ? AND setting_id = ?')
       .all(ordDirectDelivId, ruleId) as any[];
     expect(directDelivDed.length).toBe(1);
@@ -474,14 +474,14 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
 
   it('Prevents negative balance, leaves escrow & pending withdrawals intact, blocks withdrawal during outstanding, settles FIFO on delivered order, and accurately reverses', async () => {
     // Seller B starts with delivered earnings + ৳500 escrow (un-delivered) + ৳50 pending withdrawal
-    seedDeliveredOrderForSeller(sellerB, 200, 'delivered');
-    seedDeliveredOrderForSeller(sellerB, 500, 'confirmed'); // Escrow locked!
+    await seedDeliveredOrderForSeller(sellerB, 200, 'delivered');
+    await seedDeliveredOrderForSeller(sellerB, 500, 'confirmed'); // Escrow locked!
 
-    const initialFin = sellerDeductionService.getSellerAvailableBalance(sellerB.id);
+    const initialFin = await sellerDeductionService.getSellerAvailableBalance(sellerB.id);
     const initialNet = initialFin.totalEarnings;
     expect(initialNet).toBeGreaterThan(100);
 
-    const wRes = db.executeSellerWithdrawalTransaction({
+    const wRes = await db.executeSellerWithdrawalTransaction({
       sellerId: sellerB.id,
       amount: 50,
       availableNetRevenue: initialNet,
@@ -495,7 +495,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     expect(wRes.success).toBe(true);
     if (wRes.withdrawal) createdWithdrawalIds.push(wRes.withdrawal.id);
 
-    const availBefore = sellerDeductionService.getSellerAvailableBalance(sellerB.id);
+    const availBefore = await sellerDeductionService.getSellerAvailableBalance(sellerB.id);
     const startingAvail = Math.round((initialNet - 50) * 100) / 100;
     expect(availBefore.availableBalance).toBe(startingAvail);
     expect(availBefore.escrowLockedAmount).toBe(500);
@@ -564,14 +564,14 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     expect(replayData.duplicatePrevented).toBe(true);
 
     // Escrow and pending withdrawal are untouched; available balance is ৳0 and outstanding is ৳200
-    const afterPen = sellerDeductionService.getSellerAvailableBalance(sellerB.id);
+    const afterPen = await sellerDeductionService.getSellerAvailableBalance(sellerB.id);
     expect(afterPen.availableBalance).toBe(0);
     expect(afterPen.totalOutstanding).toBe(200);
     expect(afterPen.escrowLockedAmount).toBe(500);
     expect(afterPen.pendingWithdrawalsAmount).toBe(50);
 
     // Withdrawal blocked while outstanding > 0
-    const blockedWithdraw = db.executeSellerWithdrawalTransaction({
+    const blockedWithdraw = await db.executeSellerWithdrawalTransaction({
       sellerId: sellerB.id,
       amount: 10,
       availableNetRevenue: initialNet,
@@ -586,10 +586,10 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     expect(blockedWithdraw.error).toMatch(/outstanding/i);
 
     // New order delivered -> auto-settles ৳200 outstanding max and leaves positive remainder
-    const ordSettle = seedDeliveredOrderForSeller(sellerB, 400, 'shipped');
-    db.updateOrderStatus(ordSettle, 'delivered');
+    const ordSettle = await seedDeliveredOrderForSeller(sellerB, 400, 'shipped');
+    await db.updateOrderStatus(ordSettle, 'delivered');
 
-    const afterSettle = sellerDeductionService.getSellerAvailableBalance(sellerB.id);
+    const afterSettle = await sellerDeductionService.getSellerAvailableBalance(sellerB.id);
     expect(afterSettle.totalOutstanding).toBe(0);
     expect(afterSettle.totalAdjustments).toBe(200);
     const settledAvail = afterSettle.availableBalance;
@@ -609,7 +609,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     expect(revData.success).toBe(true);
     expect(revData.refundedToBalance).toBe(penaltyAmount);
 
-    const afterReverse = sellerDeductionService.getSellerAvailableBalance(sellerB.id);
+    const afterReverse = await sellerDeductionService.getSellerAvailableBalance(sellerB.id);
     expect(afterReverse.availableBalance).toBe(Math.round((settledAvail + penaltyAmount) * 100) / 100);
     expect(afterReverse.totalOutstanding).toBe(0);
 
@@ -627,7 +627,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     const roleId = `role_ded_test_${unique}`;
     createdRoleIds.push(roleId);
     const nowIso = new Date().toISOString();
-    sqlite
+    await database
       .prepare(
         'INSERT INTO rbac_roles (id, name, description, is_system_protected, is_template, permissions_json, created_by, created_at, updated_at) VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?)'
       )
@@ -641,7 +641,7 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
         nowIso
       );
 
-    const emp = db.createUser({
+    const emp = await db.createUser({
       name: `Employee ${unique}`,
       email: `emp_ded_${unique}@test.local`,
       password_hash: 'hash',
@@ -690,14 +690,14 @@ describe('Seller Deduction & Penalty Management System (ACID + RBAC + Lifecycle)
     }
 
     // Suspend employee -> even previously allowed route must fail 403
-    db.updateUser(emp.id, { is_suspended: true, suspension_reason: 'Audit lock' });
+    await db.updateUser(emp.id, { is_suspended: true, suspension_reason: 'Audit lock' });
     const suspendedDashRes = await fetch(`${baseUrl}/api/admin/deductions/dashboard`, {
       headers: makeAuthHeaders(empToken),
     });
     expect(suspendedDashRes.status).toBe(403);
 
     // Seller A vs Seller B invoice isolation
-    const sellerAInvoices = sellerDeductionService.getDeductionInvoices({ sellerId: sellerA.id });
+    const sellerAInvoices = await sellerDeductionService.getDeductionInvoices({ sellerId: sellerA.id });
     expect(sellerAInvoices.length).toBeGreaterThan(0);
     const sellerAInvNum = sellerAInvoices[0].invoiceNumber;
 

@@ -11,7 +11,7 @@ vi.hoisted(() => {
   process.env.INTEGRATION_SANDBOX = 'true';
 });
 
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { invalidateCommunicationSettingsCache } from '../../app/Services/communicationSettingsService';
 import { runCourierWork, getCustomerShipments, listOrderShipments } from '../../app/Services/courier/courierShipmentService';
@@ -38,8 +38,8 @@ let base = '';
 let admin: any;
 let count = 0;
 
-const addUser = (role: string, extra = {}) =>
-  db.createUser({
+const addUser = async (role: string, extra = {}) =>
+  await db.createUser({
     name: `Sandbox ${role}`,
     email: `sandbox_${role}_${++count}@example.test`,
     password_hash: 'test-only-hash',
@@ -62,9 +62,9 @@ const asAdmin = (method: string, path: string, body?: object) => api(method, `/a
 const wait = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000);
 
 beforeAll(async () => {
-  initializeDatabase();
+  await initializeDatabase();
   await Promise.all([paperfly.start(), mimsms.start()]);
-  admin = addUser('admin', { admin_type: 'super_admin' });
+  admin = await addUser('admin', { admin_type: 'super_admin' });
   const app = express();
   app.use(express.json(), cookieParser());
   app.use('/api/auth', authRouter);
@@ -104,7 +104,7 @@ describe('MiMSMS sandbox (issue #56)', () => {
     api('POST', '/auth/register', { name: 'Sandbox Customer', email, phone, password: PASSWORD, confirmPassword: PASSWORD, role: 'buyer' });
 
   beforeEach(async () => {
-    sqlite.exec('DELETE FROM communication_settings; DELETE FROM communication_logs; DELETE FROM sms_delivery_checks; DELETE FROM notification_jobs;');
+    await database.exec('DELETE FROM communication_settings; DELETE FROM communication_logs; DELETE FROM sms_delivery_checks; DELETE FROM notification_jobs;');
     invalidateCommunicationSettingsCache();
     expect((await settings()).status).toBe(200);
   });
@@ -154,7 +154,7 @@ describe('MiMSMS sandbox (issue #56)', () => {
     const failed = await register(person);
     expect(failed.status).toBe(503);
     expect(failed.body.error).not.toMatch(/mimsms|balance|402/i);
-    expect(db.findUserByEmail(person.email)).toBeUndefined();
+    expect(await db.findUserByEmail(person.email)).toBeUndefined();
     mimsms.balance = 10;
     expect((await register(person)).status).toBe(201);
   });
@@ -174,17 +174,17 @@ describe('MiMSMS sandbox (issue #56)', () => {
   it('shows the balance and warns admins once when it is low', async () => {
     expect((await asAdmin('POST', '/communication/sms/balance')).body.settings).toMatchObject({ sms_balance: 1000 });
     mimsms.balance = 5;
-    const alerts = () => (db.findUserById(admin.id) as any).notifications.filter((n: any) => n.title === 'SMS balance is low').length;
-    const before = alerts();
+    const alerts = async () => (await db.findUserById(admin.id) as any).notifications.filter((n: any) => n.title === 'SMS balance is low').length;
+    const before = await alerts();
     await asAdmin('POST', '/communication/sms/balance');
     await asAdmin('POST', '/communication/sms/balance');
-    expect(alerts()).toBe(before + 1);
+    expect(await alerts()).toBe(before + 1);
   });
 
   it('texts the customer about an order', async () => {
     await settings({ sms_order_updates_enabled: true });
-    const buyer = addUser('buyer');
-    const order = db.createOrder({
+    const buyer = await addUser('buyer');
+    const order = await db.createOrder({
       id: `#AR${40000000 + ++count}`,
       buyer_id: buyer.id,
       buyer_name: 'Customer',
@@ -230,7 +230,7 @@ describe('Paperfly sandbox (issue #50)', () => {
       seller
     );
   const readyOrder = async () => {
-    const order = db.createOrder({
+    const order = await db.createOrder({
       id: `#AR${50000000 + ++count}`,
       buyer_id: buyer.id,
       buyer_name: 'Sandbox Customer',
@@ -249,14 +249,14 @@ describe('Paperfly sandbox (issue #50)', () => {
     await runCourierWork();
     return order.id as string;
   };
-  const shipment = (orderId: string) => listOrderShipments(orderId)[0];
+  const shipment = async (orderId: string) => (await listOrderShipments(orderId))[0];
 
   beforeEach(async () => {
-    sqlite.exec(
+    await database.exec(
       'DELETE FROM courier_shipment_events; DELETE FROM courier_shipments; DELETE FROM courier_merchants; DELETE FROM courier_settings; DELETE FROM courier_thana_map; DELETE FROM courier_areas;'
     );
-    seller = addUser('seller', { seller_status: 'approved', store_name: 'Sandbox Shop' });
-    buyer = addUser('buyer');
+    seller = await addUser('seller', { seller_status: 'approved', store_name: 'Sandbox Shop' });
+    buyer = await addUser('buyer');
     expect((await settings()).status).toBe(200);
     await asAdmin('POST', '/courier/thanas/import', { text: PAPERFLY_SANDBOX_AREAS.map((a) => `${a.district},${a.thana}`).join('\n') });
   });
@@ -270,11 +270,11 @@ describe('Paperfly sandbox (issue #50)', () => {
   it('registers a seller, then sends, tracks and delivers an order', async () => {
     expect((await addPickup()).status).toBe(200);
     await runCourierWork();
-    const code = getCourierMerchant(seller.id)!.merchant_code!;
+    const code = (await getCourierMerchant(seller.id))!.merchant_code!;
     expect(paperfly.merchants.has(code)).toBe(true);
 
     const id = await readyOrder();
-    const sent = shipment(id);
+    const sent = await shipment(id);
     const order = paperfly.orders.get(sent.merchant_order_ref)!;
     expect(sent).toMatchObject({ status: 'submitted', tracking_number: order.tracking });
     expect(order.request).toMatchObject({ merchantCode: code, packagePrice: '1000', customerThana: 'Dhanmondi', custPhone: '01812345678' });
@@ -282,7 +282,7 @@ describe('Paperfly sandbox (issue #50)', () => {
     paperfly.progress(sent.merchant_order_ref, 'picked');
     expect((await asAdmin('POST', `/courier/shipments/${sent.id}/check`)).status).toBe(200);
     expect(db.findOrderById(id)!.status).toBe('shipped');
-    expect(getCustomerShipments(id)[0]).toMatchObject({ tracking_number: order.tracking, events: [{ type: 'picked' }] });
+    expect((await getCustomerShipments(id))[0]).toMatchObject({ tracking_number: order.tracking, events: [{ type: 'picked' }] });
 
     paperfly.progress(sent.merchant_order_ref, 'delivered', '2026-06-02 10:00:00');
     wait(31);
@@ -297,21 +297,21 @@ describe('Paperfly sandbox (issue #50)', () => {
     const id = await readyOrder();
     await asAdmin('PATCH', `/orders/${encodeURIComponent(id)}/status`, { status: 'cancelled' });
     await runCourierWork();
-    expect(shipment(id).status).toBe('cancelled');
-    expect(paperfly.orders.get(shipment(id).merchant_order_ref)!.cancelled).toBe(true);
+    expect((await shipment(id)).status).toBe('cancelled');
+    expect(paperfly.orders.get((await shipment(id)).merchant_order_ref)!.cancelled).toBe(true);
   });
 
   it('continues after an admin enters a merchant code that was not returned', async () => {
     paperfly.returnsMerchantCode = false;
     await addPickup();
     await runCourierWork();
-    expect(getCourierMerchant(seller.id)!.status).toBe('needs_code');
+    expect((await getCourierMerchant(seller.id))!.status).toBe('needs_code');
     const id = await readyOrder();
-    expect(shipment(id).status).toBe('failed');
+    expect((await shipment(id)).status).toBe('failed');
     const [code] = [...paperfly.merchants.keys()];
     expect((await asAdmin('PUT', `/courier/sellers/${seller.id}/merchant-code`, { merchant_code: code })).status).toBe(200);
     await runCourierWork();
-    expect(shipment(id).status).toBe('submitted');
+    expect((await shipment(id)).status).toBe('submitted');
   });
 
   it('creates one parcel when the connection drops after Paperfly accepted it', async () => {
@@ -319,10 +319,10 @@ describe('Paperfly sandbox (issue #50)', () => {
     await runCourierWork();
     paperfly.failNext('/NewOrderUpload', 'drop');
     const id = await readyOrder();
-    expect(shipment(id)).toMatchObject({ status: 'pending', needs_check: 1 });
+    expect(await shipment(id)).toMatchObject({ status: 'pending', needs_check: 1 });
     wait(2);
     await runCourierWork();
-    expect(shipment(id).status).toBe('submitted');
+    expect((await shipment(id)).status).toBe('submitted');
     expect(paperfly.orders.size).toBe(1);
     expect(paperfly.requests.filter((request) => request.path === '/NewOrderUpload')).toHaveLength(1);
   });
@@ -334,6 +334,6 @@ describe('Paperfly sandbox (issue #50)', () => {
     const id = await readyOrder();
     wait(2);
     await runCourierWork();
-    expect(shipment(id).status).toBe('submitted');
+    expect((await shipment(id)).status).toBe('submitted');
   });
 });

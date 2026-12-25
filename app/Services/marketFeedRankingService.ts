@@ -1,4 +1,4 @@
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, User, Product } from '../Repositories/db';
 import { getPublicSellerLevelMap } from './levelService';
 import { hydratePollStateForPosts } from './marketFeedPollService';
@@ -101,7 +101,7 @@ function addInterestWeight(map: Map<string, number>, key: string, weight: number
   map.set(clean, (map.get(clean) || 0) + weight);
 }
 
-function buildViewerSignalProfile(viewerId: string | null): ViewerSignalProfile {
+async function buildViewerSignalProfile(viewerId: string | null): Promise<ViewerSignalProfile> {
   const followedIds = new Set<string>();
   const joinedGroupIds = new Set<string>();
   const joinedGroupNamesLower = new Set<string>();
@@ -128,12 +128,12 @@ function buildViewerSignalProfile(viewerId: string | null): ViewerSignalProfile 
   }
 
   try {
-    const followRows = sqlite
+    const followRows = await database
       .prepare('SELECT following_id FROM user_follows WHERE follower_id = ?')
       .all(viewerId) as Array<{ following_id: string }>;
     for (const r of followRows) followedIds.add(String(r.following_id));
 
-    const grpRows = sqlite
+    const grpRows = await database
       .prepare(
         `SELECT gm.group_id, fg.name, fg.category
          FROM feed_group_members gm
@@ -147,27 +147,27 @@ function buildViewerSignalProfile(viewerId: string | null): ViewerSignalProfile 
       if (r.category) addInterestWeight(interestWeights, r.category, 2.5);
     }
 
-    const savedRows = sqlite
+    const savedRows = await database
       .prepare('SELECT post_id FROM feed_saves WHERE user_id = ?')
       .all(viewerId) as Array<{ post_id: string }>;
     for (const r of savedRows) savedPostIds.add(String(r.post_id));
 
-    const likedRows = sqlite
+    const likedRows = await database
       .prepare('SELECT post_id FROM feed_reactions WHERE user_id = ?')
       .all(viewerId) as Array<{ post_id: string }>;
     for (const r of likedRows) likedPostIds.add(String(r.post_id));
 
-    const hiddenRows = sqlite
+    const hiddenRows = await database
       .prepare('SELECT post_id FROM feed_hides WHERE user_id = ?')
       .all(viewerId) as Array<{ post_id: string }>;
     for (const r of hiddenRows) hiddenPostIds.add(String(r.post_id));
 
-    const voteRows = sqlite
+    const voteRows = await database
       .prepare('SELECT post_id FROM feed_poll_votes WHERE user_id = ?')
       .all(viewerId) as Array<{ post_id: string }>;
     for (const r of voteRows) votedPollIds.add(String(r.post_id));
 
-    const impRows = sqlite
+    const impRows = await database
       .prepare('SELECT post_id, view_count, last_seen_at, clicked FROM feed_impressions WHERE user_id = ?')
       .all(viewerId) as any[];
     for (const r of impRows) {
@@ -178,7 +178,7 @@ function buildViewerSignalProfile(viewerId: string | null): ViewerSignalProfile 
       });
     }
 
-    const intRows = sqlite
+    const intRows = await database
       .prepare('SELECT interest_type, interest_key, weight FROM user_interests WHERE user_id = ? ORDER BY weight DESC LIMIT 80')
       .all(viewerId) as any[];
     for (const r of intRows) {
@@ -186,7 +186,7 @@ function buildViewerSignalProfile(viewerId: string | null): ViewerSignalProfile 
     }
 
     // Derive implicit marketplace affinity from orders + wishlist
-    const user = db.findUserById(viewerId);
+    const user = await db.findUserById(viewerId);
     if (user?.business_type) {
       addInterestWeight(interestWeights, user.business_type, 2.0);
     }
@@ -226,19 +226,19 @@ function buildViewerSignalProfile(viewerId: string | null): ViewerSignalProfile 
   };
 }
 
-export function recordUserInterestSignal(
+export async function recordUserInterestSignal(
   userId: string | undefined | null,
   interestType: string,
   interestKey: string,
   delta = 1
-): void {
+): Promise<void> {
   const uid = String(userId || '').trim();
   const typeClean = String(interestType || 'topic').trim().toLowerCase();
   const keyClean = String(interestKey || '').trim().toLowerCase();
   if (!uid || !keyClean || !Number.isFinite(delta)) return;
 
   try {
-    sqlite
+    await database
       .prepare(
         `INSERT INTO user_interests (user_id, interest_type, interest_key, weight, updated_at)
          VALUES (?, ?, ?, ?, ?)
@@ -252,18 +252,18 @@ export function recordUserInterestSignal(
   }
 }
 
-export function trackFeedImpressions(
+export async function trackFeedImpressions(
   userId: string,
   entries: Array<{ postId: string; clicked?: boolean; dwellMs?: number }>
-): void {
+): Promise<void> {
   const uid = String(userId || '').trim();
   if (!uid || !Array.isArray(entries) || entries.length === 0) return;
 
   const now = new Date().toISOString();
-  const checkPostStmt = sqlite.prepare(
+  const checkPostStmt = database.prepare(
     "SELECT id FROM feed_posts WHERE id = ? AND status = 'published' AND moderation_status = 'published' LIMIT 1"
   );
-  const stmt = sqlite.prepare(
+  const stmt = database.prepare(
     `INSERT INTO feed_impressions (user_id, post_id, view_count, last_seen_at, clicked, dwell_ms)
      VALUES (?, ?, 1, ?, ?, ?)
      ON CONFLICT(user_id, post_id) DO UPDATE SET
@@ -276,10 +276,10 @@ export function trackFeedImpressions(
   for (const entry of entries.slice(0, 30)) {
     const pid = String(entry?.postId || '').trim();
     if (!pid) continue;
-    const exists = checkPostStmt.get(pid);
+    const exists = await checkPostStmt.get(pid);
     if (!exists) continue;
-    stmt.run(uid, pid, now, entry.clicked ? 1 : 0, Math.max(0, Number(entry.dwellMs) || 0));
-    sqlite.prepare('UPDATE feed_posts SET views_count = views_count + 1 WHERE id = ?').run(pid);
+    await stmt.run(uid, pid, now, entry.clicked ? 1 : 0, Math.max(0, Number(entry.dwellMs) || 0));
+    await database.prepare('UPDATE feed_posts SET views_count = views_count + 1 WHERE id = ?').run(pid);
   }
 }
 
@@ -441,7 +441,7 @@ function applyDiversityOrdering<T extends { id: string; content_type: string; au
   return result;
 }
 
-export function getRankedMarketFeed(query: RankedFeedQuery): {
+export async function getRankedMarketFeed(query: RankedFeedQuery): Promise<{
   posts: any[];
   nextCursor: string | null;
   hasMore: boolean;
@@ -449,9 +449,9 @@ export function getRankedMarketFeed(query: RankedFeedQuery): {
   filterCounts: Record<FeedFilterMode, number>;
   carouselConfig: FeedAlgorithmConfig['carousel'];
   weights: FeedAlgorithmConfig['weights'];
-  moderationState: ReturnType<typeof marketFeedReportService.getPublicModerationState>;
-} {
-  processExpiredPollsSweep();
+  moderationState: Awaited<ReturnType<typeof marketFeedReportService.getPublicModerationState>>;
+}> {
+  await processExpiredPollsSweep();
 
   const viewerId = query.viewer?.id ? String(query.viewer.id) : null;
   const filter: FeedFilterMode = query.filter || 'all';
@@ -460,11 +460,11 @@ export function getRankedMarketFeed(query: RankedFeedQuery): {
   const limit = Math.min(25, Math.max(5, Number(query.limit) || 10));
   const offset = query.cursor ? Math.max(0, Number.parseInt(String(query.cursor), 10) || 0) : 0;
 
-  const config = getFeedAlgorithmConfig();
-  const moderationState = marketFeedReportService.getPublicModerationState();
+  const config = await getFeedAlgorithmConfig();
+  const moderationState = await marketFeedReportService.getPublicModerationState();
   const hiddenModerationSet = new Set(moderationState.hiddenPostIds || []);
-  const { sellerLevels } = getPublicSellerLevelMap();
-  const signals = buildViewerSignalProfile(viewerId);
+  const { sellerLevels } = await getPublicSellerLevelMap();
+  const signals = await buildViewerSignalProfile(viewerId);
 
   const allUsers = db.getAllUsers();
   const usersById = new Map<string, User>(allUsers.map((u) => [u.id, u]));
@@ -473,7 +473,7 @@ export function getRankedMarketFeed(query: RankedFeedQuery): {
   const blockedGroupNamesLower = new Set<string>();
 
   try {
-    const blockedGroups = sqlite
+    const blockedGroups = await database
       .prepare("SELECT id, name FROM feed_groups WHERE status != 'active' OR is_blocked = 1")
       .all() as any[];
     for (const bg of blockedGroups) {
@@ -482,7 +482,7 @@ export function getRankedMarketFeed(query: RankedFeedQuery): {
     }
   } catch {}
 
-  const rawRows = sqlite
+  const rawRows = await database
     .prepare(
       `SELECT * FROM feed_posts
        WHERE status = 'published' AND moderation_status = 'published'`
@@ -773,7 +773,7 @@ export function getRankedMarketFeed(query: RankedFeedQuery): {
     })
     .filter(Boolean);
 
-  const hydratedPosts = hydratePollStateForPosts(mappedPage as any[], viewerId);
+  const hydratedPosts = await hydratePollStateForPosts(mappedPage as any[], viewerId);
 
   return {
     posts: hydratedPosts,
@@ -787,12 +787,12 @@ export function getRankedMarketFeed(query: RankedFeedQuery): {
   };
 }
 
-export function getDiscoverProductsForFeed(
+export async function getDiscoverProductsForFeed(
   viewerId?: string | null,
   limit = 12
-): DiscoverProductItem[] {
-  const signals = buildViewerSignalProfile(viewerId || null);
-  const { sellerLevels } = getPublicSellerLevelMap();
+): Promise<DiscoverProductItem[]> {
+  const signals = await buildViewerSignalProfile(viewerId || null);
+  const { sellerLevels } = await getPublicSellerLevelMap();
   const usersById = new Map(db.getAllUsers().map((u) => [u.id, u]));
 
   const activeProducts = db
@@ -868,11 +868,11 @@ export function getDiscoverProductsForFeed(
   return mixed;
 }
 
-export function getDiscoverGroupsForFeed(viewerId?: string | null): DiscoverGroupItem[] {
-  const signals = buildViewerSignalProfile(viewerId || null);
+export async function getDiscoverGroupsForFeed(viewerId?: string | null): Promise<DiscoverGroupItem[]> {
+  const signals = await buildViewerSignalProfile(viewerId || null);
 
   try {
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT * FROM feed_groups
          WHERE privacy = 'public' AND status = 'active' AND is_blocked = 0
@@ -953,8 +953,8 @@ function extractHashtagsFromText(text: string): string[] {
   return found;
 }
 
-function getEligibleActiveFeedPostRows(): any[] {
-  const moderationState = marketFeedReportService.getPublicModerationState();
+async function getEligibleActiveFeedPostRows(): Promise<any[]> {
+  const moderationState = await marketFeedReportService.getPublicModerationState();
   const hiddenModerationSet = new Set(moderationState.hiddenPostIds || []);
   const usersById = new Map<string, User>(db.getAllUsers().map((u) => [u.id, u]));
   const productsById = new Map<string, Product>(db.getAllProducts().map((p) => [p.id, p]));
@@ -962,7 +962,7 @@ function getEligibleActiveFeedPostRows(): any[] {
   const blockedGroupNamesLower = new Set<string>();
 
   try {
-    const blockedGroups = sqlite
+    const blockedGroups = await database
       .prepare("SELECT id, name FROM feed_groups WHERE status != 'active' OR is_blocked = 1")
       .all() as any[];
     for (const bg of blockedGroups) {
@@ -971,7 +971,7 @@ function getEligibleActiveFeedPostRows(): any[] {
     }
   } catch {}
 
-  const rawRows = sqlite
+  const rawRows = await database
     .prepare(
       `SELECT * FROM feed_posts
        WHERE status = 'published' AND moderation_status = 'published'`
@@ -1011,10 +1011,10 @@ function getEligibleActiveFeedPostRows(): any[] {
   });
 }
 
-export function getMarketFeedTrends(limit = 6): MarketFeedTrendItem[] {
+export async function getMarketFeedTrends(limit = 6): Promise<MarketFeedTrendItem[]> {
   try {
     const safeLimit = Math.min(20, Math.max(1, Number(limit) || 6));
-    const activeRows = getEligibleActiveFeedPostRows();
+    const activeRows = await getEligibleActiveFeedPostRows();
 
     const bucketMap = new Map<
       string,
@@ -1085,7 +1085,7 @@ export function getMarketFeedTrends(limit = 6): MarketFeedTrendItem[] {
   }
 }
 
-export function getUserFeedSidebarSummary(userId?: string | null): UserFeedSidebarSummary {
+export async function getUserFeedSidebarSummary(userId?: string | null): Promise<UserFeedSidebarSummary> {
   const uid = String(userId || '').trim();
   if (!uid) {
     return {
@@ -1099,7 +1099,7 @@ export function getUserFeedSidebarSummary(userId?: string | null): UserFeedSideb
     };
   }
 
-  const user = db.findUserById(uid);
+  const user = await db.findUserById(uid);
   if (!user || user.is_banned) {
     return {
       followersCount: 0,
@@ -1113,20 +1113,20 @@ export function getUserFeedSidebarSummary(userId?: string | null): UserFeedSideb
   }
 
   // 1. Authoritative Followers, Following & Profile Views counts
-  const profilePayload = buildPublicProfilePayload(uid, { id: uid, role: user.role });
+  const profilePayload = await buildPublicProfilePayload(uid, { id: uid, role: user.role });
   const followersCount = profilePayload?.stats.followersCount ?? 0;
   const followingCount = profilePayload?.stats.followingCount ?? 0;
   const profileViewsCount = profilePayload?.stats.profileViewsCount ?? 0;
 
   // 2. Real Post Impressions & Top Performing Post across active, non-deleted, non-hidden authored posts
-  const moderationState = marketFeedReportService.getPublicModerationState();
+  const moderationState = await marketFeedReportService.getPublicModerationState();
   const hiddenModerationSet = new Set(moderationState.hiddenPostIds || []);
 
   let postImpressionsCount = 0;
   let topPost: UserFeedSidebarSummary['topPost'] = null;
 
   try {
-    const ownPostRows = sqlite
+    const ownPostRows = await database
       .prepare(
         `SELECT fp.id, fp.title, fp.content, fp.likes_count, fp.comments_count, fp.shares_count, fp.views_count,
                 COALESCE((SELECT SUM(fi.view_count) FROM feed_impressions fi WHERE fi.post_id = fp.id), 0) as tracked_views
@@ -1170,8 +1170,8 @@ export function getUserFeedSidebarSummary(userId?: string | null): UserFeedSideb
   // 3. Real Saved Items count (only active, non-deleted, non-hidden saved posts)
   let savedItemsCount = 0;
   try {
-    const activePostIds = new Set(getEligibleActiveFeedPostRows().map((r) => String(r.id)));
-    const savedRows = sqlite
+    const activePostIds = new Set((await getEligibleActiveFeedPostRows()).map((r) => String(r.id)));
+    const savedRows = await database
       .prepare('SELECT post_id FROM feed_saves WHERE user_id = ?')
       .all(uid) as Array<{ post_id: string }>;
     for (const sr of savedRows) {
@@ -1188,7 +1188,7 @@ export function getUserFeedSidebarSummary(userId?: string | null): UserFeedSideb
   try {
     const blockedGroupIds = new Set<string>();
     const blockedGroupNamesLower = new Set<string>();
-    const blockedRows = sqlite
+    const blockedRows = await database
       .prepare("SELECT id, name FROM feed_groups WHERE status != 'active' OR is_blocked = 1")
       .all() as any[];
     for (const bg of blockedRows) {
@@ -1197,7 +1197,7 @@ export function getUserFeedSidebarSummary(userId?: string | null): UserFeedSideb
     }
 
     const joinedNamesSet = new Set<string>();
-    const dbMemberRows = sqlite
+    const dbMemberRows = await database
       .prepare(
         `SELECT fg.id, fg.name
          FROM feed_group_members gm

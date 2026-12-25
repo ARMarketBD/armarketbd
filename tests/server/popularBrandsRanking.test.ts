@@ -38,10 +38,10 @@ describe('Popular Brands Sales Ranking & /api/brands/popular', () => {
 
   beforeAll(async () => {
     const app = express();
-    app.get('/api/brands/popular', (req, res) => {
+    app.get('/api/brands/popular', async (req, res) => {
       const rawLimit = Number(req.query.limit);
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.floor(rawLimit)) : undefined;
-      const brands = getPopularBrands(limit);
+      const brands = await getPopularBrands(limit);
       res.json({ success: true, brands });
     });
 
@@ -62,7 +62,7 @@ describe('Popular Brands Sales Ranking & /api/brands/popular', () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it('ranks brands descending by valid soldQuantity and excludes cancelled/refunded orders', () => {
+  it('ranks brands descending by valid soldQuantity and excludes cancelled/refunded orders', async () => {
     vi.spyOn(db, 'getAllProducts').mockReturnValue([
       makeProd({ id: 'p-custom', title: 'Artisan Pottery Set', brand: 'ApexCustomTopBrand', price: 5000 }),
       makeProd({ id: 'p-walton', title: 'Walton Smart Freezer', brand: 'Walton', price: 35000 }),
@@ -92,7 +92,7 @@ describe('Popular Brands Sales Ranking & /api/brands/popular', () => {
       }),
     ]);
 
-    const ranked = getPopularBrands();
+    const ranked = await getPopularBrands();
     expect(ranked.length).toBeGreaterThanOrEqual(8);
 
     const top = ranked[0];
@@ -130,11 +130,11 @@ describe('Popular Brands Sales Ranking & /api/brands/popular', () => {
     expect(json.brands[0].soldQuantity).toBe(25);
   });
 
-  it('falls back safely when orders and products are empty', () => {
+  it('falls back safely when orders and products are empty', async () => {
     vi.spyOn(db, 'getAllProducts').mockReturnValue([]);
     vi.spyOn(db, 'getAllOrders').mockReturnValue([]);
 
-    const fallbackBrands = getPopularBrands(8);
+    const fallbackBrands = await getPopularBrands(8);
     expect(fallbackBrands).toHaveLength(8);
     expect(fallbackBrands.every((b) => b.soldQuantity === 0)).toBe(true);
     expect(fallbackBrands[0].name).toBe('Samsung');

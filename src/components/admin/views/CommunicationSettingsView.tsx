@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   MessageSquare,
   Mail,
@@ -196,13 +196,17 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
     setEmailApiKeyInput('');
   }, []);
 
+  const latestLoad = useRef(0);
   const loadSettings = useCallback(async () => {
     if (!canViewSettings) {
       setLoading(false);
       return;
     }
     setLoading(true);
+    const load = ++latestLoad.current;
     const res = await adminApi.getCommunicationSettings();
+    // A late answer to an older load must not undo what the admin has changed since.
+    if (load !== latestLoad.current) return;
     if (res.success && res.settings) {
       hydrateFromSettings(res.settings);
     }

@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { db } from '../../app/Repositories/db';
 import bcrypt from 'bcryptjs';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import fs from 'fs';
 import path from 'path';
 
 describe('Database Persistence & ACID Data Integrity Tests', () => {
-  it('1. Persistent Coupons: Admin created coupons persist in SQLite and are not auto-vanished', () => {
+  it('1. Persistent Coupons: Admin created coupons persist in SQLite and are not auto-vanished', async () => {
     const code = `PERSIST_${Date.now()}`;
-    const newCoupon = db.createCoupon({
+    const newCoupon = await db.createCoupon({
       code,
       discount_type: 'percentage',
       value: 15,
@@ -24,7 +24,7 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(newCoupon.first_order_only).toBe(true);
 
     // Verify it exists in SQLite coupons table directly
-    const sqliteRow: any = sqlite.prepare('SELECT * FROM coupons WHERE code = ?').get(code);
+    const sqliteRow: any = await database.prepare('SELECT * FROM coupons WHERE code = ?').get(code);
     expect(sqliteRow).toBeDefined();
     expect(sqliteRow.code).toBe(code);
     expect(sqliteRow.intention_strategy).toBe('Welcome Signup Streak');
@@ -35,12 +35,12 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(found?.code).toBe(code);
     expect(found?.status).toBe('active');
 
-    db.deleteCoupon(newCoupon.id);
+    await db.deleteCoupon(newCoupon.id);
   });
 
-  it('2. Expired Coupons: remain in admin table as Expired and are tracked', () => {
+  it('2. Expired Coupons: remain in admin table as Expired and are tracked', async () => {
     const expiredCode = `EXPIRED_${Date.now()}`;
-    const expiredCoupon = db.createCoupon({
+    const expiredCoupon = await db.createCoupon({
       code: expiredCode,
       discount_type: 'fixed',
       value: 50,
@@ -53,14 +53,14 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(foundExpired).toBeDefined();
     expect(foundExpired?.status).toBe('expired');
 
-    db.deleteCoupon(expiredCoupon.id);
+    await db.deleteCoupon(expiredCoupon.id);
   });
 
-  it('3. Persistent User Accounts: customer and seller accounts persist across re-initialization', () => {
+  it('3. Persistent User Accounts: customer and seller accounts persist across re-initialization', async () => {
     const buyerEmail = `customer_${Date.now()}@example.com`;
     const sellerEmail = `seller_${Date.now()}@example.com`;
 
-    const createdBuyer = db.createUser({
+    const createdBuyer = await db.createUser({
       name: 'Test Customer',
       email: buyerEmail,
       password_hash: 'hashedpassword',
@@ -70,7 +70,7 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
       two_factor_enabled: false,
     } as any);
 
-    const createdSeller = db.createUser({
+    const createdSeller = await db.createUser({
       name: 'Test Seller Store',
       store_name: 'Test Seller Store',
       email: sellerEmail,
@@ -87,8 +87,8 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(createdSeller.shop_id).toMatch(/^WHS-\d+$/);
 
     // Verify both exist in SQLite
-    const sqliteBuyer: any = sqlite.prepare('SELECT * FROM users WHERE email = ?').get(buyerEmail);
-    const sqliteSeller: any = sqlite.prepare('SELECT * FROM users WHERE email = ?').get(sellerEmail);
+    const sqliteBuyer: any = await database.prepare('SELECT * FROM users WHERE email = ?').get(buyerEmail);
+    const sqliteSeller: any = await database.prepare('SELECT * FROM users WHERE email = ?').get(sellerEmail);
     expect(sqliteBuyer).toBeDefined();
     expect(sqliteBuyer.role).toBe('buyer');
     expect(sqliteSeller).toBeDefined();
@@ -96,17 +96,17 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
 
     // Published demo identities are disabled; the old admin password is never accepted.
     for (const email of ['alex@armarketbd.com', 'seller@armarketbd.com', 'admin@armarketbd.com']) {
-      const legacyAccount = db.findUserByEmail(email);
+      const legacyAccount = await db.findUserByEmail(email);
       if (legacyAccount) expect(legacyAccount.is_banned).toBe(true);
     }
-    const legacyAdmin = db.findUserByEmail('admin@armarket.com');
+    const legacyAdmin = await db.findUserByEmail('admin@armarket.com');
     if (legacyAdmin) {
       expect(bcrypt.compareSync('Admin@2026#Secure', legacyAdmin.password_hash)).toBe(false);
     }
   });
 
-  it('4. Persistent Order History: customer order history and advance payments persist in SQLite', () => {
-    const buyer = db.createUser({
+  it('4. Persistent Order History: customer order history and advance payments persist in SQLite', async () => {
+    const buyer = await db.createUser({
       name: 'Order History Test Buyer',
       email: `order_buyer_${Date.now()}@example.com`,
       password_hash: 'test-only-hash',
@@ -114,7 +114,7 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
       is_verified: true,
       two_factor_enabled: false,
     } as any);
-    const seller = db.createUser({
+    const seller = await db.createUser({
       name: 'Order History Test Seller',
       email: `order_seller_${Date.now()}@example.com`,
       password_hash: 'test-only-hash',
@@ -123,7 +123,7 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
       two_factor_enabled: false,
     } as any);
     const orderId = `#AR${Math.floor(10000000 + Math.random() * 90000000)}`;
-    const createdOrder = db.createOrder({
+    const createdOrder = await db.createOrder({
       id: orderId,
       buyer_id: buyer.id,
       buyer_name: 'Alex Merchant',
@@ -150,7 +150,7 @@ describe('Database Persistence & ACID Data Integrity Tests', () => {
     expect(createdOrder.id).toBe(orderId);
 
     // Verify in SQLite orders table
-    const sqliteOrder: any = sqlite.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+    const sqliteOrder: any = await database.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
     expect(sqliteOrder).toBeDefined();
     expect(sqliteOrder.id).toBe(orderId);
     expect(sqliteOrder.total_amount).toBe(179.98);

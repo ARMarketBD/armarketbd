@@ -1,9 +1,10 @@
+import { forEachAsync } from '../../app/Support/asyncCollections';
 import fs from 'node:fs';
 import http from 'node:http';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initializeDatabase, parseOrderRow, sqlite } from '../../database/drizzle';
+import { initializeDatabase, parseOrderRow, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { listCalls } from '../../app/Services/callLogService';
 import {
@@ -29,8 +30,8 @@ const users: string[] = [];
 const created: string[] = [];
 let buyer: any;
 
-const addUser = (role: string, extra = {}) => {
-  const user = db.createUser({
+const addUser = async (role: string, extra = {}) => {
+  const user = await db.createUser({
     name: role,
     email: `calls_${role}_${users.length}_${Date.now()}@example.test`,
     password_hash: 'test-only-hash',
@@ -42,8 +43,8 @@ const addUser = (role: string, extra = {}) => {
   users.push(user.id);
   return user;
 };
-const addOrder = (extra = {}) => {
-  const order = db.createOrder({
+const addOrder = async (extra = {}) => {
+  const order = await db.createOrder({
     id: `#AR${20000000 + created.length}`,
     buyer_id: buyer.id,
     buyer_name: 'Customer Name',
@@ -57,18 +58,18 @@ const addOrder = (extra = {}) => {
   return order.id;
 };
 const order = (id: string) => db.findOrderById(id)!;
-const calls = () => listCalls({}).calls;
+const calls = async () => (await listCalls({})).calls;
 const wait = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000);
 const call = async (id: string) => (await dispatchOutboundIvrCall(id, { initiatedBy: 'staff@example.test' })) as any;
 
-beforeAll(() => {
-  initializeDatabase();
-  buyer = addUser('buyer');
+beforeAll(async () => {
+  await initializeDatabase();
+  buyer = await addUser('buyer');
 });
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T00:00:00Z') });
-  sqlite.exec('DELETE FROM call_events; DELETE FROM call_logs;');
-  created.forEach((id) => db.updateOrder(id, { status: 'cancelled' }));
+  await database.exec('DELETE FROM call_events; DELETE FROM call_logs;');
+  await forEachAsync(created, async (id) => await db.updateOrder(id, { status: 'cancelled' }));
   saveIvrSettings({ gatewayUrl: 'https://calls.example.com/v1', apiAuthKey: KEY, autoRetryPolicy: true, maxRetries: 2, retryInterval: 15 });
   let number = 0;
   accept = async () => new Response(JSON.stringify({ call_id: `P${++number}` }));
@@ -80,24 +81,24 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });
-afterAll(() => users.forEach((id) => db.deleteUser(id)));
+afterAll(async () => await forEachAsync(users, async (id) => await db.deleteUser(id)));
 
 describe('placing a call', () => {
   it('calls the customer of the order and saves the call without the full number', async () => {
-    const id = addOrder();
+    const id = await addOrder();
     const result = await call(id);
     expect(result.success).toBe(true);
     const [url, options] = provider.mock.calls[0];
     expect(url).toBe('https://calls.example.com/v1/calls/dispatch');
     expect(options.headers.Authorization).toBe(`Bearer ${KEY}`);
     expect(JSON.parse(options.body)).toMatchObject({ call_id: result.callId, order_id: id, customer_phone: '+8801812345678' });
-    expect(calls()[0]).toMatchObject({ status: 'initiated', order_id: id, provider_call_id: 'P1', initiated_by: 'staff@example.test' });
-    expect(JSON.stringify(sqlite.prepare('SELECT * FROM call_logs').all())).not.toMatch(/1812345678/);
+    expect((await calls())[0]).toMatchObject({ status: 'initiated', order_id: id, provider_call_id: 'P1', initiated_by: 'staff@example.test' });
+    expect(JSON.stringify(await database.prepare('SELECT * FROM call_logs').all())).not.toMatch(/1812345678/);
     expect(order(id)).toMatchObject({ ivr_status: 'calling', ivr_attempts: 1 });
   });
 
   it('places one call when staff click twice', async () => {
-    const id = addOrder();
+    const id = await addOrder();
     const results = await Promise.all([call(id), call(id)]);
     expect(results.filter((result) => result.success)).toHaveLength(1);
     expect(provider).toHaveBeenCalledTimes(1);
@@ -111,36 +112,36 @@ describe('placing a call', () => {
     ['has a server error', async () => new Response('oops', { status: 502 }), 'unknown'],
   ])('reports the failure when the provider %s', async (_name, answer, status) => {
     accept = answer as any;
-    const id = addOrder();
+    const id = await addOrder();
     const result = await call(id);
     expect(result.success).toBe(false);
     expect(result.error).not.toMatch(/calling-test-key|01812345678/);
-    expect(calls()[0].status).toBe(status);
+    expect((await calls())[0].status).toBe(status);
     expect(order(id).ivr_attempts || 0).toBe(0);
   });
 
   it('makes no request without a provider, a valid number, or an order that needs a call', async () => {
     for (const extra of [{ status: 'confirmed' }, { status: 'shipped' }, { buyer_phone: '123' }, { requires_advance: true, payment_status: 'advance_pending' }]) {
-      expect((await call(addOrder(extra))).success).toBe(false);
+      expect((await call(await addOrder(extra))).success).toBe(false);
     }
     expect((await call('#MISSING')).success).toBe(false);
     saveIvrSettings({ gatewayUrl: '' });
-    expect((await call(addOrder())).error).toMatch(/provider/);
+    expect((await call(await addOrder())).error).toMatch(/provider/);
     expect(provider).not.toHaveBeenCalled();
   });
 
-  it('never shows a call that was not made', () => {
-    const id = addOrder();
-    const shown = getLiveCallMonitor().activeCalls.find((item) => item.orderId === id)!;
+  it('never shows a call that was not made', async () => {
+    const id = await addOrder();
+    const shown = (await getLiveCallMonitor()).activeCalls.find((item) => item.orderId === id)!;
     expect(shown).toMatchObject({ callStatus: null, attempts: 0 });
     expect(order(id).ivr_attempts || 0).toBe(0);
-    expect(calls()).toHaveLength(0);
+    expect(await calls()).toHaveLength(0);
   });
 
   it('keeps test calls away from orders', async () => {
     expect((await triggerTestCall('01712345678')).success).toBe(true);
-    expect(handleIvrCallback({ call_id: 'P1', digits: '2' }).success).toBe(true);
-    expect(calls()[0]).toMatchObject({ purpose: 'test', order_id: null });
+    expect((await handleIvrCallback({ call_id: 'P1', digits: '2' })).success).toBe(true);
+    expect((await calls())[0]).toMatchObject({ purpose: 'test', order_id: null });
   });
 });
 
@@ -149,68 +150,68 @@ describe('call events', () => {
     ['1', 'confirmed'],
     ['2', 'cancelled'],
   ])('key %s makes the order %s, once', async (digits, status) => {
-    const id = addOrder();
+    const id = await addOrder();
     await call(id);
     const notify = vi.spyOn(db, 'notifyAdmins');
-    handleIvrCallback({ call_id: 'P1', event: 'dtmf_keypress', digits });
-    expect(handleIvrCallback({ call_id: 'P1', event: 'dtmf_keypress', digits }).ignored).toBe(true);
-    handleIvrCallback({ call_id: 'P1', call_status: 'completed', duration_seconds: 21 });
+    await handleIvrCallback({ call_id: 'P1', event: 'dtmf_keypress', digits });
+    expect((await handleIvrCallback({ call_id: 'P1', event: 'dtmf_keypress', digits })).ignored).toBe(true);
+    await handleIvrCallback({ call_id: 'P1', call_status: 'completed', duration_seconds: 21 });
     expect(order(id).status).toBe(status);
     expect(notify).toHaveBeenCalledTimes(1);
-    expect(calls()[0]).toMatchObject({ status: 'completed', digits, duration_seconds: 21 });
+    expect((await calls())[0]).toMatchObject({ status: 'completed', digits, duration_seconds: 21 });
     notify.mockRestore();
   });
 
   it('cannot cancel an order that staff already sent', async () => {
-    const id = addOrder();
+    const id = await addOrder();
     await call(id);
-    db.updateOrder(id, { status: 'packing' });
-    handleIvrCallback({ call_id: 'P1', digits: '2' });
+    await db.updateOrder(id, { status: 'packing' });
+    await handleIvrCallback({ call_id: 'P1', digits: '2' });
     expect(order(id).status).toBe('packing');
   });
 
   it('ignores the order number in the event, and refuses unknown calls', async () => {
-    const [first, second] = [addOrder(), addOrder()];
+    const [first, second] = [await addOrder(), await addOrder()];
     await call(first);
-    handleIvrCallback({ call_id: 'P1', order_id: second, digits: '2' } as any);
+    await handleIvrCallback({ call_id: 'P1', order_id: second, digits: '2' } as any);
     expect(order(first).status).toBe('cancelled');
     expect(order(second).status).toBe('pending');
-    expect(handleIvrCallback({ call_id: 'nope', digits: '1' }).status).toBe(404);
-    expect(handleIvrCallback({ call_id: 'P1', event: 'strange' }).status).toBe(400);
+    expect((await handleIvrCallback({ call_id: 'nope', digits: '1' })).status).toBe(404);
+    expect((await handleIvrCallback({ call_id: 'P1', event: 'strange' })).status).toBe(400);
   });
 
   it('never moves a finished call back', async () => {
-    await call(addOrder());
-    handleIvrCallback({ call_id: 'P1', call_status: 'busy' });
-    handleIvrCallback({ call_id: 'P1', call_status: 'ringing' });
-    expect(calls()[0].status).toBe('busy');
+    await call(await addOrder());
+    await handleIvrCallback({ call_id: 'P1', call_status: 'busy' });
+    await handleIvrCallback({ call_id: 'P1', call_status: 'ringing' });
+    expect((await calls())[0].status).toBe('busy');
   });
 
   it('handles an event again if it failed the first time', async () => {
-    const id = addOrder();
+    const id = await addOrder();
     await call(id);
     const update = vi.spyOn(db, 'updateOrder').mockImplementationOnce(() => {
       throw new Error('busy');
     });
-    expect(() => handleIvrCallback({ call_id: 'P1', digits: '1' })).toThrow();
+    await expect(async () => await handleIvrCallback({ call_id: 'P1', digits: '1' })).rejects.toThrow();
     update.mockRestore();
-    handleIvrCallback({ call_id: 'P1', digits: '1' });
+    await handleIvrCallback({ call_id: 'P1', digits: '1' });
     expect(order(id).status).toBe('confirmed');
   });
 
-  it('saves a call that a customer started', () => {
-    handleIvrCallback({ call_id: 'IN1', direction: 'inbound', phone: '01912345678', call_status: 'ringing' });
-    handleIvrCallback({ call_id: 'IN1', direction: 'inbound', phone: '01912345678', call_status: 'completed' });
-    expect(calls()).toHaveLength(1);
-    expect(calls()[0]).toMatchObject({ direction: 'inbound', status: 'completed', order_id: null });
+  it('saves a call that a customer started', async () => {
+    await handleIvrCallback({ call_id: 'IN1', direction: 'inbound', phone: '01912345678', call_status: 'ringing' });
+    await handleIvrCallback({ call_id: 'IN1', direction: 'inbound', phone: '01912345678', call_status: 'completed' });
+    expect(await calls()).toHaveLength(1);
+    expect((await calls())[0]).toMatchObject({ direction: 'inbound', status: 'completed', order_id: null });
   });
 });
 
 describe('automatic retries', () => {
   it('calls again after the wait, then asks staff to review', async () => {
-    const id = addOrder();
+    const id = await addOrder();
     await call(id);
-    handleIvrCallback({ call_id: 'P1', call_status: 'no_answer' });
+    await handleIvrCallback({ call_id: 'P1', call_status: 'no_answer' });
     expect(order(id).ivr_status).toBe('unanswered');
     await runIvrRetryCron();
     expect(provider).toHaveBeenCalledTimes(1);
@@ -218,8 +219,8 @@ describe('automatic retries', () => {
     await runIvrRetryCron();
     await runIvrRetryCron();
     expect(provider).toHaveBeenCalledTimes(2);
-    expect(calls()[0].purpose).toBe('retry');
-    handleIvrCallback({ call_id: 'P2', call_status: 'completed' });
+    expect((await calls())[0].purpose).toBe('retry');
+    await handleIvrCallback({ call_id: 'P2', call_status: 'completed' });
     expect(order(id).status).toBe('manual_review_needed');
     wait(60);
     await runIvrRetryCron();
@@ -227,31 +228,31 @@ describe('automatic retries', () => {
   });
 
   it('never dials an order that staff handle by phone, and never repeats an unclear call', async () => {
-    const byHand = addOrder();
-    db.updateOrder(byHand, { ivr_status: 'unanswered', ivr_next_retry: '2026-01-01T00:00:00Z' });
+    const byHand = await addOrder();
+    await db.updateOrder(byHand, { ivr_status: 'unanswered', ivr_next_retry: '2026-01-01T00:00:00Z' });
     accept = () => Promise.reject(new DOMException('timeout', 'TimeoutError'));
-    await call(addOrder());
+    await call(await addOrder());
     wait(120);
     await runIvrRetryCron();
     expect(provider).toHaveBeenCalledTimes(1);
   });
 
   it('closes a call that never gets a result, and accepts a late answer', async () => {
-    const id = addOrder();
+    const id = await addOrder();
     await call(id);
     wait(31);
     await runIvrRetryCron();
-    expect(calls()[0].status).toBe('unknown');
+    expect((await calls())[0].status).toBe('unknown');
     expect(order(id).ivr_status).toBe('failed');
-    handleIvrCallback({ call_id: 'P1', digits: '1' });
+    await handleIvrCallback({ call_id: 'P1', digits: '1' });
     expect(order(id).status).toBe('confirmed');
   });
 
   it('keeps the call state in the database for a restart', async () => {
-    const id = addOrder();
+    const id = await addOrder();
     await call(id);
-    handleIvrCallback({ call_id: 'P1', call_status: 'busy' });
-    const stored = parseOrderRow(sqlite.prepare('SELECT * FROM orders WHERE id = ?').get(id));
+    await handleIvrCallback({ call_id: 'P1', call_status: 'busy' });
+    const stored = parseOrderRow(await database.prepare('SELECT * FROM orders WHERE id = ?').get(id));
     expect(stored).toMatchObject({ ivr_status: 'busy', ivr_attempts: 1, ivr_next_retry: order(id).ivr_next_retry });
     expect(stored).not.toHaveProperty('call_state');
   });
@@ -283,7 +284,7 @@ describe('settings, webhook and permissions', () => {
   });
 
   it('accepts events only with the right secret', async () => {
-    const id = addOrder();
+    const id = await addOrder();
     await call(id);
     const send = (secret?: string) =>
       request('POST', '/api/ivr/callback', secret ? { 'X-IVR-Webhook-Secret': secret } : {}, { call_id: 'P1', digits: '1' });
@@ -298,10 +299,10 @@ describe('settings, webhook and permissions', () => {
   });
 
   it('lets only permitted staff call customers or see the history', async () => {
-    const viewer = addUser('admin', { admin_type: 'employee', permissions: ['module:confirmation-calls:view'] });
-    const caller = addUser('admin', { admin_type: 'employee', permissions: ['module:confirmation-calls:view', 'module:confirmation-calls:edit'] });
-    const other = addUser('admin', { admin_type: 'employee', permissions: ['module:coupon:edit'] });
-    const id = addOrder();
+    const viewer = await addUser('admin', { admin_type: 'employee', permissions: ['module:confirmation-calls:view'] });
+    const caller = await addUser('admin', { admin_type: 'employee', permissions: ['module:confirmation-calls:view', 'module:confirmation-calls:edit'] });
+    const other = await addUser('admin', { admin_type: 'employee', permissions: ['module:coupon:edit'] });
+    const id = await addOrder();
     const dial = (user: any) => request('POST', '/api/admin/ivr/dispatch-call', as(user), { order_id: id, phone: '01999999999' });
     expect((await dial(viewer)).status).toBe(403);
     expect((await dial(other)).status).toBe(403);
@@ -314,8 +315,8 @@ describe('settings, webhook and permissions', () => {
   });
 
   it('lets only calling staff change the provider key', async () => {
-    const categories = addUser('admin', { admin_type: 'employee', permissions: ['module:category:view', 'module:category:edit'] });
-    const calling = addUser('admin', { admin_type: 'employee', permissions: ['module:ip-number-api:view', 'module:ip-number-api:edit'] });
+    const categories = await addUser('admin', { admin_type: 'employee', permissions: ['module:category:view', 'module:category:edit'] });
+    const calling = await addUser('admin', { admin_type: 'employee', permissions: ['module:ip-number-api:view', 'module:ip-number-api:edit'] });
     const path = '/api/admin/platform-settings';
     const settings = { gatewayUrl: 'https://other.example.com', apiAuthKey: 'another-key-123456' };
     expect((await request('POST', path, as(categories), { section: 'ipNumberApi', data: settings })).status).toBe(403);
@@ -330,8 +331,8 @@ describe('settings, webhook and permissions', () => {
   });
 
   it('does not let calling staff change other settings, or other staff change calling settings indirectly', async () => {
-    const calling = addUser('admin', { admin_type: 'employee', permissions: ['module:ip-number-api:edit'] });
-    const categories = addUser('admin', { admin_type: 'employee', permissions: ['module:category:edit'] });
+    const calling = await addUser('admin', { admin_type: 'employee', permissions: ['module:ip-number-api:edit'] });
+    const categories = await addUser('admin', { admin_type: 'employee', permissions: ['module:category:edit'] });
     const path = '/api/admin/platform-settings';
     const advancePayment = { accountsInfo: { bkashNumber: '01999999999' } };
     const both = { ipNumberApi: { maxRetries: 2 }, advancePayment };
@@ -344,7 +345,7 @@ describe('settings, webhook and permissions', () => {
   });
 
   it('does not keep a refused key in the settings file', async () => {
-    const owner = addUser('admin', { admin_type: 'super_admin' });
+    const owner = await addUser('admin', { admin_type: 'super_admin' });
     const path = '/api/admin/platform-settings';
     const refused = { gatewayUrl: 'http://x.example.com', apiAuthKey: 'refused-plain-key-123456' };
     expect((await request('POST', path, as(owner), { data: { ipNumberApi: refused } })).status).toBe(400);

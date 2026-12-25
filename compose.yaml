@@ -4,19 +4,34 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    # The app stops first (up to 8 seconds), then PostgreSQL.
+    stop_grace_period: 40s
     ports:
-      - "3000:3000"
+      - "${APP_HOST_PORT:-3000}:3000"
     environment:
       APP_ENV: local
       APP_DEBUG: "true"
       APP_PORT: "3000"
       APP_URL: http://localhost:3000
       WEB_URL: http://localhost:3000
-      DB_CONNECTION: sqlite
+      # SQLite by default. For PostgreSQL inside this container set DB_CONNECTION=pgsql,
+      # SELF_HOSTED_POSTGRES=true and DB_PASSWORD. For another server set DB_URL or DB_HOST. See docs/docker.md.
+      DB_CONNECTION: ${DB_CONNECTION:-sqlite}
+      DB_URL: ${DB_URL:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-}
+      DB_DATABASE: ${DB_DATABASE:-}
+      DB_PATH: /app/storage/data/armarket.db
+      DB_USERNAME: ${DB_USERNAME:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_SSL: ${DB_SSL:-false}
+      SELF_HOSTED_POSTGRES: ${SELF_HOSTED_POSTGRES:-false}
+      PGDATA: /var/lib/postgresql/data/pgdata
       DATA_DIR: /app/storage/data
       JWT_SECRET: ${JWT_SECRET:-local-docker-only-change-this-secret-before-production}
     volumes:
       - armarket-storage:/app/storage
+      - armarket-postgres:/var/lib/postgresql/data
     healthcheck:
       test:
         - CMD
@@ -30,3 +45,4 @@ services:
 
 volumes:
   armarket-storage:
+  armarket-postgres:

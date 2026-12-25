@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, User } from '../Repositories/db';
 import { classifyFeedContentType, resolvePollDates } from '../../src/utils/feedContentClassifier';
 
@@ -123,9 +123,9 @@ export function slugifyGroupName(name: string): string {
     .replace(/^-+|-+$/g, '') || `group-${Date.now()}`;
 }
 
-export function getFeedAlgorithmConfig(): FeedAlgorithmConfig {
+export async function getFeedAlgorithmConfig(): Promise<FeedAlgorithmConfig> {
   try {
-    const row = sqlite
+    const row = await database
       .prepare('SELECT * FROM feed_ranking_config WHERE id = ?')
       .get('singleton') as any;
     if (!row) return DEFAULT_FEED_ALGORITHM_CONFIG;
@@ -144,11 +144,11 @@ export function getFeedAlgorithmConfig(): FeedAlgorithmConfig {
   }
 }
 
-export function saveFeedAlgorithmConfig(
+export async function saveFeedAlgorithmConfig(
   updates: Partial<FeedAlgorithmConfig>,
   updatedBy?: string | null
-): FeedAlgorithmConfig {
-  const current = getFeedAlgorithmConfig();
+): Promise<FeedAlgorithmConfig> {
+  const current = await getFeedAlgorithmConfig();
   const nextWeights = { ...current.weights, ...(updates.weights || {}) };
   const weightSum =
     Number(nextWeights.interestMatch || 0) +
@@ -175,7 +175,7 @@ export function saveFeedAlgorithmConfig(
     updated_at: new Date().toISOString(),
   };
 
-  (sqlite
+  (database
     .prepare(
       `INSERT INTO feed_ranking_config (id, weights_json, recycling_config_json, carousel_config_json, updated_by, updated_at)
        VALUES ('singleton', ?, ?, ?, ?, ?)
@@ -218,7 +218,7 @@ export function computePostQualityScore(post: {
   return Math.min(1, Math.max(0.1, Number(score.toFixed(4))));
 }
 
-export function resolveOrCreateGroupRecord(input: {
+export async function resolveOrCreateGroupRecord(input: {
   id?: string | null;
   name: string;
   description?: string | null;
@@ -228,170 +228,173 @@ export function resolveOrCreateGroupRecord(input: {
   created_by?: string | null;
   created_by_name?: string | null;
   created_at?: string | null;
-}): { id: string; name: string; slug: string } | null {
-  const cleanName = String(input.name || '').trim();
-  if (!cleanName || cleanName.toLowerCase() === 'general discussion') return null;
+}): Promise<{ id: string; name: string; slug: string } | null> {
+  return database.transaction(async () => {
+    const cleanName = String(input.name || '').trim();
+    if (!cleanName || cleanName.toLowerCase() === 'general discussion') return null;
 
-  const slug = slugifyGroupName(cleanName);
-  const now = new Date().toISOString();
+    const slug = slugifyGroupName(cleanName);
+    const now = new Date().toISOString();
 
-  try {
-    const existing = sqlite
-      .prepare('SELECT id, name, slug, status, is_blocked FROM feed_groups WHERE LOWER(slug) = LOWER(?) OR LOWER(name) = LOWER(?) LIMIT 1')
-      .get(slug, cleanName) as any;
+    try {
+      const existing = await database
+        .prepare('SELECT id, name, slug, status, is_blocked FROM feed_groups WHERE LOWER(slug) = LOWER(?) OR LOWER(name) = LOWER(?) LIMIT 1')
+        .get(slug, cleanName) as any;
 
-    if (existing) {
-      return {
-        id: String(existing.id),
-        name: String(existing.name),
-        slug: String(existing.slug),
-      };
-    }
+      if (existing) {
+        return {
+          id: String(existing.id),
+          name: String(existing.name),
+          slug: String(existing.slug),
+        };
+      }
 
-    const groupId = String(input.id || `grp_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`);
-    sqlite
-      .prepare(
-        `INSERT OR IGNORE INTO feed_groups (
+      const groupId = String(input.id || `grp_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`);
+      await database
+        .prepare(
+          `INSERT OR IGNORE INTO feed_groups (
           id, name, slug, description, category, image_url,
           privacy, status, is_blocked, members_count,
           created_by, created_by_name, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, 'public', 'active', 0, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        groupId,
-        cleanName,
-        slug,
-        input.description || 'Community trade and merchant discussion group.',
-        input.category || 'General Discussion',
-        input.image_url || null,
-        Math.max(1, Number(input.members) || 1),
-        input.created_by || null,
-        input.created_by_name || null,
-        input.created_at || now,
-        now
-      );
+        )
+        .run(
+          groupId,
+          cleanName,
+          slug,
+          input.description || 'Community trade and merchant discussion group.',
+          input.category || 'General Discussion',
+          input.image_url || null,
+          Math.max(1, Number(input.members) || 1),
+          input.created_by || null,
+          input.created_by_name || null,
+          input.created_at || now,
+          now
+        );
 
-    const created = sqlite
-      .prepare('SELECT id, name, slug FROM feed_groups WHERE slug = ? LIMIT 1')
-      .get(slug) as any;
-    return created
-      ? { id: String(created.id), name: String(created.name), slug: String(created.slug) }
-      : { id: groupId, name: cleanName, slug };
-  } catch (err) {
-    console.error('[FeedSync] Error resolving group record:', err);
-    return null;
-  }
+      const created = await database
+        .prepare('SELECT id, name, slug FROM feed_groups WHERE slug = ? LIMIT 1')
+        .get(slug) as any;
+      return created
+        ? { id: String(created.id), name: String(created.name), slug: String(created.slug) }
+        : { id: groupId, name: cleanName, slug };
+    } catch (err) {
+      console.error('[FeedSync] Error resolving group record:', err);
+      return null;
+    }
+  });
 }
 
-export function upsertFeedPostRecord(rawPost: any, authorUser?: User | null): void {
-  if (!rawPost || !rawPost.id) return;
-  const postId = String(rawPost.id);
-  const authorId = String(rawPost.author_id || authorUser?.id || '').trim();
-  if (!authorId) return;
+export async function upsertFeedPostRecord(rawPost: any, authorUser?: User | null): Promise<void> {
+  return database.transaction(async () => {
+    if (!rawPost || !rawPost.id) return;
+    const postId = String(rawPost.id);
+    const authorId = String(rawPost.author_id || authorUser?.id || '').trim();
+    if (!authorId) return;
 
-  const author = authorUser || db.findUserById(authorId);
-  const cleanGroup =
-    typeof rawPost.group === 'string' &&
-    rawPost.group.trim() &&
-    rawPost.group.trim().toLowerCase() !== 'general discussion'
-      ? rawPost.group.trim()
-      : null;
+    const author = authorUser || await db.findUserById(authorId);
+    const cleanGroup =
+      typeof rawPost.group === 'string' &&
+      rawPost.group.trim() &&
+      rawPost.group.trim().toLowerCase() !== 'general discussion'
+        ? rawPost.group.trim()
+        : null;
 
-  let groupId: string | null = rawPost.group_id ? String(rawPost.group_id) : null;
-  if (cleanGroup && !groupId) {
-    const grp = resolveOrCreateGroupRecord({
-      name: cleanGroup,
-      created_by: authorId,
-      created_by_name: author?.name,
-    });
-    if (grp) groupId = grp.id;
-  }
-
-  const imageUrls: string[] = Array.isArray(rawPost.image_urls)
-    ? rawPost.image_urls.filter((u: any) => typeof u === 'string' && u.trim())
-    : rawPost.image_url
-    ? [String(rawPost.image_url).trim()]
-    : [];
-  const videoUrl =
-    typeof rawPost.video_url === 'string' && rawPost.video_url.trim()
-      ? rawPost.video_url.trim()
-      : null;
-
-  const hasImages = imageUrls.length > 0;
-  const hasVideo = Boolean(videoUrl);
-  const mediaType =
-    hasImages && hasVideo ? 'mixed' : hasVideo ? 'video' : hasImages ? 'image' : 'none';
-
-  const hasPoll = Boolean(
-    rawPost.poll &&
-      typeof rawPost.poll === 'object' &&
-      String(rawPost.poll.question || '').trim() &&
-      Array.isArray(rawPost.poll.options) &&
-      rawPost.poll.options.length >= 2
-  );
-
-  let productSegment: string | null = rawPost.product_segment || null;
-  if (rawPost.linked_product_id && !productSegment) {
-    const prod = db.getAllProducts().find((p) => String(p.id) === String(rawPost.linked_product_id));
-    if (prod?.vendor_type) {
-      const vt = String(prod.vendor_type).toLowerCase();
-      productSegment = vt === 'wholesaler' ? 'wholesale' : vt === 'importer' ? 'import' : 'retail';
+    let groupId: string | null = rawPost.group_id ? String(rawPost.group_id) : null;
+    if (cleanGroup && !groupId) {
+      const grp = await resolveOrCreateGroupRecord({
+        name: cleanGroup,
+        created_by: authorId,
+        created_by_name: author?.name,
+      });
+      if (grp) groupId = grp.id;
     }
-  }
 
-  const contentType =
-    rawPost.content_type ||
-    classifyFeedContentType({
+    const imageUrls: string[] = Array.isArray(rawPost.image_urls)
+      ? rawPost.image_urls.filter((u: any) => typeof u === 'string' && u.trim())
+      : rawPost.image_url
+      ? [String(rawPost.image_url).trim()]
+      : [];
+    const videoUrl =
+      typeof rawPost.video_url === 'string' && rawPost.video_url.trim()
+        ? rawPost.video_url.trim()
+        : null;
+
+    const hasImages = imageUrls.length > 0;
+    const hasVideo = Boolean(videoUrl);
+    const mediaType =
+      hasImages && hasVideo ? 'mixed' : hasVideo ? 'video' : hasImages ? 'image' : 'none';
+
+    const hasPoll = Boolean(
+      rawPost.poll &&
+        typeof rawPost.poll === 'object' &&
+        String(rawPost.poll.question || '').trim() &&
+        Array.isArray(rawPost.poll.options) &&
+        rawPost.poll.options.length >= 2
+    );
+
+    let productSegment: string | null = rawPost.product_segment || null;
+    if (rawPost.linked_product_id && !productSegment) {
+      const prod = db.getAllProducts().find((p) => String(p.id) === String(rawPost.linked_product_id));
+      if (prod?.vendor_type) {
+        const vt = String(prod.vendor_type).toLowerCase();
+        productSegment = vt === 'wholesaler' ? 'wholesale' : vt === 'importer' ? 'import' : 'retail';
+      }
+    }
+
+    const contentType =
+      rawPost.content_type ||
+      classifyFeedContentType({
+        content: rawPost.content,
+        title: rawPost.article_title || rawPost.title,
+        tag: rawPost.tag,
+        group: cleanGroup,
+        group_id: groupId,
+        linked_product_id: rawPost.linked_product_id || null,
+        product_segment: productSegment,
+        author_role: rawPost.author_role || author?.role,
+        author_business_type: author?.business_type,
+        has_images: hasImages,
+        has_video: hasVideo,
+        has_poll: hasPoll,
+      });
+
+    const pollStartsAt = hasPoll ? rawPost.poll.startsAt || rawPost.created_at || new Date().toISOString() : null;
+    const pollEndsAt = hasPoll ? rawPost.poll.endsAt || null : null;
+    const isPollExpiredByTime = Boolean(
+      pollEndsAt && Number.isFinite(new Date(pollEndsAt).getTime()) && new Date(pollEndsAt).getTime() <= Date.now()
+    );
+    const isClosed = hasPoll && (Boolean(rawPost.poll.isClosed) || isPollExpiredByTime) ? 1 : 0;
+    const pollClosedAt = hasPoll && isClosed ? rawPost.poll.closedAt || pollEndsAt || new Date().toISOString() : null;
+
+    const status: 'published' | 'unpublished' | 'deleted' =
+      String(rawPost.status || '').toLowerCase() === 'deleted'
+        ? 'deleted'
+        : String(rawPost.status || '').toLowerCase() === 'unpublished' || rawPost.is_hidden === true
+        ? 'unpublished'
+        : 'published';
+
+    const moderationStatus: 'published' | 'removed' | 'suspended' | 'deleted' =
+      (rawPost.moderation_status as any) ||
+      (status === 'published' ? 'published' : status === 'deleted' ? 'deleted' : 'removed');
+
+    const qualityScore = computePostQualityScore({
       content: rawPost.content,
       title: rawPost.article_title || rawPost.title,
-      tag: rawPost.tag,
-      group: cleanGroup,
-      group_id: groupId,
-      linked_product_id: rawPost.linked_product_id || null,
-      product_segment: productSegment,
-      author_role: rawPost.author_role || author?.role,
-      author_business_type: author?.business_type,
       has_images: hasImages,
       has_video: hasVideo,
       has_poll: hasPoll,
+      linked_product_id: rawPost.linked_product_id || null,
+      author_is_verified: Boolean(author?.is_verified || author?.seller_status === 'approved'),
     });
 
-  const pollStartsAt = hasPoll ? rawPost.poll.startsAt || rawPost.created_at || new Date().toISOString() : null;
-  const pollEndsAt = hasPoll ? rawPost.poll.endsAt || null : null;
-  const isPollExpiredByTime = Boolean(
-    pollEndsAt && Number.isFinite(new Date(pollEndsAt).getTime()) && new Date(pollEndsAt).getTime() <= Date.now()
-  );
-  const isClosed = hasPoll && (Boolean(rawPost.poll.isClosed) || isPollExpiredByTime) ? 1 : 0;
-  const pollClosedAt = hasPoll && isClosed ? rawPost.poll.closedAt || pollEndsAt || new Date().toISOString() : null;
+    const createdAt = rawPost.created_at || new Date().toISOString();
+    const updatedAt = rawPost.updated_at || createdAt;
 
-  const status: 'published' | 'unpublished' | 'deleted' =
-    String(rawPost.status || '').toLowerCase() === 'deleted'
-      ? 'deleted'
-      : String(rawPost.status || '').toLowerCase() === 'unpublished' || rawPost.is_hidden === true
-      ? 'unpublished'
-      : 'published';
-
-  const moderationStatus: 'published' | 'removed' | 'suspended' | 'deleted' =
-    (rawPost.moderation_status as any) ||
-    (status === 'published' ? 'published' : status === 'deleted' ? 'deleted' : 'removed');
-
-  const qualityScore = computePostQualityScore({
-    content: rawPost.content,
-    title: rawPost.article_title || rawPost.title,
-    has_images: hasImages,
-    has_video: hasVideo,
-    has_poll: hasPoll,
-    linked_product_id: rawPost.linked_product_id || null,
-    author_is_verified: Boolean(author?.is_verified || author?.seller_status === 'approved'),
-  });
-
-  const createdAt = rawPost.created_at || new Date().toISOString();
-  const updatedAt = rawPost.updated_at || createdAt;
-
-  try {
-    sqlite
-      .prepare(
-        `INSERT INTO feed_posts (
+    try {
+      await database
+        .prepare(
+          `INSERT INTO feed_posts (
           id, author_id, author_role, content_type, title, content, tag,
           group_id, group_name, linked_product_id, product_segment,
           media_type, media_urls_json, video_url,
@@ -424,184 +427,193 @@ export function upsertFeedPostRecord(rawPost: any, authorUser?: User | null): vo
           moderation_status = excluded.moderation_status,
           is_pinned = excluded.is_pinned,
           updated_at = excluded.updated_at`
-      )
-      .run(
-        postId,
-        authorId,
-        rawPost.author_role || author?.role || 'buyer',
-        contentType,
-        rawPost.article_title ? String(rawPost.article_title).trim() : null,
-        String(rawPost.content || '').trim(),
-        String(rawPost.tag || cleanGroup || 'Community Feed').trim(),
-        groupId,
-        cleanGroup,
-        rawPost.linked_product_id ? String(rawPost.linked_product_id) : null,
-        productSegment,
-        mediaType,
-        imageUrls.length > 0 ? JSON.stringify(imageUrls) : null,
-        videoUrl,
-        hasPoll ? String(rawPost.poll.question).trim() : null,
-        hasPoll ? JSON.stringify(rawPost.poll.options) : null,
-        hasPoll ? rawPost.poll.durationLabel || null : null,
-        pollStartsAt,
-        pollEndsAt,
-        pollClosedAt,
-        isClosed,
-        qualityScore,
-        status,
-        moderationStatus,
-        rawPost.is_pinned ? 1 : 0,
-        createdAt,
-        updatedAt
-      );
-  } catch (err) {
-    console.error('[FeedSync] Error upserting feed_posts record:', err);
-  }
+        )
+        .run(
+          postId,
+          authorId,
+          rawPost.author_role || author?.role || 'buyer',
+          contentType,
+          rawPost.article_title ? String(rawPost.article_title).trim() : null,
+          String(rawPost.content || '').trim(),
+          String(rawPost.tag || cleanGroup || 'Community Feed').trim(),
+          groupId,
+          cleanGroup,
+          rawPost.linked_product_id ? String(rawPost.linked_product_id) : null,
+          productSegment,
+          mediaType,
+          imageUrls.length > 0 ? JSON.stringify(imageUrls) : null,
+          videoUrl,
+          hasPoll ? String(rawPost.poll.question).trim() : null,
+          hasPoll ? JSON.stringify(rawPost.poll.options) : null,
+          hasPoll ? rawPost.poll.durationLabel || null : null,
+          pollStartsAt,
+          pollEndsAt,
+          pollClosedAt,
+          isClosed,
+          qualityScore,
+          status,
+          moderationStatus,
+          rawPost.is_pinned ? 1 : 0,
+          createdAt,
+          updatedAt
+        );
+    } catch (err) {
+      console.error('[FeedSync] Error upserting feed_posts record:', err);
+    }
+  });
 }
 
-export function deleteFeedPostRecord(postId: string): void {
-  try {
-    sqlite.prepare('DELETE FROM feed_posts WHERE id = ?').run(String(postId));
-    sqlite.prepare('DELETE FROM feed_reactions WHERE post_id = ?').run(String(postId));
-    sqlite.prepare('DELETE FROM feed_saves WHERE post_id = ?').run(String(postId));
-    sqlite.prepare('DELETE FROM feed_shares WHERE post_id = ?').run(String(postId));
-    sqlite.prepare('DELETE FROM feed_hides WHERE post_id = ?').run(String(postId));
-    sqlite.prepare('DELETE FROM feed_impressions WHERE post_id = ?').run(String(postId));
-  } catch (err) {
-    console.error('[FeedSync] Error deleting feed post records:', err);
-  }
+export async function deleteFeedPostRecord(postId: string): Promise<void> {
+  return database.transaction(async () => {
+    try {
+      await database.prepare('DELETE FROM feed_posts WHERE id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_reactions WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_saves WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_shares WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_hides WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_impressions WHERE post_id = ?').run(String(postId));
+    } catch (err) {
+      console.error('[FeedSync] Error deleting feed post records:', err);
+    }
+  });
 }
 
-export function updatePostEngagementCounters(postId: string): void {
-  const pid = String(postId || '').trim();
-  if (!pid) return;
-  try {
-    const likesRow = sqlite
-      .prepare('SELECT COUNT(*) as cnt FROM feed_reactions WHERE post_id = ?')
-      .get(pid) as { cnt?: number } | undefined;
-    const commentsRow = sqlite
-      .prepare("SELECT COUNT(*) as cnt FROM feed_comments WHERE post_id = ? AND status = 'published'")
-      .get(pid) as { cnt?: number } | undefined;
-    const sharesRow = sqlite
-      .prepare('SELECT COUNT(*) as cnt FROM feed_shares WHERE post_id = ?')
-      .get(pid) as { cnt?: number } | undefined;
-    const savesRow = sqlite
-      .prepare('SELECT COUNT(*) as cnt FROM feed_saves WHERE post_id = ?')
-      .get(pid) as { cnt?: number } | undefined;
-    const pollVotesRow = sqlite
-      .prepare('SELECT COUNT(*) as cnt FROM feed_poll_votes WHERE post_id = ?')
-      .get(pid) as { cnt?: number } | undefined;
-    const viewsRow = sqlite
-      .prepare('SELECT COALESCE(SUM(view_count), 0) as cnt FROM feed_impressions WHERE post_id = ?')
-      .get(pid) as { cnt?: number } | undefined;
+export async function updatePostEngagementCounters(postId: string): Promise<void> {
+  return database.transaction(async () => {
+    const pid = String(postId || '').trim();
+    if (!pid) return;
+    try {
+      const likesRow = await database
+        .prepare('SELECT COUNT(*) as cnt FROM feed_reactions WHERE post_id = ?')
+        .get(pid) as { cnt?: number } | undefined;
+      const commentsRow = await database
+        .prepare("SELECT COUNT(*) as cnt FROM feed_comments WHERE post_id = ? AND status = 'published'")
+        .get(pid) as { cnt?: number } | undefined;
+      const sharesRow = await database
+        .prepare('SELECT COUNT(*) as cnt FROM feed_shares WHERE post_id = ?')
+        .get(pid) as { cnt?: number } | undefined;
+      const savesRow = await database
+        .prepare('SELECT COUNT(*) as cnt FROM feed_saves WHERE post_id = ?')
+        .get(pid) as { cnt?: number } | undefined;
+      const pollVotesRow = await database
+        .prepare('SELECT COUNT(*) as cnt FROM feed_poll_votes WHERE post_id = ?')
+        .get(pid) as { cnt?: number } | undefined;
+      const viewsRow = await database
+        .prepare('SELECT COALESCE(SUM(view_count), 0) as cnt FROM feed_impressions WHERE post_id = ?')
+        .get(pid) as { cnt?: number } | undefined;
 
-    const likes = Number(likesRow?.cnt || 0);
-    const comments = Number(commentsRow?.cnt || 0);
-    const shares = Number(sharesRow?.cnt || 0);
-    const saves = Number(savesRow?.cnt || 0);
-    const pollVotes = Number(pollVotesRow?.cnt || 0);
-    const views = Number(viewsRow?.cnt || 0);
+      const likes = Number(likesRow?.cnt || 0);
+      const comments = Number(commentsRow?.cnt || 0);
+      const shares = Number(sharesRow?.cnt || 0);
+      const saves = Number(savesRow?.cnt || 0);
+      const pollVotes = Number(pollVotesRow?.cnt || 0);
+      const views = Number(viewsRow?.cnt || 0);
 
-    // Weighted engagement quality score (comments & shares & saves & votes weigh heavier than passive views)
-    const rawScore = likes * 1.5 + comments * 3.0 + shares * 4.0 + saves * 3.5 + pollVotes * 2.0 + Math.min(views, 200) * 0.1;
-    const normalizedScore = Math.min(1, Number((rawScore / 45).toFixed(4)));
+      // Weighted engagement quality score (comments & shares & saves & votes weigh heavier than passive views)
+      const rawScore = likes * 1.5 + comments * 3.0 + shares * 4.0 + saves * 3.5 + pollVotes * 2.0 + Math.min(views, 200) * 0.1;
+      const normalizedScore = Math.min(1, Number((rawScore / 45).toFixed(4)));
 
-    sqlite
-      .prepare(
-        `UPDATE feed_posts
+      await database
+        .prepare(
+          `UPDATE feed_posts
          SET likes_count = ?, comments_count = ?, shares_count = ?, saves_count = ?, views_count = ?, engagement_score = ?
          WHERE id = ?`
-      )
-      .run(likes, comments, shares, saves, views, normalizedScore, pid);
-  } catch (err) {
-    console.error('[FeedSync] Failed updating engagement counters:', err);
-  }
+        )
+        .run(likes, comments, shares, saves, views, normalizedScore, pid);
+    } catch (err) {
+      console.error('[FeedSync] Failed updating engagement counters:', err);
+    }
+  });
 }
 
-export function syncUserFollowRecord(
+export async function syncUserFollowRecord(
   followerId: string,
   followingId: string,
   action: 'follow' | 'unfollow'
-): void {
-  const fId = String(followerId || '').trim();
-  const tId = String(followingId || '').trim();
-  if (!fId || !tId || fId === tId) return;
-  try {
-    if (action === 'follow') {
-      sqlite
-        .prepare('INSERT OR IGNORE INTO user_follows (follower_id, following_id, created_at) VALUES (?, ?, ?)')
-        .run(fId, tId, new Date().toISOString());
-    } else {
-      sqlite
-        .prepare('DELETE FROM user_follows WHERE follower_id = ? AND following_id = ?')
-        .run(fId, tId);
+): Promise<void> {
+  return database.transaction(async () => {
+    const fId = String(followerId || '').trim();
+    const tId = String(followingId || '').trim();
+    if (!fId || !tId || fId === tId) return;
+    try {
+      if (action === 'follow') {
+        await database
+          .prepare('INSERT OR IGNORE INTO user_follows (follower_id, following_id, created_at) VALUES (?, ?, ?)')
+          .run(fId, tId, new Date().toISOString());
+      } else {
+        await database
+          .prepare('DELETE FROM user_follows WHERE follower_id = ? AND following_id = ?')
+          .run(fId, tId);
+      }
+    } catch (err) {
+      console.error('[FeedSync] Failed syncing follow record:', err);
     }
-  } catch (err) {
-    console.error('[FeedSync] Failed syncing follow record:', err);
-  }
+  });
 }
 
-export function syncGroupMembershipRecord(
+export async function syncGroupMembershipRecord(
   userId: string,
   groupInput: { id?: string; name: string; description?: string; category?: string; members?: number; image_url?: string },
   action: 'join' | 'leave' | 'delete'
-): string | null {
-  const uid = String(userId || '').trim();
-  const groupName = String(groupInput?.name || '').trim();
-  if (!uid || !groupName) return null;
+): Promise<string | null> {
+  return database.transaction(async () => {
+    const uid = String(userId || '').trim();
+    const groupName = String(groupInput?.name || '').trim();
+    if (!uid || !groupName) return null;
 
-  try {
-    const slug = slugifyGroupName(groupName);
-    let grp = sqlite
-      .prepare('SELECT id, members_count FROM feed_groups WHERE id = ? OR LOWER(slug) = LOWER(?) OR LOWER(name) = LOWER(?) LIMIT 1')
-      .get(groupInput.id || '', slug, groupName) as any;
+    try {
+      const slug = slugifyGroupName(groupName);
+      let grp = await database
+        .prepare('SELECT id, members_count FROM feed_groups WHERE id = ? OR LOWER(slug) = LOWER(?) OR LOWER(name) = LOWER(?) LIMIT 1')
+        .get(groupInput.id || '', slug, groupName) as any;
 
-    if (action === 'delete') {
-      if (grp?.id) {
-        sqlite.prepare("UPDATE feed_groups SET status = 'deleted', updated_at = ? WHERE id = ?").run(new Date().toISOString(), grp.id);
-        sqlite.prepare('DELETE FROM feed_group_members WHERE group_id = ?').run(grp.id);
-        return String(grp.id);
+      if (action === 'delete') {
+        if (grp?.id) {
+          await database.prepare("UPDATE feed_groups SET status = 'deleted', updated_at = ? WHERE id = ?").run(new Date().toISOString(), grp.id);
+          await database.prepare('DELETE FROM feed_group_members WHERE group_id = ?').run(grp.id);
+          return String(grp.id);
+        }
+        return null;
       }
+
+      if (!grp && action === 'join') {
+        const created = await resolveOrCreateGroupRecord({
+          id: groupInput.id,
+          name: groupName,
+          description: groupInput.description,
+          category: groupInput.category,
+          members: groupInput.members,
+          image_url: groupInput.image_url,
+          created_by: uid,
+        });
+        if (!created) return null;
+        grp = { id: created.id, members_count: groupInput.members || 1 };
+      }
+
+      if (!grp) return null;
+      const gid = String(grp.id);
+
+      if (action === 'join') {
+        const info = await database
+          .prepare('INSERT OR IGNORE INTO feed_group_members (group_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)')
+          .run(gid, uid, 'member', new Date().toISOString());
+        if (Number(info.changes || 0) > 0) {
+          await database.prepare('UPDATE feed_groups SET members_count = members_count + 1, updated_at = ? WHERE id = ?').run(new Date().toISOString(), gid);
+        }
+      } else if (action === 'leave') {
+        const info = await database
+          .prepare('DELETE FROM feed_group_members WHERE group_id = ? AND user_id = ?')
+          .run(gid, uid);
+        if (Number(info.changes || 0) > 0) {
+          await database.prepare('UPDATE feed_groups SET members_count = MAX(1, members_count - 1), updated_at = ? WHERE id = ?').run(new Date().toISOString(), gid);
+        }
+      }
+      return gid;
+    } catch (err) {
+      console.error('[FeedSync] Failed syncing group membership:', err);
       return null;
     }
-
-    if (!grp && action === 'join') {
-      const created = resolveOrCreateGroupRecord({
-        id: groupInput.id,
-        name: groupName,
-        description: groupInput.description,
-        category: groupInput.category,
-        members: groupInput.members,
-        image_url: groupInput.image_url,
-        created_by: uid,
-      });
-      if (!created) return null;
-      grp = { id: created.id, members_count: groupInput.members || 1 };
-    }
-
-    if (!grp) return null;
-    const gid = String(grp.id);
-
-    if (action === 'join') {
-      const info = sqlite
-        .prepare('INSERT OR IGNORE INTO feed_group_members (group_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)')
-        .run(gid, uid, 'member', new Date().toISOString());
-      if (Number(info.changes || 0) > 0) {
-        sqlite.prepare('UPDATE feed_groups SET members_count = members_count + 1, updated_at = ? WHERE id = ?').run(new Date().toISOString(), gid);
-      }
-    } else if (action === 'leave') {
-      const info = sqlite
-        .prepare('DELETE FROM feed_group_members WHERE group_id = ? AND user_id = ?')
-        .run(gid, uid);
-      if (Number(info.changes || 0) > 0) {
-        sqlite.prepare('UPDATE feed_groups SET members_count = MAX(1, members_count - 1), updated_at = ? WHERE id = ?').run(new Date().toISOString(), gid);
-      }
-    }
-    return gid;
-  } catch (err) {
-    console.error('[FeedSync] Failed syncing group membership:', err);
-    return null;
-  }
+  });
 }
 
 let hasBootSynced = false;
@@ -611,22 +623,22 @@ let hasBootSynced = false;
  * are synced into indexed SQLite tables without touching original created_at timestamps.
  * Also seeds real database starter posts ONLY when feed_posts has zero records on a blank DB.
  */
-export function ensureMarketFeedSynced(): void {
+export async function ensureMarketFeedSynced(): Promise<void> {
   if (hasBootSynced) return;
   hasBootSynced = true;
 
   try {
     // 1. Seed default ranking configuration
-    const existingCfg = sqlite
+    const existingCfg = await database
       .prepare("SELECT id FROM feed_ranking_config WHERE id = 'singleton'")
       .get();
     if (!existingCfg) {
-      saveFeedAlgorithmConfig(DEFAULT_FEED_ALGORITHM_CONFIG, 'system');
+      await saveFeedAlgorithmConfig(DEFAULT_FEED_ALGORITHM_CONFIG, 'system');
     }
 
     // 2. Sync default suggested public groups
     for (const g of DEFAULT_SUGGESTED_GROUPS) {
-      resolveOrCreateGroupRecord({
+      await resolveOrCreateGroupRecord({
         id: g.id,
         name: g.name,
         description: g.description,
@@ -657,7 +669,7 @@ export function ensureMarketFeedSynced(): void {
           const target = userLookup.get(rawId.toLowerCase());
           const targetId = target?.id || rawId;
           if (targetId && targetId !== u.id) {
-            sqlite
+            await database
               .prepare('INSERT OR IGNORE INTO user_follows (follower_id, following_id, created_at) VALUES (?, ?, ?)')
               .run(u.id, targetId, typeof entry === 'object' ? entry?.followed_at || u.created_at : u.created_at);
           }
@@ -667,7 +679,7 @@ export function ensureMarketFeedSynced(): void {
       if (Array.isArray(u.joined_groups)) {
         for (const g of u.joined_groups) {
           if (g && g.name) {
-            const grp = resolveOrCreateGroupRecord({
+            const grp = await resolveOrCreateGroupRecord({
               id: g.id,
               name: g.name,
               description: g.description,
@@ -679,7 +691,7 @@ export function ensureMarketFeedSynced(): void {
               created_at: g.created_at,
             });
             if (grp) {
-              sqlite
+              await database
                 .prepare('INSERT OR IGNORE INTO feed_group_members (group_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)')
                 .run(grp.id, u.id, g.isCreator ? 'admin' : 'member', g.created_at || u.created_at);
             }
@@ -690,24 +702,24 @@ export function ensureMarketFeedSynced(): void {
       if (Array.isArray(u.posts)) {
         for (const p of u.posts) {
           if (p && p.id) {
-            upsertFeedPostRecord(p, u);
+            await upsertFeedPostRecord(p, u);
           }
         }
       }
     }
 
     // 4. Sync comment counts & moderation overrides from existing tables
-    const overrides = sqlite.prepare('SELECT target_id, status FROM feed_content_overrides WHERE target_type = ?').all('post') as any[];
+    const overrides = await database.prepare('SELECT target_id, status FROM feed_content_overrides WHERE target_type = ?').all('post') as any[];
     for (const ov of overrides) {
       const modStatus = String(ov.status || 'published');
       const status = modStatus === 'published' ? 'published' : modStatus === 'deleted' ? 'deleted' : 'unpublished';
-      sqlite
+      await database
         .prepare('UPDATE feed_posts SET moderation_status = ?, status = ? WHERE id = ?')
         .run(modStatus, status, String(ov.target_id));
     }
 
     // 5. Seed real DB starter posts ONLY if zero posts exist in feed_posts on initial boot
-    const countRow = sqlite.prepare('SELECT COUNT(*) as cnt FROM feed_posts').get() as { cnt?: number };
+    const countRow = await database.prepare('SELECT COUNT(*) as cnt FROM feed_posts').get() as { cnt?: number };
     if (Number(countRow?.cnt || 0) === 0 && allUsers.length > 0) {
       const sellerUser = allUsers.find((u) => u.role === 'seller' && !u.is_banned) || allUsers[0];
       const buyerUser = allUsers.find((u) => u.role === 'buyer' && !u.is_banned) || sellerUser;
@@ -794,15 +806,15 @@ export function ensureMarketFeedSynced(): void {
       for (const item of starterPosts) {
         const existingPosts = Array.isArray(item.user.posts) ? [...item.user.posts] : [];
         if (!existingPosts.some((ep: any) => String(ep.id) === String(item.post.id))) {
-          db.updateUser(item.user.id, { posts: [item.post, ...existingPosts] });
-          upsertFeedPostRecord(item.post, item.user);
+          await db.changeUserList(item.user.id, 'posts', (current) => [item.post, ...current]);
+          await upsertFeedPostRecord(item.post, item.user);
         }
       }
     }
 
-    const postRows = sqlite.prepare('SELECT id FROM feed_posts').all() as Array<{ id: string }>;
+    const postRows = await database.prepare('SELECT id FROM feed_posts').all() as Array<{ id: string }>;
     for (const r of postRows) {
-      updatePostEngagementCounters(r.id);
+      await updatePostEngagementCounters(r.id);
     }
   } catch (err) {
     console.error('[FeedSync] Startup sync notice:', err);

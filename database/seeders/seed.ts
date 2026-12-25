@@ -2,17 +2,16 @@ import fs from 'fs';
 import path from 'path';
 import { DATA_DIR } from '../../config/paths';
 import bcrypt from 'bcryptjs';
-import { drizzleDb, sqlite, initializeDatabase } from '../drizzle';
-import {
-  usersTable,
-  productsTable,
-  ordersTable,
-  categoriesTable,
-  brandsTable,
-  couponsTable,
-  commissionSettingsTable,
-} from '../../app/Models/schema';
+import { activeSchema, database, drizzleDb, initializeDatabase } from '../drizzle';
 import { eq } from 'drizzle-orm';
+
+const { usersTable, productsTable, ordersTable, categoriesTable, couponsTable, commissionSettingsTable } = activeSchema;
+
+/** Adds a row unless it exists. MySQL spells this differently from SQLite and PostgreSQL. */
+async function insertNew(table: any, values: Record<string, unknown>): Promise<void> {
+  const insert = drizzleDb.insert(table);
+  await (database.dialect === 'mysql' ? insert.ignore().values(values) : insert.values(values).onConflictDoNothing());
+}
 
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
@@ -131,7 +130,7 @@ export async function seedDatabase() {
     // Insert Users via Drizzle
     for (const u of initialUsers) {
       try {
-        await drizzleDb.insert(usersTable).values({
+        await insertNew(usersTable, {
           id: u.id,
           name: u.name || 'User',
           email: u.email.toLowerCase(),
@@ -178,7 +177,7 @@ export async function seedDatabase() {
           reward_points: Number(u.reward_points || 0),
           created_at: u.created_at || now,
           updated_at: u.updated_at || now,
-        }).onConflictDoNothing();
+        });
       } catch (e) {
         console.warn(`Could not seed user ${u.email}:`, e);
       }
@@ -244,7 +243,7 @@ export async function seedDatabase() {
 
     for (const p of initialProducts) {
       try {
-        await drizzleDb.insert(productsTable).values({
+        await insertNew(productsTable, {
           id: p.id,
           seller_id: p.seller_id,
           seller_name: p.seller_name || null,
@@ -274,7 +273,7 @@ export async function seedDatabase() {
           courier_status: p.courier_status || 'locked',
           created_at: p.created_at || now,
           updated_at: p.updated_at || now,
-        }).onConflictDoNothing();
+        });
       } catch (e) {
         console.warn(`Could not seed product ${p.id}:`, e);
       }
@@ -286,7 +285,7 @@ export async function seedDatabase() {
         const fileContent = fs.readFileSync(ORDERS_FILE, 'utf-8');
         const initialOrders = JSON.parse(fileContent);
         for (const o of initialOrders) {
-          await drizzleDb.insert(ordersTable).values({
+          await insertNew(ordersTable, {
             id: o.id,
             buyer_id: o.buyer_id,
             buyer_name: o.buyer_name || 'Customer',
@@ -340,7 +339,7 @@ export async function seedDatabase() {
             shipping_address: o.shipping_address || null,
             created_at: o.created_at || now,
             updated_at: o.updated_at || now,
-          }).onConflictDoNothing();
+          });
         }
       } catch (e) {
         console.warn('Could not seed initial orders:', e);
@@ -391,11 +390,11 @@ export async function seedDatabase() {
         { id: 'cat_home', name: 'Home & Living', slug: 'home', icon: 'Home', description: 'Home decor', is_active: 1, created_at: now, updated_at: now },
       ];
       for (const cat of defaultCategories) {
-        await drizzleDb.insert(categoriesTable).values(cat).onConflictDoNothing();
+        await insertNew(categoriesTable, cat);
       }
     }
 
-    await drizzleDb.insert(commissionSettingsTable).values({
+    await insertNew(commissionSettingsTable, {
       id: 'singleton',
       platform_commission_enabled: defaultCommission.platform_commission_enabled ? 1 : 0,
       category_commission_enabled: defaultCommission.category_commission_enabled ? 1 : 0,
@@ -408,8 +407,8 @@ export async function seedDatabase() {
       category_commissions: JSON.stringify(defaultCommission.category_commissions || []),
       seller_commissions: JSON.stringify(defaultCommission.seller_commissions || []),
       updated_at: defaultCommission.updated_at || now,
-    }).onConflictDoNothing();
+    });
 
-    console.log('✅ Drizzle ORM SQLite database seeded successfully!');
+    console.log('✅ Database seeded successfully!');
   }
 }

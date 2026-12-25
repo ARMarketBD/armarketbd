@@ -1,6 +1,6 @@
 import { db, Order, Product, User, PlatformExpense, AnalyticsEventRecord } from '../Repositories/db';
 import { getAllReviews } from '../Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { getInventoryHealthStatus, isProductLowStock, isProductPubliclyLive } from '../../src/utils/inventory';
 import { isOrderInCommissionFreeWindow } from '../../src/utils/commissionFree';
 import {
@@ -423,9 +423,9 @@ function resolveOrderFinancials(
   };
 }
 
-function getAllCategoriesFromDb(): Array<{ id: string; name: string; is_active: boolean }> {
+async function getAllCategoriesFromDb(): Promise<Array<{ id: string; name: string; is_active: boolean }>> {
   try {
-    const rows = sqlite.prepare('SELECT id, name, is_active FROM categories').all() as any[];
+    const rows = await database.prepare('SELECT id, name, is_active FROM categories').all() as any[];
     return rows.map((r) => ({
       id: String(r.id),
       name: String(r.name || 'General'),
@@ -442,7 +442,7 @@ function getAllSpecialOffersCountAndProducts(products: Product[]) {
   return { offerProducts, activeOfferCount: offerIds.size };
 }
 
-function loadRawSnapshot() {
+async function loadRawSnapshot() {
   const users = db.getAllUsersSnapshot();
   const sellers = users.filter((u) => u.role === 'seller');
   const customers = users.filter((u) => u.role === 'buyer');
@@ -450,14 +450,14 @@ function loadRawSnapshot() {
   const products = db.getAllProducts();
   const withdrawals = db.getAllSellerWithdrawals();
   const coupons = db.getAllCoupons();
-  const expenses = db.getPlatformExpenses();
-  const events = db.getAnalyticsEvents();
+  const expenses = await db.getPlatformExpenses();
+  const events = await db.getAnalyticsEvents();
   const reviews = getAllReviews();
-  const categories = getAllCategoriesFromDb();
-  const commSettings = db.getCommissionSettings();
+  const categories = await getAllCategoriesFromDb();
+  const commSettings = await db.getCommissionSettings();
   let blogs: any[] = [];
   try {
-    blogs = sqlite.prepare('SELECT id, status FROM blogs').all() as any[];
+    blogs = await database.prepare('SELECT id, status FROM blogs').all() as any[];
   } catch {
     blogs = [];
   }
@@ -676,7 +676,7 @@ function computeWindowSummary(
   };
 }
 
-export function getAnalyticsOverview(filters: AnalyticsFilterInput, user?: User | null) {
+export async function getAnalyticsOverview(filters: AnalyticsFilterInput, user?: User | null) {
   const canViewFinancial = hasFinancialAnalyticsPermission(user);
   const windowRange = resolveBstRange(filters.preset, filters.startDate, filters.endDate);
   const cacheKey = `overview:${cacheVersion}:${canViewFinancial}:${JSON.stringify(windowRange)}`;
@@ -685,7 +685,7 @@ export function getAnalyticsOverview(filters: AnalyticsFilterInput, user?: User 
     return cached.payload;
   }
 
-  const snap = loadRawSnapshot();
+  const snap = await loadRawSnapshot();
   const cur = computeWindowSummary(
     snap.orders,
     snap.sellers,
@@ -791,7 +791,7 @@ export function getAnalyticsOverview(filters: AnalyticsFilterInput, user?: User 
   return payload;
 }
 
-export function getAnalyticsModuleData(
+export async function getAnalyticsModuleData(
   moduleKey: AnalyticsModuleKey,
   filters: AnalyticsFilterInput,
   user?: User | null
@@ -818,7 +818,7 @@ export function getAnalyticsModuleData(
     return cached.payload;
   }
 
-  const snap = loadRawSnapshot();
+  const snap = await loadRawSnapshot();
   const filteredOrdersAllTime = filterOrdersByCriteria(
     snap.orders,
     filters,
@@ -2097,9 +2097,9 @@ export interface DashboardOverview {
 const TOP_RATED_MIN_RATING = 4.8;
 
 /** Figures for the admin dashboard. Without dates it covers all time; the charts always show recent periods. */
-export function getDashboardOverview(user: User, filters: { startDate?: string; endDate?: string } = {}): DashboardOverview {
+export async function getDashboardOverview(user: User, filters: { startDate?: string; endDate?: string } = {}): Promise<DashboardOverview> {
   const { users, sellers, customers, orders, products, reviews, events, commSettings, sellerById, productById } =
-    loadRawSnapshot();
+    await loadRawSnapshot();
   const isDate = (value?: string) => Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
   const filtered = isDate(filters.startDate) || isDate(filters.endDate);
   const start = isDate(filters.startDate) ? filters.startDate! : '0000-01-01';
@@ -2131,10 +2131,10 @@ export function getDashboardOverview(user: User, filters: { startDate?: string; 
   });
 
   const groups = (
-    sqlite.prepare("SELECT created_at FROM feed_groups WHERE status = 'active' AND is_blocked = 0").all() as Array<{ created_at: string }>
+    await database.prepare("SELECT created_at FROM feed_groups WHERE status = 'active' AND is_blocked = 0").all() as Array<{ created_at: string }>
   ).filter((g) => inWindow(g.created_at));
   const groupPosts = (
-    sqlite
+    await database
       .prepare("SELECT created_at FROM feed_posts WHERE group_id IS NOT NULL AND group_id != '' AND status = 'published'")
       .all() as Array<{ created_at: string }>
   ).filter((p) => inWindow(p.created_at));

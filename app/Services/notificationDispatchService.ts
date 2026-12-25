@@ -1,6 +1,6 @@
 import { db } from '../Repositories/db';
 import { PLATFORM_NAME, SUPPORT_EMAIL } from '../../config/app';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { getCommunicationRuntimeConfig } from './communicationSettingsService';
 import { scrubSensitiveText } from './cryptoService';
 import { notificationQueueService } from './notificationQueueService';
@@ -121,9 +121,9 @@ const ORDER_SMS_TEXT: Record<string, string> = {
 };
 
 /** Queues one SMS for each key order update. Never throws, so it cannot block the order update. */
-function queueOrderStatusSms(order: any, status: string, phone: string): boolean {
+async function queueOrderStatusSms(order: any, status: string, phone: string): Promise<boolean> {
   try {
-    const cfg = getCommunicationRuntimeConfig();
+    const cfg = await getCommunicationRuntimeConfig();
     const update = ORDER_SMS_TEXT[status];
     if (!update || !phone || !cfg.sms_order_updates_enabled || !(cfg.sms_enabled || cfg.sms_sandbox_mode)) return false;
 
@@ -132,7 +132,7 @@ function queueOrderStatusSms(order: any, status: string, phone: string): boolean
     if (status === 'shipped') {
       // Only real courier shipments; older orders may hold a generated tracking number.
       const numbers = (
-        sqlite
+        await database
           .prepare(
             `SELECT tracking_number FROM courier_shipments
              WHERE order_id = ? AND tracking_number IS NOT NULL AND status <> 'cancelled' ORDER BY created_at LIMIT 2`
@@ -141,13 +141,13 @@ function queueOrderStatusSms(order: any, status: string, phone: string): boolean
       ).map((row) => row.tracking_number);
       if (numbers.length > 0) tracking = ` Tracking: ${numbers.join(', ')}.`;
     }
-    return notificationQueueService.enqueueSmsNotification({
+    return (await notificationQueueService.enqueueSmsNotification({
       idempotencyKey: `order-sms:${orderId}:${status}`,
       category: 'order_status',
       to: phone,
       userId: order.buyer_id || null,
       message: `${PLATFORM_NAME}: Your order #${orderId} ${update}.${tracking}`,
-    }).enqueued;
+    })).enqueued;
   } catch (err) {
     console.error('Could not queue an order SMS:', scrubSensitiveText(err));
     return false;
@@ -167,13 +167,13 @@ export interface OrderNotificationDispatchResult {
  * Sends in-app bell notifications AND queues HTML/text emails for both Customer and involved Seller(s)
  * strictly when `previousStatus !== newStatus`.
  */
-export function dispatchOrderStatusNotifications(params: {
+export async function dispatchOrderStatusNotifications(params: {
   order: any;
   previousStatus: string;
   newStatus: string;
   actorRole?: 'admin' | 'seller' | 'ivr' | 'system';
   skipInApp?: boolean;
-}): OrderNotificationDispatchResult {
+}): Promise<OrderNotificationDispatchResult> {
   const { order, previousStatus, newStatus, skipInApp } = params;
   if (!order) {
     return { dispatched: false, inAppRecipients: [], emailJobsQueued: 0 };
@@ -222,7 +222,7 @@ export function dispatchOrderStatusNotifications(params: {
   let emailJobsQueued = 0;
 
   // 1. Customer In-App Notification & Email
-  const buyer = order.buyer_id ? db.findUserById(String(order.buyer_id)) : undefined;
+  const buyer = order.buyer_id ? await db.findUserById(String(order.buyer_id)) : undefined;
   const buyerName = String(buyer?.name || order.buyer_name || 'Valued Customer');
   const buyerEmail = String(buyer?.email || order.buyer_email || '').trim().toLowerCase();
 
@@ -230,7 +230,7 @@ export function dispatchOrderStatusNotifications(params: {
     const buyerType: 'info' | 'success' | 'warning' | 'error' =
       nextKey === 'cancelled' ? 'warning' : 'success';
     const buyerMsg = `Order ${cleanOrderId} (${productNamesSummary}) status updated from ${prevLabel} to ${nextLabel}. Order Date: ${orderDateStr}.`;
-    db.addUserNotification(buyer.id, buyerMsg, buyerType, `Order Status: ${nextLabel.toUpperCase()}`);
+    await db.addUserNotification(buyer.id, buyerMsg, buyerType, `Order Status: ${nextLabel.toUpperCase()}`);
     inAppRecipients.push(buyer.id);
   }
 
@@ -258,7 +258,7 @@ export function dispatchOrderStatusNotifications(params: {
     });
     const text = `Hello ${buyerName},\n\nYour order ${cleanOrderId} on ${PLATFORM_NAME} has been updated.\nProducts: ${productNamesSummary}\nPrevious Status: ${prevLabel}\nNew Status: ${nextLabel}\nOrder Date: ${orderDateStr}\n\nThank you for shopping with ${PLATFORM_NAME}.\nSupport: ${SUPPORT_EMAIL}`;
 
-    const qRes = notificationQueueService.enqueueEmailNotification({
+    const qRes = await notificationQueueService.enqueueEmailNotification({
       idempotencyKey: `order:${cleanOrderId}:${mutationStamp}:${prevKey}->${nextKey}:buyer:${buyer?.id || buyerEmail}`,
       category: 'order_status',
       to: buyerEmail,
@@ -276,12 +276,12 @@ export function dispatchOrderStatusNotifications(params: {
     if (qRes.enqueued) emailJobsQueued += 1;
   }
 
-  const smsQueued = queueOrderStatusSms(order, nextKey, String(order.buyer_phone || buyer?.phone || '').trim());
+  const smsQueued = await queueOrderStatusSms(order, nextKey, String(order.buyer_phone || buyer?.phone || '').trim());
 
   // 2. Seller(s) In-App Notification & Email
-  sellerIds.forEach((sId) => {
-    const sellerUser = db.findUserById(sId);
-    if (!sellerUser) return;
+  for (const sId of sellerIds) {
+    const sellerUser = await db.findUserById(sId);
+    if (!sellerUser) continue;
 
     const sellerProducts = items
       .filter((it) => {
@@ -299,7 +299,7 @@ export function dispatchOrderStatusNotifications(params: {
 
     if (!skipInApp) {
       const sellerMsg = `Order ${cleanOrderId} (${sellerProductText}) status updated from ${prevLabel} to ${nextLabel}. Order Date: ${orderDateStr}.`;
-      db.addUserNotification(
+      await db.addUserNotification(
         sId,
         sellerMsg,
         nextKey === 'cancelled' ? 'warning' : 'info',
@@ -333,7 +333,7 @@ export function dispatchOrderStatusNotifications(params: {
       });
       const text = `Hello ${sellerDisplayName},\n\nOrder ${cleanOrderId} (${sellerProductText}) status updated from ${prevLabel} to ${nextLabel}.\nOrder Date: ${orderDateStr}\n\nPlease review your Seller Dashboard.\nSupport: ${SUPPORT_EMAIL}`;
 
-      const qRes = notificationQueueService.enqueueEmailNotification({
+      const qRes = await notificationQueueService.enqueueEmailNotification({
         idempotencyKey: `order:${cleanOrderId}:${mutationStamp}:${prevKey}->${nextKey}:seller:${sId}`,
         category: 'order_status',
         to: sellerEmail,
@@ -350,7 +350,7 @@ export function dispatchOrderStatusNotifications(params: {
       });
       if (qRes.enqueued) emailJobsQueued += 1;
     }
-  });
+  }
 
   return {
     dispatched: inAppRecipients.length > 0 || emailJobsQueued > 0,
@@ -382,9 +382,9 @@ const ORDER_EVENT_EMAILS: Record<OrderEventKey, { subject: string; badge: string
 };
 
 /** Queues one customer email for an order event. Never throws, so it cannot block checkout or payment checks. */
-export function dispatchOrderEventEmail(order: any, event: OrderEventKey): { queued: boolean } {
+export async function dispatchOrderEventEmail(order: any, event: OrderEventKey): Promise<{ queued: boolean }> {
   try {
-    const buyer = order?.buyer_id ? db.findUserById(String(order.buyer_id)) : undefined;
+    const buyer = order?.buyer_id ? await db.findUserById(String(order.buyer_id)) : undefined;
     const to = String(buyer?.email || order?.buyer_email || '').trim().toLowerCase();
     if (!order?.id || !to) return { queued: false };
 
@@ -412,7 +412,7 @@ export function dispatchOrderEventEmail(order: any, event: OrderEventKey): { que
     `;
     // A customer can pay again after a rejection, so a payment event is unique for each transaction.
     const reference = event === 'placed' ? '' : `:${order.transaction_id || order.payment_status || ''}`;
-    const result = notificationQueueService.enqueueEmailNotification({
+    const result = await notificationQueueService.enqueueEmailNotification({
       idempotencyKey: `order-event:${orderId}:${event}${reference}`,
       category: event === 'placed' ? 'order_placed' : 'order_payment',
       to,
@@ -579,12 +579,12 @@ export function resolveSellerStatusTemplateKey(
   return null;
 }
 
-export function dispatchSellerStatusEmail(params: {
+export async function dispatchSellerStatusEmail(params: {
   seller: any;
   previousStatus?: string;
   newStatus: string;
   reason?: string;
-}): { queued: boolean; skippedDuplicate?: boolean; templateKey?: SellerStatusTemplateKey; jobId?: string } {
+}): Promise<{ queued: boolean; skippedDuplicate?: boolean; templateKey?: SellerStatusTemplateKey; jobId?: string }> {
   const { seller, previousStatus, newStatus, reason } = params;
   if (!seller) return { queued: false };
 
@@ -631,7 +631,7 @@ export function dispatchSellerStatusEmail(params: {
   });
 
   const stamp = String(seller.updated_at || new Date().toISOString());
-  const qRes = notificationQueueService.enqueueEmailNotification({
+  const qRes = await notificationQueueService.enqueueEmailNotification({
     idempotencyKey: `seller-status:${seller.id}:${stamp}:${prevNorm || 'none'}->${templateKey}`,
     category: 'seller_status',
     to: email,

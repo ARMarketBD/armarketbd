@@ -5,7 +5,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { DATA_DIR } from '../../config/paths';
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { sellerRouter } from '../../routes/sellerRoutes';
 import { adminRouter } from '../../routes/adminRoutes';
@@ -37,9 +37,9 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
   let allowedSubAdminToken = '';
 
   beforeAll(async () => {
-    initializeDatabase();
+    await initializeDatabase();
 
-    const superAdmin = db.createUser({
+    const superAdmin = await db.createUser({
       name: 'Low Stock Super Admin',
       email: `${testPrefix}_superadmin@test.local`,
       phone: '01799000001',
@@ -64,7 +64,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
       role: 'admin',
     });
 
-    const restrictedSubAdmin = db.createUser({
+    const restrictedSubAdmin = await db.createUser({
       name: 'Restricted Sub Admin',
       email: `${testPrefix}_subrestricted@test.local`,
       phone: '01799000002',
@@ -89,7 +89,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
       role: 'admin',
     });
 
-    const allowedSubAdmin = db.createUser({
+    const allowedSubAdmin = await db.createUser({
       name: 'Inventory Sub Admin',
       email: `${testPrefix}_suballowed@test.local`,
       phone: '01799000003',
@@ -114,7 +114,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
       role: 'admin',
     });
 
-    const seller = db.createUser({
+    const seller = await db.createUser({
       name: 'Tariqul Islam',
       email: `${testPrefix}_seller@test.local`,
       phone: '01799112233',
@@ -141,7 +141,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
       role: 'seller',
     });
 
-    const buyer = db.createUser({
+    const buyer = await db.createUser({
       name: 'Nusrat Jahan',
       email: `${testPrefix}_buyer@test.local`,
       phone: '01811223344',
@@ -165,7 +165,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
       role: 'buyer',
     });
 
-    const buyer2 = db.createUser({
+    const buyer2 = await db.createUser({
       name: 'Karim Ahmed',
       email: `${testPrefix}_buyer2@test.local`,
       phone: '01811223399',
@@ -216,19 +216,19 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
 
     for (const pid of createdProductIds) {
       try {
-        sqlite.prepare('DELETE FROM low_stock_notifications WHERE product_id = ?').run(pid);
-        db.deleteProductAdmin(pid);
+        await database.prepare('DELETE FROM low_stock_notifications WHERE product_id = ?').run(pid);
+        await db.deleteProductAdmin(pid);
       } catch {}
     }
     for (const oid of createdOrderIds) {
       try {
-        sqlite.prepare('DELETE FROM orders WHERE id = ?').run(oid);
+        await database.prepare('DELETE FROM orders WHERE id = ?').run(oid);
       } catch {}
     }
     for (const uid of createdUserIds) {
       try {
-        sqlite.prepare('DELETE FROM activity_logs WHERE actor_id = ?').run(uid);
-        sqlite.prepare('DELETE FROM users WHERE id = ?').run(uid);
+        await database.prepare('DELETE FROM activity_logs WHERE actor_id = ?').run(uid);
+        await database.prepare('DELETE FROM users WHERE id = ?').run(uid);
       } catch {}
     }
 
@@ -251,7 +251,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
   });
 
   it('triggers low-stock notification at stock <= 10, clears above 10, and auto-hides at 0', async () => {
-    const prod = db.createProduct({
+    const prod = await db.createProduct({
       seller_id: sellerId,
       seller_name: 'Dhaka Craft Supply',
       vendor_type: 'Retailer',
@@ -268,18 +268,18 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     createdProductIds.push(prod.id);
 
     // Stock = 11 -> NOT low stock
-    expect(db.getLowStockProductsWithSellers().some((p) => p.id === prod.id)).toBe(false);
-    let sellerUser = db.findUserById(sellerId);
+    expect((await db.getLowStockProductsWithSellers()).some((p) => p.id === prod.id)).toBe(false);
+    let sellerUser = await db.findUserById(sellerId);
     expect(
       (sellerUser?.notifications || []).some((n: any) => n.product_id === prod.id && n.category === 'low_stock')
     ).toBe(false);
 
     // Reduce stock to exact threshold boundary: 10 -> triggers low-stock alert & Admin list entry
-    const updated10 = db.updateProduct(prod.id, { stock: 10 });
+    const updated10 = await db.updateProduct(prod.id, { stock: 10 });
     expect(updated10?.stock).toBe(10);
     expect(updated10?.status).toBe('active');
 
-    const adminListAt10 = db.getLowStockProductsWithSellers();
+    const adminListAt10 = await db.getLowStockProductsWithSellers();
     const rowAt10 = adminListAt10.find((p) => p.id === prod.id);
     expect(rowAt10).toBeTruthy();
     expect(rowAt10?.seller_name).toBe('Tariqul Islam');
@@ -288,7 +288,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     expect(rowAt10?.seller_email).toBe(`${testPrefix}_seller@test.local`);
     expect(rowAt10?.notification_count).toBe(1);
 
-    sellerUser = db.findUserById(sellerId);
+    sellerUser = await db.findUserById(sellerId);
     const lowNotif = (sellerUser?.notifications || []).find(
       (n: any) => n.product_id === prod.id && n.category === 'low_stock'
     );
@@ -297,9 +297,9 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     expect(lowNotif?.read).toBe(false);
 
     // Increase stock to 12 -> clears low-stock notification immediately and removes from Admin list
-    db.updateProduct(prod.id, { stock: 12 });
-    expect(db.getLowStockProductsWithSellers().some((p) => p.id === prod.id)).toBe(false);
-    sellerUser = db.findUserById(sellerId);
+    await db.updateProduct(prod.id, { stock: 12 });
+    expect((await db.getLowStockProductsWithSellers()).some((p) => p.id === prod.id)).toBe(false);
+    sellerUser = await db.findUserById(sellerId);
     expect(
       (sellerUser?.notifications || []).some(
         (n: any) => n.product_id === prod.id && (n.category === 'low_stock' || n.category === 'out_of_stock')
@@ -307,13 +307,13 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     ).toBe(false);
 
     // Drop to 0 -> marks status 'out_of_stock', removes from Admin Low Stock list & hides from public profile/catalog
-    const updatedZero = db.updateProduct(prod.id, { stock: 0 });
+    const updatedZero = await db.updateProduct(prod.id, { stock: 0 });
     expect(updatedZero?.stock).toBe(0);
     expect(updatedZero?.status).toBe('out_of_stock');
-    expect(db.getLowStockProductsWithSellers().some((p) => p.id === prod.id)).toBe(false);
+    expect((await db.getLowStockProductsWithSellers()).some((p) => p.id === prod.id)).toBe(false);
     expect(isProductPubliclyLive(updatedZero!)).toBe(false);
 
-    const profileRes = buildPublicProfilePayload(sellerId, null);
+    const profileRes = await buildPublicProfilePayload(sellerId, null);
     expect(profileRes?.products.some((p: any) => p.id === prod.id)).toBe(false);
 
     // Restock 0 -> 8 via Seller API -> auto-live (status = 'active') + low-stock alert active
@@ -329,14 +329,14 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     const restockJson = await restockRes.json();
     expect(restockJson.product.stock).toBe(8);
     expect(restockJson.product.status).toBe('active');
-    expect(db.getLowStockProductsWithSellers().some((p) => p.id === prod.id)).toBe(true);
+    expect((await db.getLowStockProductsWithSellers()).some((p) => p.id === prod.id)).toBe(true);
 
-    const profileAfterRestock = buildPublicProfilePayload(sellerId, null);
+    const profileAfterRestock = await buildPublicProfilePayload(sellerId, null);
     expect(profileAfterRestock?.products.some((p: any) => p.id === prod.id)).toBe(true);
   });
 
   it('deducts stock atomically during checkout, triggers low-stock at <=10, auto-hides at 0, and restores auto-live on cancellation/return', async () => {
-    const prod = db.createProduct({
+    const prod = await db.createProduct({
       seller_id: sellerId,
       seller_name: 'Dhaka Craft Supply',
       vendor_type: 'Retailer',
@@ -376,7 +376,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     expect(afterCheckout1?.stock).toBe(8);
     expect(afterCheckout1?.status).toBe('active');
 
-    const sellerUser = db.findUserById(sellerId);
+    const sellerUser = await db.findUserById(sellerId);
     expect(
       (sellerUser?.notifications || []).some(
         (n: any) => n.product_id === prod.id && n.category === 'low_stock' && n.current_stock === 8
@@ -434,7 +434,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     expect(checkout3Json.code).toBe('OUT_OF_STOCK');
 
     // Cancel order #2 (8 units) -> restores stock 0 -> 8 and automatically restores status = 'active' (Auto-Live!)
-    db.updateOrderStatus(order2Data.order.id, 'cancelled');
+    await db.updateOrderStatus(order2Data.order.id, 'cancelled');
     const afterCancelOrder2 = db.getAllProducts().find((p) => p.id === prod.id);
     expect(afterCancelOrder2?.stock).toBe(8);
     expect(afterCancelOrder2?.status).toBe('active');
@@ -444,15 +444,15 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     expect(publicAfterRestoreJson.products.some((p: any) => p.id === prod.id)).toBe(true);
 
     // Return order #1 (6 units) -> restores stock 8 -> 14 and clears low stock alert!
-    db.updateOrderStatus(order1Data.order.id, 'returned');
+    await db.updateOrderStatus(order1Data.order.id, 'returned');
     const afterReturnOrder1 = db.getAllProducts().find((p) => p.id === prod.id);
     expect(afterReturnOrder1?.stock).toBe(14);
     expect(afterReturnOrder1?.status).toBe('active');
-    expect(db.getLowStockProductsWithSellers().some((p) => p.id === prod.id)).toBe(false);
+    expect((await db.getLowStockProductsWithSellers()).some((p) => p.id === prod.id)).toBe(false);
   });
 
   it('prevents overselling under concurrent order requests using immediate transactions', async () => {
-    const raceProd = db.createProduct({
+    const raceProd = await db.createProduct({
       seller_id: sellerId,
       seller_name: 'Dhaka Craft Supply',
       vendor_type: 'Retailer',
@@ -516,7 +516,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
   });
 
   it('enforces Admin RBAC and supports manual Send Notification without duplicating stacked alerts', async () => {
-    const lowProd = db.createProduct({
+    const lowProd = await db.createProduct({
       seller_id: sellerId,
       seller_name: 'Dhaka Craft Supply',
       vendor_type: 'Retailer',
@@ -578,7 +578,7 @@ describe('Low Stock Alert, Manual Admin Notify, Out-of-Stock Auto-Hide & Restock
     expect(statsJson.lowStockProducts).toBeGreaterThanOrEqual(1);
 
     // 5. Once seller restocks above 10 via Admin or Seller, manual notify returns 400
-    db.updateProduct(lowProd.id, { stock: 25 });
+    await db.updateProduct(lowProd.id, { stock: 25 });
     const postRestockNotifyRes = await fetch(`${baseUrl}/api/admin/products/${lowProd.id}/low-stock-notify`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${adminToken}` },

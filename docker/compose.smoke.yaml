@@ -1,0 +1,7 @@
+# Used by docker/smoke-test.sh on top of compose.yaml.
+services:
+  app:
+    environment:
+      APP_ENV: production
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}

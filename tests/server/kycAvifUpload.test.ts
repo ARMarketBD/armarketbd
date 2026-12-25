@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import {
   KYC_DEFAULT_QUALITY,
@@ -26,11 +26,11 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
   const createdVaultDirs: string[] = [];
   const createdFiles: string[] = [];
 
-  afterEach(() => {
+  afterEach(async () => {
     for (const id of createdDocIds.splice(0, createdDocIds.length)) {
       try {
-        sqlite.prepare('DELETE FROM kyc_jobs WHERE doc_id = ?').run(id);
-        sqlite.prepare('DELETE FROM kyc_documents WHERE id = ?').run(id);
+        await database.prepare('DELETE FROM kyc_jobs WHERE doc_id = ?').run(id);
+        await database.prepare('DELETE FROM kyc_documents WHERE id = ?').run(id);
       } catch {
         // ignore cleanup
       }
@@ -222,7 +222,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
       createdVaultDirs.push(path.dirname(resolvePrivateKycPath(readyDoc.avif_path)!));
     }
 
-    const doc = getKycDocumentById(queued.docId)!;
+    const doc = (await getKycDocumentById(queued.docId))!;
 
     expect(canUserAccessKycDocument({ id: 'adm1', role: 'admin', admin_type: 'super_admin' } as any, doc)).toBe(true);
     expect(canUserAccessKycDocument({ id: 'adm2', role: 'admin', admin_type: 'general_admin' } as any, doc)).toBe(true);
@@ -262,7 +262,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
     createdFiles.push(legacyAbsPath);
 
     // Dedicated account: a fresh checkout has no users, because storage/data is not tracked in git.
-    const testSeller = db.createUser({
+    const testSeller = await db.createUser({
       name: 'KYC Migration Test Seller',
       email: `kyc_migration_${Date.now()}@test.local`,
       phone: '01788000104',
@@ -284,7 +284,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
     const originalStatus = testSeller.seller_status;
 
     try {
-      db.updateUserKycPaths(testSeller.id, {
+      await db.updateUserKycPaths(testSeller.id, {
         nid_front_url: legacyUrl,
       });
 
@@ -300,7 +300,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
 
       const docId = migratedVal.split('/')[4];
       createdDocIds.push(docId);
-      const doc = getKycDocumentById(docId);
+      const doc = await getKycDocumentById(docId);
       expect(doc?.status).toBe('ready');
       if (doc?.avif_path) {
         const avifAbs = resolvePrivateKycPath(doc.avif_path)!;
@@ -308,7 +308,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
         createdVaultDirs.push(path.dirname(avifAbs));
       }
     } finally {
-      db.deleteUser(testSeller.id);
+      await db.deleteUser(testSeller.id);
     }
   });
 
@@ -349,7 +349,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
         is_banned: false,
         account_active: true,
       };
-      const seller = db.createUser({
+      const seller = await db.createUser({
         ...baseUser,
         name: 'KYC HTTP Test Seller',
         email: `${testPrefix}_seller@test.local`,
@@ -359,7 +359,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
         business_type: 'Retailer',
       });
       createdUserIds.push(seller.id);
-      const admin = db.createUser({
+      const admin = await db.createUser({
         ...baseUser,
         name: 'KYC HTTP Test Admin',
         email: `${testPrefix}_admin@test.local`,
@@ -369,7 +369,7 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
         permissions: ['all'],
       });
       createdUserIds.push(admin.id);
-      const buyer = db.createUser({
+      const buyer = await db.createUser({
         ...baseUser,
         name: 'KYC HTTP Test Buyer',
         email: `${testPrefix}_buyer@test.local`,
@@ -431,14 +431,14 @@ describe('KYC Verification Automatic Private Image Optimization System', () => {
       const thumbMeta = await sharp(thumbBuf).metadata();
       expect(thumbMeta.width).toBe(400);
 
-      const readyDoc = getKycDocumentById(upJson.docId);
+      const readyDoc = await getKycDocumentById(upJson.docId);
       if (readyDoc?.avif_path) {
         createdVaultDirs.push(path.dirname(resolvePrivateKycPath(readyDoc.avif_path)!));
       }
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       for (const id of createdUserIds) {
-        db.deleteUser(id);
+        await db.deleteUser(id);
       }
     }
   });

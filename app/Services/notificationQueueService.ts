@@ -1,5 +1,6 @@
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
+import { DatabaseError } from '../../database/errors';
 import { NOTIFICATION_QUEUE_ENABLED } from '../../config/app';
 import { emailService } from './emailService';
 import { smsService } from './smsService';
@@ -32,7 +33,7 @@ export const notificationQueueService = {
   /**
    * Enqueues an Email notification with idempotency protection so duplicate events never spam recipients.
    */
-  enqueueEmailNotification(input: {
+  async enqueueEmailNotification(input: {
     idempotencyKey: string;
     category: string;
     to: string;
@@ -42,7 +43,7 @@ export const notificationQueueService = {
     text?: string;
     maxAttempts?: number;
     metadata?: Record<string, unknown>;
-  }): { enqueued: boolean; jobId?: string } {
+  }): Promise<{ enqueued: boolean; jobId?: string }> {
     const cleanTo = String(input.to || '').trim().toLowerCase();
     if (!cleanTo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTo)) {
       return { enqueued: false };
@@ -57,7 +58,7 @@ export const notificationQueueService = {
       metadata: input.metadata || {},
     });
 
-    const result = sqlite
+    const result = await database
       .prepare(
         `INSERT OR IGNORE INTO notification_jobs (
           id, idempotency_key, channel, category, recipient_address, recipient_user_id,
@@ -84,9 +85,11 @@ export const notificationQueueService = {
     }
 
     if (NOTIFICATION_QUEUE_ENABLED && process.env.VITEST !== 'true') {
-      setImmediate(() => {
-        this.processPendingJobs(5).catch((err) => {
-          console.error('[NotificationQueue] Immediate flush error:', err);
+      database.afterCommit(() => {
+        setImmediate(() => {
+          this.processPendingJobs(5).catch((err) => {
+            console.error('[NotificationQueue] Immediate flush error:', err);
+          });
         });
       });
     }
@@ -94,14 +97,14 @@ export const notificationQueueService = {
     return { enqueued: true, jobId: id };
   },
 
-  enqueueSmsNotification(input: {
+  async enqueueSmsNotification(input: {
     idempotencyKey: string;
     category: string;
     to: string;
     userId?: string | null;
     message: string;
     maxAttempts?: number;
-  }): { enqueued: boolean; jobId?: string } {
+  }): Promise<{ enqueued: boolean; jobId?: string }> {
     const cleanTo = String(input.to || '').trim();
     if (!cleanTo) return { enqueued: false };
 
@@ -110,7 +113,7 @@ export const notificationQueueService = {
     const maxAttempts = Math.max(1, Math.min(5, Number(input.maxAttempts || 3)));
     const payloadJson = JSON.stringify({ message: input.message });
 
-    const result = sqlite
+    const result = await database
       .prepare(
         `INSERT OR IGNORE INTO notification_jobs (
           id, idempotency_key, channel, category, recipient_address, recipient_user_id,
@@ -148,7 +151,7 @@ export const notificationQueueService = {
       const nowIso = new Date().toISOString();
       let dueJobs: NotificationJobRecord[] = [];
       try {
-        dueJobs = sqlite
+        dueJobs = await database
           .prepare(
             forceDueCheck
               ? `SELECT * FROM notification_jobs
@@ -160,16 +163,15 @@ export const notificationQueueService = {
           )
           .all(...(forceDueCheck ? [nowIso, limit] : [limit])) as unknown as NotificationJobRecord[];
       } catch (queryErr: any) {
-        const queryMsg = String(queryErr?.message || '');
-        if (queryMsg.includes('file is not a database') || queryErr?.code === 'ERR_SQLITE_ERROR') {
-          console.warn('[NotificationQueue] Transient database lock/format warning, skipping tick:', queryMsg);
+        if (queryErr instanceof DatabaseError) {
+          console.warn('[NotificationQueue] The database is not available, skipping this run:', queryErr.message);
           return { processed: 0, sent: 0, failed: 0 };
         }
         throw queryErr;
       }
 
       for (const job of dueJobs) {
-        const claim = sqlite
+        const claim = await database
           .prepare(
             `UPDATE notification_jobs
              SET status = 'processing', updated_at = ?
@@ -211,7 +213,7 @@ export const notificationQueueService = {
 
         const finishNow = new Date().toISOString();
         if (dispatchResult.success) {
-          sqlite
+          await database
             .prepare(
               `UPDATE notification_jobs
                SET status = 'sent', attempts = ?, last_error = NULL, updated_at = ?
@@ -227,7 +229,7 @@ export const notificationQueueService = {
           const nextRunIso = new Date(Date.now() + delayMs).toISOString();
           const nextStatus = isPermanent ? 'permanent_failure' : 'failed';
 
-          sqlite
+          await database
             .prepare(
               `UPDATE notification_jobs
                SET status = ?, attempts = ?, next_run_at = ?, last_error = ?, updated_at = ?
@@ -236,7 +238,7 @@ export const notificationQueueService = {
             .run(nextStatus, nextAttempts, nextRunIso, dispatchResult.error || 'Delivery failed', finishNow, job.id);
 
           if (isPermanent) {
-            recordCommunicationLog({
+            await recordCommunicationLog({
               channel: job.channel,
               category: job.category,
               provider: dispatchResult.provider || 'queue',
@@ -259,14 +261,14 @@ export const notificationQueueService = {
     return { processed, sent, failed };
   },
 
-  listJobs(limit = 50): NotificationJobRecord[] {
-    return sqlite
+  async listJobs(limit = 50): Promise<NotificationJobRecord[]> {
+    return await database
       .prepare('SELECT * FROM notification_jobs ORDER BY created_at DESC LIMIT ?')
       .all(limit) as unknown as NotificationJobRecord[];
   },
 
-  getJobStats(): { pending: number; failed: number; permanent_failure: number; sent: number } {
-    const rows = sqlite
+  async getJobStats(): Promise<{ pending: number; failed: number; permanent_failure: number; sent: number }> {
+    const rows = await database
       .prepare('SELECT status, COUNT(*) AS cnt FROM notification_jobs GROUP BY status')
       .all() as Array<{ status: string; cnt: number }>;
     const counts = { pending: 0, failed: 0, permanent_failure: 0, sent: 0 };

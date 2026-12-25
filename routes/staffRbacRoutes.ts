@@ -125,13 +125,13 @@ function sendStaffError(res: Response, err: any, fallback: string) {
   res.status(500).json({ success: false, error: err?.message || fallback });
 }
 
-function assertPermission(
+async function assertPermission(
   req: Request,
   res: Response,
   moduleKey: 'role-permission' | 'admin-management',
   action: 'view' | 'create' | 'edit' | 'delete'
-): boolean {
-  const actor = hydrateUserEffectiveAccess(req.user);
+): Promise<boolean> {
+  const actor = await hydrateUserEffectiveAccess(req.user);
   if (!actor || !hasModuleActionPermission(actor, moduleKey, action)) {
     res.status(403).json({
       success: false,
@@ -163,9 +163,9 @@ staffRbacRouter.get('/rbac/catalog', (_req: Request, res: Response) => {
 // ROLES & PERMISSIONS CRUD ROUTES
 // ============================================================================
 
-staffRbacRouter.get('/roles', (req: Request, res: Response) => {
+staffRbacRouter.get('/roles', async (req: Request, res: Response) => {
   try {
-    const actor = hydrateUserEffectiveAccess(req.user);
+    const actor = await hydrateUserEffectiveAccess(req.user);
     const canViewRoles =
       hasModuleActionPermission(actor, 'role-permission', 'view') ||
       hasModuleActionPermission(actor, 'admin-management', 'view');
@@ -177,17 +177,17 @@ staffRbacRouter.get('/roles', (req: Request, res: Response) => {
       });
       return;
     }
-    const roles = listRbacRoles();
+    const roles = await listRbacRoles();
     res.json({ success: true, roles });
   } catch (err) {
     sendStaffError(res, err, 'Failed to load roles.');
   }
 });
 
-staffRbacRouter.post('/roles', (req: Request, res: Response) => {
+staffRbacRouter.post('/roles', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'role-permission', 'create')) return;
-    const created = createRbacRole({
+    if (!await assertPermission(req, res, 'role-permission', 'create')) return;
+    const created = await createRbacRole({
       name: req.body?.name,
       description: req.body?.description,
       permissions: req.body?.permissions || [],
@@ -204,10 +204,10 @@ staffRbacRouter.post('/roles', (req: Request, res: Response) => {
   }
 });
 
-staffRbacRouter.put('/roles/:id', (req: Request, res: Response) => {
+staffRbacRouter.put('/roles/:id', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'role-permission', 'edit')) return;
-    const updated = updateRbacRole({
+    if (!await assertPermission(req, res, 'role-permission', 'edit')) return;
+    const updated = await updateRbacRole({
       roleId: req.params.id,
       name: req.body?.name,
       description: req.body?.description,
@@ -225,10 +225,10 @@ staffRbacRouter.put('/roles/:id', (req: Request, res: Response) => {
   }
 });
 
-staffRbacRouter.post('/roles/:id/duplicate', (req: Request, res: Response) => {
+staffRbacRouter.post('/roles/:id/duplicate', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'role-permission', 'create')) return;
-    const duplicated = duplicateRbacRole({
+    if (!await assertPermission(req, res, 'role-permission', 'create')) return;
+    const duplicated = await duplicateRbacRole({
       roleId: req.params.id,
       newName: req.body?.name,
       actor: req.user!,
@@ -244,10 +244,10 @@ staffRbacRouter.post('/roles/:id/duplicate', (req: Request, res: Response) => {
   }
 });
 
-staffRbacRouter.delete('/roles/:id', (req: Request, res: Response) => {
+staffRbacRouter.delete('/roles/:id', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'role-permission', 'delete')) return;
-    deleteRbacRole({
+    if (!await assertPermission(req, res, 'role-permission', 'delete')) return;
+    await deleteRbacRole({
       roleId: req.params.id,
       actor: req.user!,
       ipAddress: getClientIp(req),
@@ -262,9 +262,9 @@ staffRbacRouter.delete('/roles/:id', (req: Request, res: Response) => {
 // STAFF MANAGEMENT ROUTES
 // ============================================================================
 
-staffRbacRouter.get('/staff/audit-logs', (req: Request, res: Response) => {
+staffRbacRouter.get('/staff/audit-logs', async (req: Request, res: Response) => {
   try {
-    const actor = hydrateUserEffectiveAccess(req.user);
+    const actor = await hydrateUserEffectiveAccess(req.user);
     const canView =
       hasModuleActionPermission(actor, 'admin-management', 'view') ||
       hasModuleActionPermission(actor, 'role-permission', 'view');
@@ -280,18 +280,18 @@ staffRbacRouter.get('/staff/audit-logs', (req: Request, res: Response) => {
     const targetUserId = req.query.targetUserId ? String(req.query.targetUserId) : undefined;
     const actionType = req.query.actionType ? String(req.query.actionType) : undefined;
     const limit = req.query.limit ? Number(req.query.limit) : 100;
-    const logs = listEmployeeAuditLogs({ targetUserId, actionType, limit });
+    const logs = await listEmployeeAuditLogs({ targetUserId, actionType, limit });
     res.json({ success: true, logs });
   } catch (err) {
     sendStaffError(res, err, 'Failed to load staff audit logs.');
   }
 });
 
-staffRbacRouter.get('/staff', (req: Request, res: Response) => {
+staffRbacRouter.get('/staff', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'admin-management', 'view')) return;
-    const staff = listAllStaffMembers();
-    const roles = listRbacRoles();
+    if (!await assertPermission(req, res, 'admin-management', 'view')) return;
+    const staff = await listAllStaffMembers();
+    const roles = await listRbacRoles();
     res.json({
       success: true,
       staff,
@@ -304,7 +304,7 @@ staffRbacRouter.get('/staff', (req: Request, res: Response) => {
 
 staffRbacRouter.post('/staff', handleStaffMultipart, async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'admin-management', 'create')) return;
+    if (!await assertPermission(req, res, 'admin-management', 'create')) return;
     const files = (req.files || {}) as Record<string, Express.Multer.File[]>;
     const created = await createEmployeeAccount({
       name: req.body?.name,
@@ -341,7 +341,7 @@ staffRbacRouter.post('/staff', handleStaffMultipart, async (req: Request, res: R
 
 staffRbacRouter.put('/staff/:id', handleStaffMultipart, async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'admin-management', 'edit')) return;
+    if (!await assertPermission(req, res, 'admin-management', 'edit')) return;
     const files = (req.files || {}) as Record<string, Express.Multer.File[]>;
     const roleRaw = req.body?.role_id !== undefined ? req.body.role_id : req.body?.roleId;
     const updated = await updateEmployeeAccount({
@@ -377,13 +377,13 @@ staffRbacRouter.put('/staff/:id', handleStaffMultipart, async (req: Request, res
   }
 });
 
-staffRbacRouter.post('/staff/:id/suspend', (req: Request, res: Response) => {
+staffRbacRouter.post('/staff/:id/suspend', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'admin-management', 'edit')) return;
+    if (!await assertPermission(req, res, 'admin-management', 'edit')) return;
     const durationPreset = String(req.body?.duration_preset || req.body?.durationPreset || '').trim();
     const customUntilIso = req.body?.custom_until || req.body?.customUntilIso;
     const reason = String(req.body?.reason || '').trim();
-    const updated = suspendEmployeeAccount({
+    const updated = await suspendEmployeeAccount({
       targetUserId: req.params.id,
       durationPreset,
       customUntilIso,
@@ -401,10 +401,10 @@ staffRbacRouter.post('/staff/:id/suspend', (req: Request, res: Response) => {
   }
 });
 
-staffRbacRouter.post('/staff/:id/unsuspend', (req: Request, res: Response) => {
+staffRbacRouter.post('/staff/:id/unsuspend', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'admin-management', 'edit')) return;
-    const updated = unsuspendEmployeeAccount({
+    if (!await assertPermission(req, res, 'admin-management', 'edit')) return;
+    const updated = await unsuspendEmployeeAccount({
       targetUserId: req.params.id,
       actor: req.user!,
       ipAddress: getClientIp(req),
@@ -419,11 +419,11 @@ staffRbacRouter.post('/staff/:id/unsuspend', (req: Request, res: Response) => {
   }
 });
 
-staffRbacRouter.post('/staff/:id/ban', (req: Request, res: Response) => {
+staffRbacRouter.post('/staff/:id/ban', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'admin-management', 'edit')) return;
+    if (!await assertPermission(req, res, 'admin-management', 'edit')) return;
     const reason = String(req.body?.reason || '').trim();
-    const updated = banEmployeeAccount({
+    const updated = await banEmployeeAccount({
       targetUserId: req.params.id,
       reason,
       actor: req.user!,
@@ -439,10 +439,10 @@ staffRbacRouter.post('/staff/:id/ban', (req: Request, res: Response) => {
   }
 });
 
-staffRbacRouter.post('/staff/:id/unban', (req: Request, res: Response) => {
+staffRbacRouter.post('/staff/:id/unban', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'admin-management', 'edit')) return;
-    const updated = unbanEmployeeAccount({
+    if (!await assertPermission(req, res, 'admin-management', 'edit')) return;
+    const updated = await unbanEmployeeAccount({
       targetUserId: req.params.id,
       actor: req.user!,
       ipAddress: getClientIp(req),
@@ -457,10 +457,10 @@ staffRbacRouter.post('/staff/:id/unban', (req: Request, res: Response) => {
   }
 });
 
-staffRbacRouter.delete('/staff/:id', (req: Request, res: Response) => {
+staffRbacRouter.delete('/staff/:id', async (req: Request, res: Response) => {
   try {
-    if (!assertPermission(req, res, 'admin-management', 'delete')) return;
-    const result = permanentlyDeleteEmployeeAccount({
+    if (!await assertPermission(req, res, 'admin-management', 'delete')) return;
+    const result = await permanentlyDeleteEmployeeAccount({
       targetUserId: req.params.id,
       actor: req.user!,
       ipAddress: getClientIp(req),
@@ -475,7 +475,7 @@ staffRbacRouter.delete('/staff/:id', (req: Request, res: Response) => {
   }
 });
 
-staffRbacRouter.get('/staff/:id/document/:docType', (req: Request, res: Response) => {
+staffRbacRouter.get('/staff/:id/document/:docType', async (req: Request, res: Response) => {
   try {
     const targetUserId = String(req.params.id || '').trim();
     const docType = String(req.params.docType || '').trim() as StaffDocumentType;
@@ -484,7 +484,7 @@ staffRbacRouter.get('/staff/:id/document/:docType', (req: Request, res: Response
       return;
     }
 
-    if (!canUserAccessStaffDocument(req.user, targetUserId)) {
+    if (!await canUserAccessStaffDocument(req.user, targetUserId)) {
       res.status(403).json({
         success: false,
         error: 'Access Denied: You are not authorized to view this private staff document.',
@@ -493,7 +493,7 @@ staffRbacRouter.get('/staff/:id/document/:docType', (req: Request, res: Response
       return;
     }
 
-    const doc = getStaffDocumentRecord(targetUserId, docType);
+    const doc = await getStaffDocumentRecord(targetUserId, docType);
     if (!doc) {
       res.status(404).json({ success: false, error: 'Document not found.' });
       return;

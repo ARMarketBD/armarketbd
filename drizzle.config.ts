@@ -1,19 +1,44 @@
 import 'dotenv/config';
 import { defineConfig } from 'drizzle-kit';
-import { resolveActiveConnection } from './database/connection';
+import { resolveConnection } from './database/connection';
 
-// Follows DB_CONNECTION / DB_DATABASE / DB_URL (see config/database.ts).
-// mysql and pgsql are rejected by resolveActiveConnection() until their schema and migrations exist.
-const connection = resolveActiveConnection();
-if (connection.driver !== 'sqlite') {
-  throw new Error('Unreachable: only the sqlite driver is implemented.');
-}
+const connection = resolveConnection();
 
-export default defineConfig({
-  schema: './app/Models/schema.ts',
-  out: './database/migrations',
-  dialect: 'sqlite',
-  dbCredentials: {
-    url: `file:${connection.database}`,
-  },
-});
+const config = connection.driver === 'sqlite'
+  ? defineConfig({
+      schema: './app/Models/schema.ts',
+      out: './database/migrations/sqlite',
+      dialect: 'sqlite',
+      dbCredentials: { url: `file:${connection.database}` },
+    })
+  : connection.driver === 'pgsql'
+    ? defineConfig({
+        schema: './app/Models/schema.pg.ts',
+        out: './database/migrations/pgsql',
+        dialect: 'postgresql',
+        dbCredentials: {
+          host: connection.host,
+          port: connection.port,
+          user: connection.username,
+          password: connection.password,
+          database: connection.database,
+          ssl: connection.ssl,
+        },
+      })
+    : defineConfig({
+        schema: './app/Models/schema.mysql.ts',
+        out: './database/migrations/mysql',
+        dialect: 'mysql',
+        dbCredentials: {
+          host: connection.host,
+          port: connection.port,
+          user: connection.username,
+          password: connection.password,
+          database: connection.database,
+          ssl: connection.ssl
+            ? { rejectUnauthorized: process.env.DB_SSL_VERIFY !== 'false' }
+            : undefined,
+        },
+      });
+
+export default config;

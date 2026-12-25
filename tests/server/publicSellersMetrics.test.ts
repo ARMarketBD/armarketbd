@@ -80,8 +80,8 @@ describe('Public Sellers Real Metrics Service & /api/sellers/public', () => {
 
   beforeAll(async () => {
     const app = express();
-    app.get('/api/sellers/public', (_req, res) => {
-      res.json({ success: true, sellers: buildPublicSellersDirectory() });
+    app.get('/api/sellers/public', async (_req, res) => {
+      res.json({ success: true, sellers: await buildPublicSellersDirectory() });
     });
 
     await new Promise<void>((resolve) => {

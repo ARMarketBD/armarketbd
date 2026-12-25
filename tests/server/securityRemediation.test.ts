@@ -4,7 +4,7 @@ import { isSafeSvgBuffer, prepareUploadedImage } from '../../app/Services/imageO
 import { sanitizeBlogDisplayHtml } from '../../src/utils/seo';
 
 describe('OWASP security remediation regressions', () => {
-  it('does not accept client identity or admin headers as authentication', () => {
+  it('does not accept client identity or admin headers as authentication', async () => {
     for (const headers of [
       { 'x-user-id': 'usr_armarket_super_admin' },
       { 'x-customer-id': 'CUST-10001' },
@@ -24,7 +24,7 @@ describe('OWASP security remediation regressions', () => {
       const res: any = { status, json };
       const next = vi.fn();
 
-      authenticate(req, res, next);
+      await authenticate(req, res, next);
 
       expect(status).toHaveBeenCalledWith(401);
       expect(next).not.toHaveBeenCalled();

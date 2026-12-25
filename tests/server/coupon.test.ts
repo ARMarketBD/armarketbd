@@ -9,26 +9,26 @@ describe('Backend Coupon System Overhaul Tests', () => {
     return c;
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     // Clean any pre-existing active first-order coupon from tests before running isolated assertions
     for (const c of db.getAllCoupons()) {
       if (c.firstOrderOnly && c.status === 'active') {
-        db.deleteCoupon(c.id);
+        await db.deleteCoupon(c.id);
       }
     }
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     while (createdCouponIds.length > 0) {
       const id = createdCouponIds.pop();
-      if (id) db.deleteCoupon(id);
+      if (id) await db.deleteCoupon(id);
     }
   });
 
-  it('1. Enforces perUserLimit=1, removes giftable logic, clears dates and prevents calendar expiry for First Order Only coupons', () => {
+  it('1. Enforces perUserLimit=1, removes giftable logic, clears dates and prevents calendar expiry for First Order Only coupons', async () => {
     const code = `FIRST_ORDER_${Date.now()}`;
     const created = trackCoupon(
-      db.createCoupon({
+      await db.createCoupon({
         code,
         discountType: 'percentage',
         value: 20,
@@ -58,10 +58,10 @@ describe('Backend Coupon System Overhaul Tests', () => {
     expect(fetched?.promoteBannerPopup).toBe(false);
   });
 
-  it('2. Blocks pre-coupon accounts from First Order Only coupons while allowing post-coupon new accounts', () => {
+  it('2. Blocks pre-coupon accounts from First Order Only coupons while allowing post-coupon new accounts', async () => {
     const couponCode = `NEW_ONLY_${Date.now()}`;
     const coupon = trackCoupon(
-      db.createCoupon({
+      await db.createCoupon({
         code: couponCode,
         discountType: 'fixed',
         value: 150,
@@ -105,10 +105,10 @@ describe('Backend Coupon System Overhaul Tests', () => {
     expect(postResult.discountAmount).toBe(150);
   });
 
-  it('3. Blocks expired Offer Validity Window for First Order Only coupons', () => {
+  it('3. Blocks expired Offer Validity Window for First Order Only coupons', async () => {
     const couponCode = `WINDOW_${Date.now()}`;
     const coupon = trackCoupon(
-      db.createCoupon({
+      await db.createCoupon({
         code: couponCode,
         discountType: 'percentage',
         value: 15,
@@ -126,13 +126,13 @@ describe('Backend Coupon System Overhaul Tests', () => {
     const all = db.getAllCoupons();
     const target = all.find((c) => c.id === coupon.id);
     if (target) {
-      db.updateCoupon(coupon.id, { popup_deadline_hours: 1, popupDeadlineHours: 1 });
+      await db.updateCoupon(coupon.id, { popup_deadline_hours: 1, popupDeadlineHours: 1 });
     }
-    db.deleteCoupon(coupon.id);
+    await db.deleteCoupon(coupon.id);
 
     const coupon2Code = `WIN_EXP_${Date.now()}`;
     const c2 = trackCoupon(
-      db.createCoupon({
+      await db.createCoupon({
         code: coupon2Code,
         discountType: 'percentage',
         value: 10,
@@ -144,10 +144,10 @@ describe('Backend Coupon System Overhaul Tests', () => {
     expect(c2.popupDeadlineHours).toBe(2);
   });
 
-  it('4. Enforces max 1 redemption per account across all orders and rejects mixed-category carts', () => {
+  it('4. Enforces max 1 redemption per account across all orders and rejects mixed-category carts', async () => {
     const code = `ELECTRO_${Date.now()}`;
     trackCoupon(
-      db.createCoupon({
+      await db.createCoupon({
         code,
         discountType: 'percentage',
         value: 10,
@@ -194,7 +194,7 @@ describe('Backend Coupon System Overhaul Tests', () => {
     expect(pureCheck.valid).toBe(true);
     expect(pureCheck.discountAmount).toBe(100);
 
-    db.createOrder({
+    await db.createOrder({
       buyer_id: buyerId,
       buyer_customer_id: buyerUser.customer_id,
       buyer_phone: buyerPhone,
@@ -216,9 +216,9 @@ describe('Backend Coupon System Overhaul Tests', () => {
     expect(secondUseCheck.code).toBe('COUPON_ALREADY_USED');
   });
 
-  it('5. Enforces Single Active First Order Only rule and unlocks when disabled or deactivated', () => {
+  it('5. Enforces Single Active First Order Only rule and unlocks when disabled or deactivated', async () => {
     const firstActive = trackCoupon(
-      db.createCoupon({
+      await db.createCoupon({
         code: `FO_ACTIVE_${Date.now()}`,
         discountType: 'fixed',
         value: 100,
@@ -229,8 +229,8 @@ describe('Backend Coupon System Overhaul Tests', () => {
     );
 
     // 1. Creating a second active First Order Only coupon is blocked
-    expect(() =>
-      db.createCoupon({
+    await expect(async () =>
+      await db.createCoupon({
         code: `FO_SECOND_${Date.now()}`,
         discountType: 'fixed',
         value: 50,
@@ -238,11 +238,11 @@ describe('Backend Coupon System Overhaul Tests', () => {
         popupDeadlineHours: 24,
         status: 'active',
       })
-    ).toThrow(/already has First Order Only enabled/i);
+    ).rejects.toThrow(/already has First Order Only enabled/i);
 
     // 2. Updating a regular active coupon to enable First Order Only is blocked
     const regularCoupon = trackCoupon(
-      db.createCoupon({
+      await db.createCoupon({
         code: `REG_${Date.now()}`,
         discountType: 'percentage',
         value: 10,
@@ -250,13 +250,13 @@ describe('Backend Coupon System Overhaul Tests', () => {
         status: 'active',
       })
     );
-    expect(() =>
-      db.updateCoupon(regularCoupon.id, { firstOrderOnly: true, first_order_only: true })
-    ).toThrow(/already has First Order Only enabled/i);
+    await expect(async () =>
+      await db.updateCoupon(regularCoupon.id, { firstOrderOnly: true, first_order_only: true })
+    ).rejects.toThrow(/already has First Order Only enabled/i);
 
     // 3. Inactive First Order Only coupon cannot be activated while another is active
     const inactiveFirstOrder = trackCoupon(
-      db.createCoupon({
+      await db.createCoupon({
         code: `FO_INACT_${Date.now()}`,
         discountType: 'fixed',
         value: 75,
@@ -265,21 +265,21 @@ describe('Backend Coupon System Overhaul Tests', () => {
         status: 'inactive',
       })
     );
-    expect(() => db.toggleCouponStatus(inactiveFirstOrder.id)).toThrow(/already has First Order Only enabled/i);
+    await expect(async () => await db.toggleCouponStatus(inactiveFirstOrder.id)).rejects.toThrow(/already has First Order Only enabled/i);
 
     // 4. Setting the active coupon to Inactive unlocks activating the other First Order Only coupon
-    const deactivated = db.toggleCouponStatus(firstActive.id);
+    const deactivated = await db.toggleCouponStatus(firstActive.id);
     expect(deactivated?.status).toBe('inactive');
 
-    const activatedOther = db.toggleCouponStatus(inactiveFirstOrder.id);
+    const activatedOther = await db.toggleCouponStatus(inactiveFirstOrder.id);
     expect(activatedOther?.status).toBe('active');
 
     // 5. While inactiveFirstOrder is active, firstActive cannot be re-activated
-    expect(() => db.toggleCouponStatus(firstActive.id)).toThrow(/already has First Order Only enabled/i);
+    await expect(async () => await db.toggleCouponStatus(firstActive.id)).rejects.toThrow(/already has First Order Only enabled/i);
 
     // 6. Turning First Order Only OFF on inactiveFirstOrder unlocks enabling First Order Only on regularCoupon
-    db.updateCoupon(inactiveFirstOrder.id, { firstOrderOnly: false, first_order_only: false });
-    const unlockedRegular = db.updateCoupon(regularCoupon.id, { firstOrderOnly: true, first_order_only: true });
+    await db.updateCoupon(inactiveFirstOrder.id, { firstOrderOnly: false, first_order_only: false });
+    const unlockedRegular = await db.updateCoupon(regularCoupon.id, { firstOrderOnly: true, first_order_only: true });
     expect(unlockedRegular?.firstOrderOnly).toBe(true);
   });
 });

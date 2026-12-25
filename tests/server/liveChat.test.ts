@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import { WebSocket } from 'ws';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db, User } from '../../app/Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { liveChatService, getEligibleChatStaff, canStaffAccessSession } from '../../app/Services/liveChatService';
 import { attachChatWebSocketServer, signChatWsToken } from '../../app/Services/chatWebSocketHub';
 import { tokenService } from '../../app/Services/tokenService';
@@ -43,7 +43,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
   const createdSessionIds: string[] = [];
   const createdFaqIds: string[] = [];
 
-  let originalSettings: ReturnType<typeof liveChatService.getSettings>;
+  let originalSettings: Awaited<ReturnType<typeof liveChatService.getSettings>>;
   let superAdmin: User;
   let chatEmployee: User;
   let otherEmployee: User;
@@ -58,9 +58,9 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
   let wsBaseUrl = '';
 
   beforeAll(async () => {
-    originalSettings = liveChatService.getSettings();
+    originalSettings = await liveChatService.getSettings();
 
-    superAdmin = db.createUser({
+    superAdmin = await db.createUser({
       name: `Super Admin Chat ${unique}`,
       email: `lc_super_${unique}@example.com`,
       password_hash: 'hash',
@@ -78,7 +78,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     });
     createdUserIds.push(superAdmin.id);
 
-    chatEmployee = db.createUser({
+    chatEmployee = await db.createUser({
       name: `Nusrat Support ${unique}`,
       email: `lc_emp_chat_${unique}@example.com`,
       password_hash: 'hash',
@@ -97,7 +97,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     });
     createdUserIds.push(chatEmployee.id);
 
-    otherEmployee = db.createUser({
+    otherEmployee = await db.createUser({
       name: `Catalog Emp ${unique}`,
       email: `lc_emp_other_${unique}@example.com`,
       password_hash: 'hash',
@@ -116,7 +116,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     });
     createdUserIds.push(otherEmployee.id);
 
-    buyerUser = db.createUser({
+    buyerUser = await db.createUser({
       name: `Registered Buyer ${unique}`,
       email: `lc_buyer_${unique}@example.com`,
       password_hash: 'super_secret_bcrypt_hash',
@@ -166,7 +166,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
 
   afterAll(async () => {
     try {
-      liveChatService.updateSettings({
+      await liveChatService.updateSettings({
         assistant_name: originalSettings.assistant_name,
         subtitle: originalSettings.subtitle,
         welcome_message: originalSettings.welcome_message,
@@ -178,14 +178,14 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     }
 
     for (const faqId of createdFaqIds) {
-      sqlite.prepare('DELETE FROM chat_faqs WHERE id = ?').run(faqId);
+      await database.prepare('DELETE FROM chat_faqs WHERE id = ?').run(faqId);
     }
     for (const sessionId of createdSessionIds) {
-      sqlite.prepare('DELETE FROM chat_messages WHERE session_id = ?').run(sessionId);
-      sqlite.prepare('DELETE FROM chat_sessions WHERE id = ?').run(sessionId);
+      await database.prepare('DELETE FROM chat_messages WHERE session_id = ?').run(sessionId);
+      await database.prepare('DELETE FROM chat_sessions WHERE id = ?').run(sessionId);
     }
     for (const uid of createdUserIds) {
-      sqlite.prepare('DELETE FROM users WHERE id = ?').run(uid);
+      await database.prepare('DELETE FROM users WHERE id = ?').run(uid);
     }
 
     await new Promise<void>((resolve) => {
@@ -193,14 +193,14 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     });
   });
 
-  it('validates and persists Chat Settings (Name, Colour, Logo) and FAQ CRUD', () => {
-    const badColor = liveChatService.updateSettings({ theme_color: 'not-a-color' });
+  it('validates and persists Chat Settings (Name, Colour, Logo) and FAQ CRUD', async () => {
+    const badColor = await liveChatService.updateSettings({ theme_color: 'not-a-color' });
     expect(badColor.success).toBe(false);
 
-    const badLogo = liveChatService.updateSettings({ logo_url: 'javascript:alert(1)' });
+    const badLogo = await liveChatService.updateSettings({ logo_url: 'javascript:alert(1)' });
     expect(badLogo.success).toBe(false);
 
-    const updated = liveChatService.updateSettings({
+    const updated = await liveChatService.updateSettings({
       assistant_name: 'AR Support Desk',
       subtitle: 'Fast Order & Wholesale Help',
       theme_color: '#008080',
@@ -213,7 +213,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
       expect(updated.settings.logo_url).toBe('/uploads/general/chat-logo-test.webp');
     }
 
-    const createdFaq = liveChatService.createFaq({
+    const createdFaq = await liveChatService.createFaq({
       question: `Where is my order ${unique}?`,
       answer: 'Track any order live using your Order ID on the Track Order page.',
       sort_order: 99,
@@ -223,7 +223,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     if (!createdFaq.success) return;
     createdFaqIds.push(createdFaq.faq.id);
 
-    const editedFaq = liveChatService.updateFaq(createdFaq.faq.id, {
+    const editedFaq = await liveChatService.updateFaq(createdFaq.faq.id, {
       answer: 'Updated tracking instructions for customers.',
       is_active: false,
     });
@@ -232,13 +232,13 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
       expect(editedFaq.faq.is_active).toBe(false);
     }
 
-    const publicCfg = liveChatService.getPublicConfig();
+    const publicCfg = await liveChatService.getPublicConfig();
     expect(publicCfg.settings.assistant_name).toBe('AR Support Desk');
     expect(publicCfg.faqs.some((f) => f.id === createdFaq.faq.id)).toBe(false);
   });
 
-  it('requires valid Guest Pre-Chat form, isolates guest tokens, and notifies only Super Admin & live-chat employees', () => {
-    const invalidGuest = liveChatService.startGuestSession({
+  it('requires valid Guest Pre-Chat form, isolates guest tokens, and notifies only Super Admin & live-chat employees', async () => {
+    const invalidGuest = await liveChatService.startGuestSession({
       name: 'A',
       phone: '123',
       email: 'bad-email',
@@ -246,7 +246,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     });
     expect(invalidGuest.success).toBe(false);
 
-    const started = liveChatService.startGuestSession({
+    const started = await liveChatService.startGuestSession({
       name: 'Guest Visitor',
       phone: '01711223344',
       email: 'guest@example.com',
@@ -260,26 +260,26 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     expect(started.messages[0].content).toBe('Need bulk invoice details for my cart.');
 
     // Token isolation check
-    expect(liveChatService.getGuestSession(started.session.id, 'wrong-token')).toBeNull();
-    const validLookup = liveChatService.getGuestSession(started.session.id, started.guestToken);
+    expect(await liveChatService.getGuestSession(started.session.id, 'wrong-token')).toBeNull();
+    const validLookup = await liveChatService.getGuestSession(started.session.id, started.guestToken);
     expect(validLookup?.session.id).toBe(started.session.id);
 
     // Notification isolation check
-    const adminNotifs = db.findUserById(superAdmin.id)?.notifications || [];
-    const empChatNotifs = db.findUserById(chatEmployee.id)?.notifications || [];
-    const otherEmpNotifs = db.findUserById(otherEmployee.id)?.notifications || [];
+    const adminNotifs = (await db.findUserById(superAdmin.id))?.notifications || [];
+    const empChatNotifs = (await db.findUserById(chatEmployee.id))?.notifications || [];
+    const otherEmpNotifs = (await db.findUserById(otherEmployee.id))?.notifications || [];
 
     expect(adminNotifs.some((n: any) => n.sessionId === started.session.id && n.category === 'live_chat')).toBe(true);
     expect(empChatNotifs.some((n: any) => n.sessionId === started.session.id && n.category === 'live_chat')).toBe(true);
     expect(otherEmpNotifs.some((n: any) => n.sessionId === started.session.id)).toBe(false);
   });
 
-  it('enforces Employee RBAC, exposes safe user profile details, and preserves full history on chat assignment', () => {
-    const started = liveChatService.getOrStartRegisteredSession(buyerUser, { forceNew: true });
+  it('enforces Employee RBAC, exposes safe user profile details, and preserves full history on chat assignment', async () => {
+    const started = await liveChatService.getOrStartRegisteredSession(buyerUser, { forceNew: true });
     createdSessionIds.push(started.session.id);
 
     // Customer sends message
-    const custMsg = liveChatService.sendCustomerMessage({
+    const custMsg = await liveChatService.sendCustomerMessage({
       sessionId: started.session.id,
       content: 'Hello, can I check my delivery slot?',
       user: buyerUser,
@@ -287,7 +287,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     expect(custMsg.success).toBe(true);
 
     // Unpermitted employee is blocked
-    const denied = liveChatService.getSessionDetailForStaff(otherEmployee, started.session.id);
+    const denied = await liveChatService.getSessionDetailForStaff(otherEmployee, started.session.id);
     expect(denied.success).toBe(false);
     if (!denied.success) {
       expect(denied.status).toBe(403);
@@ -301,7 +301,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     expect(staffList.some((s) => s.id === otherEmployee.id)).toBe(false);
 
     // Super Admin inspects registered user profile (never exposes password/2FA/refresh hashes)
-    const detail = liveChatService.getSessionDetailForStaff(superAdmin, started.session.id);
+    const detail = await liveChatService.getSessionDetailForStaff(superAdmin, started.session.id);
     expect(detail.success).toBe(true);
     if (detail.success) {
       expect(detail.userProfile?.name).toBe(buyerUser.name);
@@ -312,7 +312,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     }
 
     // Super Admin assigns chat to chatEmployee
-    const assigned = liveChatService.assignChatToEmployee(
+    const assigned = await liveChatService.assignChatToEmployee(
       superAdmin,
       started.session.id,
       chatEmployee.id
@@ -325,7 +325,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     expect(assigned.session.assigned_employee_designation).toBe('Senior Support Executive');
 
     // Notification delivered to assigned employee
-    const targetNotifs = db.findUserById(chatEmployee.id)?.notifications || [];
+    const targetNotifs = (await db.findUserById(chatEmployee.id))?.notifications || [];
     expect(
       targetNotifs.some(
         (n: any) =>
@@ -336,7 +336,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
 
     // Assigned employee sees ALL prior messages, and Super Admin still monitors
     expect(canStaffAccessSession(superAdmin, assigned.session)).toBe(true);
-    const empDetail = liveChatService.getSessionDetailForStaff(chatEmployee, started.session.id);
+    const empDetail = await liveChatService.getSessionDetailForStaff(chatEmployee, started.session.id);
     expect(empDetail.success).toBe(true);
     if (empDetail.success) {
       expect(empDetail.messages.some((m) => m.content === 'Hello, can I check my delivery slot?')).toBe(true);
@@ -344,17 +344,17 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     }
 
     // Employee replies and resolves chat into Previous Chats
-    const staffReply = liveChatService.sendStaffMessage(
+    const staffReply = await liveChatService.sendStaffMessage(
       chatEmployee,
       started.session.id,
       'Your delivery is scheduled for tomorrow afternoon!'
     );
     expect(staffReply.success).toBe(true);
 
-    const closed = liveChatService.updateSessionStatus(chatEmployee, started.session.id, 'closed');
+    const closed = await liveChatService.updateSessionStatus(chatEmployee, started.session.id, 'closed');
     expect(closed.success).toBe(true);
 
-    const prevList = liveChatService.listStaffSessions(superAdmin, { status: 'closed' });
+    const prevList = await liveChatService.listStaffSessions(superAdmin, { status: 'closed' });
     expect(prevList.sessions.some((s) => s.id === started.session.id)).toBe(true);
   });
 
@@ -427,7 +427,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
 
   it('posts inline FAQ question & answer into chat and enforces strict 2-minute edit window with real-time WS sync', async () => {
     // Create an active FAQ to select inline
-    const faqRes = liveChatService.createFaq({
+    const faqRes = await liveChatService.createFaq({
       question: `Inline FAQ check ${unique}?`,
       answer: 'Delivery takes 24-48 hours inside Dhaka.',
       is_active: true,
@@ -545,7 +545,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
     await custEditPromise;
 
     // 4. Guest message edit works within 2 minutes
-    const guestStarted = liveChatService.startGuestSession({
+    const guestStarted = await liveChatService.startGuestSession({
       name: 'Guest Editor',
       phone: '01811223344',
       email: 'guest_edit@example.com',
@@ -571,7 +571,7 @@ describe('Live Chat, Chat Settings, RBAC & Real-Time WebSocket System', () => {
 
     // 5. After 2 minutes (125 seconds), both Customer and Staff edits are strictly rejected (403)
     const expiredIso = new Date(Date.now() - 125_000).toISOString();
-    sqlite.prepare('UPDATE chat_messages SET created_at = ? WHERE id IN (?, ?)').run(
+    await database.prepare('UPDATE chat_messages SET created_at = ? WHERE id IN (?, ?)').run(
       expiredIso,
       custMsgId,
       staffMsgId

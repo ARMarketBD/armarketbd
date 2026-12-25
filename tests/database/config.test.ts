@@ -60,7 +60,7 @@ describe('database configuration', () => {
     });
     expect(config.connections.mysql).toEqual({
       driver: 'mysql', host: 'db.internal', port: 3307, database: 'market',
-      username: 'market_user', password: 'secret', ssl: true,
+      username: 'market_user', password: 'secret', ssl: true, sslVerify: true,
     });
   });
 
@@ -128,6 +128,14 @@ describe('database configuration', () => {
       .toBe(path.resolve(process.cwd(), 'tmp/custom.db'));
     expect(buildDatabaseConfig({ DB_URL: 'file:./storage/custom.db' }).connections.sqlite.database)
       .toBe(path.resolve(process.cwd(), 'storage/custom.db'));
+  });
+
+  it('prefers DB_PATH when DB_DATABASE is a network database name', () => {
+    expect(buildDatabaseConfig({
+      DB_CONNECTION: 'sqlite',
+      DB_DATABASE: 'armarket',
+      DB_PATH: '/tmp/armarket-data/armarket.db',
+    }).connections.sqlite.database).toBe('/tmp/armarket-data/armarket.db');
   });
 
   it('supports SQLite in-memory databases', () => {

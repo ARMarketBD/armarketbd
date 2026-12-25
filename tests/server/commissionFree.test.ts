@@ -3,7 +3,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import http from 'http';
 import { db, User, Order } from '../../app/Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { adminRouter } from '../../routes/adminRoutes';
 import { tokenService } from '../../app/Services/tokenService';
 import {
@@ -68,10 +68,10 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
   let unauthorizedEmployee: User;
   let commissionEmployee: User;
 
-  beforeAll(() => {
-    originalSettings = JSON.parse(JSON.stringify(db.getCommissionSettings()));
+  beforeAll(async () => {
+    originalSettings = JSON.parse(JSON.stringify(await db.getCommissionSettings()));
 
-    superAdmin = db.createUser({
+    superAdmin = await db.createUser({
       name: `CF Super Admin ${unique}`,
       email: `cf_super_${unique}@armarket.com`,
       password_hash: 'hash',
@@ -89,7 +89,7 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     });
     createdUserIds.push(superAdmin.id);
 
-    generalAdmin = db.createUser({
+    generalAdmin = await db.createUser({
       name: `CF General Admin ${unique}`,
       email: `cf_gen_${unique}@armarket.com`,
       password_hash: 'hash',
@@ -107,7 +107,7 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     });
     createdUserIds.push(generalAdmin.id);
 
-    unauthorizedEmployee = db.createUser({
+    unauthorizedEmployee = await db.createUser({
       name: `CF Restricted Emp ${unique}`,
       email: `cf_emp_no_${unique}@armarket.com`,
       password_hash: 'hash',
@@ -125,7 +125,7 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     });
     createdUserIds.push(unauthorizedEmployee.id);
 
-    commissionEmployee = db.createUser({
+    commissionEmployee = await db.createUser({
       name: `CF Permitted Emp ${unique}`,
       email: `cf_emp_yes_${unique}@armarket.com`,
       password_hash: 'hash',
@@ -144,27 +144,27 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     createdUserIds.push(commissionEmployee.id);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     if (originalSettings) {
-      db.updateCommissionSettings(originalSettings);
+      await db.updateCommissionSettings(originalSettings);
     }
     for (const oid of createdOrderIds) {
       try {
-        sqlite.prepare('DELETE FROM orders WHERE id = ?').run(oid);
+        await database.prepare('DELETE FROM orders WHERE id = ?').run(oid);
       } catch {}
     }
     for (const pid of createdProductIds) {
       try {
-        sqlite.prepare('DELETE FROM products WHERE id = ?').run(pid);
+        await database.prepare('DELETE FROM products WHERE id = ?').run(pid);
       } catch {}
     }
     for (const uid of createdUserIds) {
       try {
-        sqlite.prepare('DELETE FROM users WHERE id = ?').run(uid);
+        await database.prepare('DELETE FROM users WHERE id = ?').run(uid);
       } catch {}
     }
     try {
-      sqlite.prepare("DELETE FROM activity_logs WHERE actor_email LIKE ?").run(`cf_%_${unique}@armarket.com`);
+      await database.prepare("DELETE FROM activity_logs WHERE actor_email LIKE ?").run(`cf_%_${unique}@armarket.com`);
     } catch {}
   });
 
@@ -187,15 +187,15 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     expect(janWindow.end_at).toBe('2026-02-28T10:00:00.000Z');
   });
 
-  it('protects existing sellers, snapshots window strictly at registration when ON, and stays immutable when global settings change or seller is suspended/locked', () => {
+  it('protects existing sellers, snapshots window strictly at registration when ON, and stays immutable when global settings change or seller is suspended/locked', async () => {
     // 1. Toggle OFF: newly created seller gets NO free window
-    db.updateCommissionSettings({
+    await db.updateCommissionSettings({
       new_seller_commission_free_enabled: false,
       new_seller_commission_free_duration: 30,
       new_seller_commission_free_unit: 'days',
     });
 
-    const preExistingSeller = db.createUser({
+    const preExistingSeller = await db.createUser({
       name: `Pre Seller ${unique}`,
       email: `cf_pre_${unique}@example.com`,
       password_hash: 'hash',
@@ -217,16 +217,16 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     expect(getCommissionFreeStatus(preExistingSeller).isActive).toBe(false);
 
     // 2. Toggle ON with 15 Days: existing seller STILL unaffected; new seller gets immutable 15-day snapshot
-    db.updateCommissionSettings({
+    await db.updateCommissionSettings({
       new_seller_commission_free_enabled: true,
       new_seller_commission_free_duration: 15,
       new_seller_commission_free_unit: 'days',
     });
 
-    const reloadedPre = db.findUserById(preExistingSeller.id)!;
+    const reloadedPre = (await db.findUserById(preExistingSeller.id))!;
     expect(reloadedPre.commission_free_end_at).toBeNull();
 
-    const newSeller = db.createUser({
+    const newSeller = await db.createUser({
       name: `New Seller ${unique}`,
       email: `cf_new_${unique}@example.com`,
       password_hash: 'hash',
@@ -252,30 +252,30 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     expect(getCommissionFreeStatus(newSeller).isActive).toBe(true);
 
     // 3. Changing duration & turning toggle OFF does NOT revoke/alter already-registered seller's window
-    db.updateCommissionSettings({
+    await db.updateCommissionSettings({
       new_seller_commission_free_enabled: false,
       new_seller_commission_free_duration: 90,
       new_seller_commission_free_unit: 'days',
     });
-    const reloadedNew = db.findUserById(newSeller.id)!;
+    const reloadedNew = (await db.findUserById(newSeller.id))!;
     expect(reloadedNew.commission_free_end_at).toBe(expectedEnd);
     expect(reloadedNew.commission_free_duration_value).toBe(15);
 
     // 4. Suspending / locking account does NOT pause or extend the timer
-    db.updateUser(newSeller.id, {
+    await db.updateUser(newSeller.id, {
       is_suspended: true,
       is_locked: true,
       seller_status: 'suspended',
     });
-    const suspendedSeller = db.findUserById(newSeller.id)!;
+    const suspendedSeller = (await db.findUserById(newSeller.id))!;
     expect(suspendedSeller.commission_free_end_at).toBe(expectedEnd);
     const afterExpiryTs = new Date(new Date(expectedEnd).getTime() + 60_000).toISOString();
     expect(getCommissionFreeStatus(suspendedSeller, afterExpiryTs).isActive).toBe(false);
     expect(getCommissionFreeStatus(suspendedSeller, afterExpiryTs).isExpired).toBe(true);
   });
 
-  it('applies 0% Seller/Category/Platform commission during window while charging COD & Delivery normally, then activates normal priority automatically after expiry', () => {
-    db.updateCommissionSettings({
+  it('applies 0% Seller/Category/Platform commission during window while charging COD & Delivery normally, then activates normal priority automatically after expiry', async () => {
+    await db.updateCommissionSettings({
       platform_commission_enabled: true,
       category_commission_enabled: true,
       seller_commission_enabled: true,
@@ -296,7 +296,7 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
       ],
     });
 
-    const seller = db.createUser({
+    const seller = await db.createUser({
       name: `Zero Comm Seller ${unique}`,
       email: `cf_zero_${unique}@example.com`,
       password_hash: 'hash',
@@ -317,8 +317,8 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     createdUserIds.push(seller.id);
 
     // Register a custom seller rule to verify Seller-wise 10% is ALSO waived during free period
-    const currentSettings = db.getCommissionSettings();
-    db.updateCommissionSettings({
+    const currentSettings = await db.getCommissionSettings();
+    await db.updateCommissionSettings({
       seller_commissions: [
         ...(currentSettings.seller_commissions || []),
         {
@@ -331,7 +331,7 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
       ],
     });
 
-    const prod = db.createProduct({
+    const prod = await db.createProduct({
       seller_id: seller.id,
       seller_name: seller.name,
       title: `CF Test Item ${unique}`,
@@ -348,7 +348,7 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     const afterWindowTime = new Date(new Date(seller.commission_free_end_at!).getTime() + 60_000).toISOString();
 
     // Order placed inside Commission-Free window: 0% platform/category/seller commission, COD & delivery normal
-    const freeBreakdown = db.calculateOrderCommissionBreakdown({
+    const freeBreakdown = await db.calculateOrderCommissionBreakdown({
       items: [
         {
           product_id: prod.id,
@@ -373,7 +373,7 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     expect(freeBreakdown.seller_earnings).toBe(9785);
 
     // Order placed AFTER Commission-Free window expires: Seller-wise 10% automatically activates!
-    const normalBreakdown = db.calculateOrderCommissionBreakdown({
+    const normalBreakdown = await db.calculateOrderCommissionBreakdown({
       items: [
         {
           product_id: prod.id,
@@ -397,7 +397,7 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     expect(normalBreakdown.seller_earnings).toBe(8785);
 
     // Persist delivered order placed during free window (even if delivered after end_at -> stays 0%!)
-    const { order: placedFreeOrder } = db.createOrderWithInventoryStrict({
+    const { order: placedFreeOrder } = await db.createOrderWithInventoryStrict({
       id: `#ARCF${unique.slice(0, 6)}1`,
       buyer_id: superAdmin.id,
       buyer_name: 'Order Placed In Window',
@@ -428,16 +428,16 @@ describe('New Seller Commission-Free Period — Backend Engine, Financial Accura
     });
     createdOrderIds.push(placedFreeOrder.id);
 
-    const snapshot = db.computeSellerFinancialSnapshot(seller.id);
+    const snapshot = await db.computeSellerFinancialSnapshot(seller.id);
     expect(snapshot.totalCommissionDeducted).toBe(0);
     expect(snapshot.totalCodFeeDeducted).toBe(215);
     expect(snapshot.netRevenue).toBe(9785);
 
     invalidateAnalyticsCache();
-    const overview = getAnalyticsOverview({ preset: 'this_year', sellerId: seller.id }, superAdmin);
+    const overview = await getAnalyticsOverview({ preset: 'this_year', sellerId: seller.id }, superAdmin);
     expect(overview.kpis.totalPlatformRevenue.current).toBeGreaterThanOrEqual(215);
 
-    const revModule = getAnalyticsModuleData(
+    const revModule = await getAnalyticsModuleData(
       'revenue-profit',
       { preset: 'this_year', sellerId: seller.id },
       superAdmin

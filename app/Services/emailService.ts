@@ -194,13 +194,13 @@ export const emailService = {
     retryCount?: number;
     skipEnabledCheck?: boolean;
   }): Promise<EmailDispatchResult> {
-    const cfg = getCommunicationRuntimeConfig();
+    const cfg = await getCommunicationRuntimeConfig();
     const to = String(params.to || '').trim().toLowerCase();
     const maskedRecipient = maskEmailAddress(to);
 
     if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
       const errMsg = 'Invalid recipient email address.';
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'email',
         category: params.category,
         provider: cfg.email_provider,
@@ -224,7 +224,7 @@ export const emailService = {
       });
       if (devEmails.length > 50) devEmails.length = 50;
 
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'email',
         category: params.category,
         provider: cfg.email_provider,
@@ -258,7 +258,7 @@ export const emailService = {
     if (!params.skipEnabledCheck && !cfg.email_enabled && !useEnvSmtp) {
       const errMsg =
         'Email Gateway is disabled. Enable Email delivery or Sandbox Mode in Super Admin Communication Settings.';
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'email',
         category: params.category,
         provider: cfg.email_provider,
@@ -291,7 +291,7 @@ export const emailService = {
         text: params.text,
       });
 
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'email',
         category: params.category,
         provider: effectiveProvider,
@@ -312,7 +312,7 @@ export const emailService = {
       };
     } catch (err: any) {
       const cleanErr = scrubSensitiveText(err?.message || 'Email provider delivery failed.', secretsToScrub);
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'email',
         category: params.category,
         provider: effectiveProvider,
@@ -339,8 +339,8 @@ export const emailService = {
     const cleanEmail = String(params.testEmail || '').trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       const errMsg = 'Please enter a valid recipient email address.';
-      updateEmailConnectionTestResult('error', errMsg);
-      return { success: false, status: 'error', provider: getCommunicationRuntimeConfig().email_provider, error: errMsg, message: errMsg };
+      await updateEmailConnectionTestResult('error', errMsg);
+      return { success: false, status: 'error', provider: (await getCommunicationRuntimeConfig()).email_provider, error: errMsg, message: errMsg };
     }
 
     const res = await this.sendEmail({
@@ -363,12 +363,12 @@ export const emailService = {
     });
 
     if (res.success) {
-      updateEmailConnectionTestResult(res.sandbox ? 'sandbox' : 'connected', null);
+      await updateEmailConnectionTestResult(res.sandbox ? 'sandbox' : 'connected', null);
     } else {
-      updateEmailConnectionTestResult('error', res.error || 'Email connection test failed.');
+      await updateEmailConnectionTestResult('error', res.error || 'Email connection test failed.');
     }
 
-    db.recordActivityLog({
+    await db.recordActivityLog({
       action: 'Tested Email Gateway Connection',
       category: 'system',
       actor_id: params.actor?.id,

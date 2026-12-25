@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Request } from 'express';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import {
   ALLOWED_PAGE_SIZES,
   DEFAULT_SERVER_PAGE_SIZE,
@@ -19,8 +19,8 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
   const unique = `pagtest_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const insertedHistoryIds: string[] = [];
 
-  beforeAll(() => {
-    const insertStmt = sqlite.prepare(`
+  beforeAll(async () => {
+    const insertStmt = database.prepare(`
       INSERT INTO level_history (
         id, user_id, user_name, user_role, previous_level, new_level,
         change_type, reason, changed_by_id, changed_by_name, created_at
@@ -34,7 +34,7 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
       const role = i % 2 === 0 ? 'seller' : 'customer';
       const changeType = i % 3 === 0 ? 'manual_change' : 'auto_upgrade';
       const createdAt = new Date(baseTime - i * 1000).toISOString();
-      insertStmt.run(
+      await insertStmt.run(
         id,
         `${unique}_user_${i}`,
         `PagTest User ${i} ${unique}`,
@@ -50,10 +50,10 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
     }
   });
 
-  afterAll(() => {
-    const delStmt = sqlite.prepare('DELETE FROM level_history WHERE id = ?');
+  afterAll(async () => {
+    const delStmt = database.prepare('DELETE FROM level_history WHERE id = ?');
     for (const id of insertedHistoryIds) {
-      delStmt.run(id);
+      await delStmt.run(id);
     }
   });
 
@@ -138,8 +138,8 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
     });
   });
 
-  it('getLevelHistoryPaginated queries SQLite with LIMIT/OFFSET, filters, and accurate total counts', () => {
-    const page1 = getLevelHistoryPaginated({
+  it('getLevelHistoryPaginated queries SQLite with LIMIT/OFFSET, filters, and accurate total counts', async () => {
+    const page1 = await getLevelHistoryPaginated({
       search: unique,
       page: 1,
       limit: 25,
@@ -154,7 +154,7 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
       hasPrev: false,
     });
 
-    const page2 = getLevelHistoryPaginated({
+    const page2 = await getLevelHistoryPaginated({
       search: unique,
       page: 2,
       limit: 25,
@@ -167,7 +167,7 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
     const page1Ids = new Set(page1.history.map((r) => r.id));
     expect(page2.history.some((r) => page1Ids.has(r.id))).toBe(false);
 
-    const page3 = getLevelHistoryPaginated({
+    const page3 = await getLevelHistoryPaginated({
       search: unique,
       page: 3,
       limit: 25,
@@ -176,7 +176,7 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
     expect(page3.pagination.hasNext).toBe(false);
     expect(page3.pagination.hasPrev).toBe(true);
 
-    const page50 = getLevelHistoryPaginated({
+    const page50 = await getLevelHistoryPaginated({
       search: unique,
       page: 1,
       limit: 50,
@@ -184,7 +184,7 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
     expect(page50.history.length).toBe(50);
     expect(page50.pagination.totalPages).toBe(2);
 
-    const page100 = getLevelHistoryPaginated({
+    const page100 = await getLevelHistoryPaginated({
       search: unique,
       page: 1,
       limit: 100,
@@ -193,7 +193,7 @@ describe('Server Pagination Utilities & Level History SQLite Pagination', () => 
     expect(page100.pagination.totalPages).toBe(1);
 
     // Filter by roleScope & changeType
-    const filtered = getLevelHistoryPaginated({
+    const filtered = await getLevelHistoryPaginated({
       search: unique,
       roleScope: 'seller',
       changeType: 'manual_change',

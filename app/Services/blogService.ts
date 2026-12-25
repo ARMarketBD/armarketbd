@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { sqlite, initializeDatabase } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 
 export type BlogStatus = 'published' | 'unpublished';
 
@@ -65,23 +65,16 @@ const DEFAULT_BLOG_CATEGORIES = [
   'Platform Updates',
 ];
 
-let schemaBootstrapped = false;
-
-export function ensureBlogSchema(): void {
-  if (!schemaBootstrapped) {
-    initializeDatabase();
-    schemaBootstrapped = true;
-  }
-
-  const row = sqlite.prepare('SELECT COUNT(*) as cnt FROM blog_categories').get() as { cnt: number } | undefined;
+export async function ensureBlogSchema(): Promise<void> {
+  const row = await database.prepare('SELECT COUNT(*) as cnt FROM blog_categories').get() as { cnt: number } | undefined;
   if (!row || Number(row.cnt) === 0) {
     const now = new Date().toISOString();
-    const insertStmt = sqlite.prepare(
+    const insertStmt = database.prepare(
       'INSERT OR IGNORE INTO blog_categories (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
     );
     for (const name of DEFAULT_BLOG_CATEGORIES) {
       const slug = slugifyText(name);
-      insertStmt.run(`bcat_${slug.replace(/-/g, '_')}`, name, slug, now, now);
+      await insertStmt.run(`bcat_${slug.replace(/-/g, '_')}`, name, slug, now, now);
     }
   }
 }
@@ -196,18 +189,18 @@ export function stripHtmlToText(html: string): string {
     .trim();
 }
 
-export function ensureUniqueBlogSlug(desiredSlug: string, excludeBlogId?: string): string {
-  ensureBlogSchema();
+export async function ensureUniqueBlogSlug(desiredSlug: string, excludeBlogId?: string): Promise<string> {
+  await ensureBlogSchema();
   const baseSlug = slugifyText(desiredSlug, 'blog-post');
   let candidate = baseSlug;
   let counter = 2;
 
   while (true) {
     const existing = excludeBlogId
-      ? (sqlite
+      ? (await database
           .prepare('SELECT id FROM blogs WHERE lower(slug) = lower(?) AND id != ? LIMIT 1')
           .get(candidate, excludeBlogId) as { id: string } | undefined)
-      : (sqlite
+      : (await database
           .prepare('SELECT id FROM blogs WHERE lower(slug) = lower(?) LIMIT 1')
           .get(candidate) as { id: string } | undefined);
 
@@ -240,17 +233,17 @@ function mapBlogRow(row: any): BlogRecord {
 }
 
 export const blogService = {
-  listCategories(onlyWithPublished = false): BlogCategoryRecord[] {
-    ensureBlogSchema();
+  async listCategories(onlyWithPublished = false): Promise<BlogCategoryRecord[]> {
+    await ensureBlogSchema();
     if (onlyWithPublished) {
-      const rows = sqlite
+      const rows = await database
         .prepare(
           `SELECT c.*, COUNT(b.id) AS publishedCount
            FROM blog_categories c
            LEFT JOIN blogs b ON b.category_id = c.id AND b.status = 'published'
            GROUP BY c.id
-           HAVING publishedCount > 0
-           ORDER BY c.name COLLATE NOCASE ASC`
+           HAVING COUNT(b.id) > 0
+           ORDER BY LOWER(c.name) ASC`
         )
         .all() as any[];
       return rows.map((r) => ({
@@ -263,13 +256,13 @@ export const blogService = {
       }));
     }
 
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT c.*, COUNT(CASE WHEN b.status = 'published' THEN 1 END) AS publishedCount
          FROM blog_categories c
          LEFT JOIN blogs b ON b.category_id = c.id
          GROUP BY c.id
-         ORDER BY c.name COLLATE NOCASE ASC`
+         ORDER BY LOWER(c.name) ASC`
       )
       .all() as any[];
 
@@ -283,78 +276,80 @@ export const blogService = {
     }));
   },
 
-  createCategory(rawName: string): { category: BlogCategoryRecord; created: boolean } {
-    ensureBlogSchema();
-    const name = String(rawName || '').trim().replace(/\s+/g, ' ');
-    if (!name || name.length < 2) {
-      throw new Error('Category name must be at least 2 characters long.');
-    }
-    if (name.length > 60) {
-      throw new Error('Category name cannot exceed 60 characters.');
-    }
+  async createCategory(rawName: string): Promise<{ category: BlogCategoryRecord; created: boolean }> {
+    return database.transaction(async () => {
+      await ensureBlogSchema();
+      const name = String(rawName || '').trim().replace(/\s+/g, ' ');
+      if (!name || name.length < 2) {
+        throw new Error('Category name must be at least 2 characters long.');
+      }
+      if (name.length > 60) {
+        throw new Error('Category name cannot exceed 60 characters.');
+      }
 
-    const slug = slugifyText(name, 'category');
-    const existing = sqlite
-      .prepare('SELECT * FROM blog_categories WHERE lower(name) = lower(?) OR lower(slug) = lower(?) LIMIT 1')
-      .get(name, slug) as any;
+      const slug = slugifyText(name, 'category');
+      const existing = await database
+        .prepare('SELECT * FROM blog_categories WHERE lower(name) = lower(?) OR lower(slug) = lower(?) LIMIT 1')
+        .get(name, slug) as any;
 
-    if (existing) {
+      if (existing) {
+        return {
+          category: {
+            id: String(existing.id),
+            name: String(existing.name),
+            slug: String(existing.slug),
+            created_at: String(existing.created_at),
+            updated_at: String(existing.updated_at),
+          },
+          created: false,
+        };
+      }
+
+      const now = new Date().toISOString();
+      const id = `bcat_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+      await database
+        .prepare('INSERT INTO blog_categories (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .run(id, name, slug, now, now);
+
       return {
         category: {
-          id: String(existing.id),
-          name: String(existing.name),
-          slug: String(existing.slug),
-          created_at: String(existing.created_at),
-          updated_at: String(existing.updated_at),
+          id,
+          name,
+          slug,
+          publishedCount: 0,
+          created_at: now,
+          updated_at: now,
         },
-        created: false,
+        created: true,
       };
-    }
-
-    const now = new Date().toISOString();
-    const id = `bcat_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    sqlite
-      .prepare('INSERT INTO blog_categories (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-      .run(id, name, slug, now, now);
-
-    return {
-      category: {
-        id,
-        name,
-        slug,
-        publishedCount: 0,
-        created_at: now,
-        updated_at: now,
-      },
-      created: true,
-    };
+    });
   },
 
-  resolveCategory(categoryId?: string, categoryName?: string): { id: string; name: string } {
-    ensureBlogSchema();
+  async resolveCategory(categoryId?: string, categoryName?: string): Promise<{ id: string; name: string }> {
+    await ensureBlogSchema();
     if (categoryId && categoryId.trim()) {
-      const byId = sqlite
+      const byId = await database
         .prepare('SELECT id, name FROM blog_categories WHERE id = ? LIMIT 1')
         .get(categoryId.trim()) as { id: string; name: string } | undefined;
       if (byId) return byId;
     }
 
     if (categoryName && categoryName.trim()) {
-      const { category } = this.createCategory(categoryName);
+      const { category } = await this.createCategory(categoryName);
       return { id: category.id, name: category.name };
     }
 
-    const first = sqlite
+    const first = await database
       .prepare('SELECT id, name FROM blog_categories ORDER BY created_at ASC LIMIT 1')
       .get() as { id: string; name: string } | undefined;
     if (first) return first;
 
-    const { category } = this.createCategory('Marketplace Guides');
+    const { category } = await this.createCategory('Marketplace Guides');
     return { id: category.id, name: category.name };
   },
 
-  listAdminBlogs(filters?: { status?: string; search?: string }): BlogRecord[] {
-    ensureBlogSchema();
+  async listAdminBlogs(filters?: { status?: string; search?: string }): Promise<BlogRecord[]> {
+    await ensureBlogSchema();
     const conditions: string[] = [];
     const params: any[] = [];
 
@@ -369,24 +364,24 @@ export const blogService = {
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT * FROM blogs ${whereClause}
-         ORDER BY datetime(COALESCE(updated_at, created_at)) DESC, rowid DESC`
+         ORDER BY COALESCE(updated_at, created_at) DESC, id DESC`
       )
       .all(...params);
 
     return rows.map(mapBlogRow);
   },
 
-  getAdminBlogById(id: string): BlogRecord | null {
-    ensureBlogSchema();
-    const row = sqlite.prepare('SELECT * FROM blogs WHERE id = ? LIMIT 1').get(id);
+  async getAdminBlogById(id: string): Promise<BlogRecord | null> {
+    await ensureBlogSchema();
+    const row = await database.prepare('SELECT * FROM blogs WHERE id = ? LIMIT 1').get(id);
     return row ? mapBlogRow(row) : null;
   },
 
-  createBlog(input: CreateBlogInput): BlogRecord {
-    ensureBlogSchema();
+  async createBlog(input: CreateBlogInput): Promise<BlogRecord> {
+    await ensureBlogSchema();
     const title = String(input.title || '').trim();
     const shortDescription = String(input.short_description || '').trim();
     const authorName = String(input.author_name || '').trim();
@@ -405,9 +400,9 @@ export const blogService = {
       throw new Error('Author Name is required.');
     }
 
-    const resolvedCat = this.resolveCategory(input.category_id, input.category_name);
+    const resolvedCat = await this.resolveCategory(input.category_id, input.category_name);
     const status: BlogStatus = input.status === 'published' ? 'published' : 'unpublished';
-    const uniqueSlug = ensureUniqueBlogSlug(
+    const uniqueSlug = await ensureUniqueBlogSlug(
       input.slug && input.slug.trim() ? input.slug.trim() : title
     );
 
@@ -423,7 +418,7 @@ export const blogService = {
     const publishedAt = status === 'published' ? now : null;
     const id = `blog_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
 
-    sqlite
+    await database
       .prepare(
         `INSERT INTO blogs (
           id, title, slug, short_description, content_html, featured_image,
@@ -449,12 +444,12 @@ export const blogService = {
         now
       );
 
-    return this.getAdminBlogById(id)!;
+    return (await this.getAdminBlogById(id))!;
   },
 
-  updateBlog(id: string, input: UpdateBlogInput): BlogRecord {
-    ensureBlogSchema();
-    const existing = this.getAdminBlogById(id);
+  async updateBlog(id: string, input: UpdateBlogInput): Promise<BlogRecord> {
+    await ensureBlogSchema();
+    const existing = await this.getAdminBlogById(id);
     if (!existing) {
       throw new Error('Blog post not found.');
     }
@@ -484,7 +479,7 @@ export const blogService = {
 
     const resolvedCat =
       input.category_id !== undefined || input.category_name !== undefined
-        ? this.resolveCategory(input.category_id, input.category_name)
+        ? await this.resolveCategory(input.category_id, input.category_name)
         : { id: existing.category_id || '', name: existing.category_name };
 
     const nextStatus: BlogStatus =
@@ -496,7 +491,7 @@ export const blogService = {
 
     const desiredSlug =
       input.slug !== undefined && input.slug.trim() ? input.slug.trim() : existing.slug || title;
-    const uniqueSlug = ensureUniqueBlogSlug(desiredSlug, id);
+    const uniqueSlug = await ensureUniqueBlogSlug(desiredSlug, id);
 
     let featuredImage = existing.featured_image;
     if (input.featured_image !== undefined) {
@@ -517,7 +512,7 @@ export const blogService = {
     const publishedAt =
       nextStatus === 'published' ? existing.published_at || now : existing.published_at;
 
-    sqlite
+    await database
       .prepare(
         `UPDATE blogs SET
           title = ?,
@@ -552,12 +547,12 @@ export const blogService = {
         id
       );
 
-    return this.getAdminBlogById(id)!;
+    return (await this.getAdminBlogById(id))!;
   },
 
-  updateBlogStatus(id: string, status: BlogStatus): BlogRecord {
-    ensureBlogSchema();
-    const existing = this.getAdminBlogById(id);
+  async updateBlogStatus(id: string, status: BlogStatus): Promise<BlogRecord> {
+    await ensureBlogSchema();
+    const existing = await this.getAdminBlogById(id);
     if (!existing) {
       throw new Error('Blog post not found.');
     }
@@ -567,32 +562,32 @@ export const blogService = {
     const publishedAt =
       nextStatus === 'published' ? existing.published_at || now : existing.published_at;
 
-    sqlite
+    await database
       .prepare('UPDATE blogs SET status = ?, published_at = ?, updated_at = ? WHERE id = ?')
       .run(nextStatus, publishedAt, now, id);
 
-    return this.getAdminBlogById(id)!;
+    return (await this.getAdminBlogById(id))!;
   },
 
-  deleteBlog(id: string): boolean {
-    ensureBlogSchema();
-    const result = sqlite.prepare('DELETE FROM blogs WHERE id = ?').run(id);
+  async deleteBlog(id: string): Promise<boolean> {
+    await ensureBlogSchema();
+    const result = await database.prepare('DELETE FROM blogs WHERE id = ?').run(id);
     return Number(result.changes || 0) > 0;
   },
 
-  listPublicBlogs(options?: {
+  async listPublicBlogs(options?: {
     category?: string;
     page?: number;
     limit?: number;
-  }): {
+  }): Promise<{
     blogs: BlogRecord[];
     total: number;
     page: number;
     limit: number;
     totalPages: number;
     categories: BlogCategoryRecord[];
-  } {
-    ensureBlogSchema();
+  }> {
+    await ensureBlogSchema();
     const page = Math.max(1, Number.parseInt(String(options?.page || 1), 10) || 1);
     const limit = Math.min(50, Math.max(1, Number.parseInt(String(options?.limit || 9), 10) || 9));
     const offset = (page - 1) * limit;
@@ -610,7 +605,7 @@ export const blogService = {
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
-    const countRow = sqlite
+    const countRow = await database
       .prepare(
         `SELECT COUNT(*) AS cnt
          FROM blogs b
@@ -624,18 +619,18 @@ export const blogService = {
     const safePage = Math.min(page, totalPages);
     const safeOffset = (safePage - 1) * limit;
 
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT b.*
          FROM blogs b
          LEFT JOIN blog_categories c ON b.category_id = c.id
          ${whereClause}
-         ORDER BY datetime(COALESCE(b.published_at, b.created_at)) DESC, b.rowid DESC
+         ORDER BY COALESCE(b.published_at, b.created_at) DESC, b.id DESC
          LIMIT ? OFFSET ?`
       )
       .all(...params, limit, safeOffset);
 
-    const categories = this.listCategories(true);
+    const categories = await this.listCategories(true);
 
     return {
       blogs: rows.map(mapBlogRow),
@@ -647,25 +642,25 @@ export const blogService = {
     };
   },
 
-  getPublicBlogBySlug(slug: string): { blog: BlogRecord; relatedBlogs: BlogRecord[] } | null {
-    ensureBlogSchema();
+  async getPublicBlogBySlug(slug: string): Promise<{ blog: BlogRecord; relatedBlogs: BlogRecord[] } | null> {
+    await ensureBlogSchema();
     const cleanSlug = String(slug || '').trim();
     if (!cleanSlug) return null;
 
-    const row = sqlite
+    const row = await database
       .prepare("SELECT * FROM blogs WHERE lower(slug) = lower(?) AND status = 'published' LIMIT 1")
       .get(cleanSlug);
 
     if (!row) return null;
     const blog = mapBlogRow(row);
 
-    const relatedRows = sqlite
+    const relatedRows = await database
       .prepare(
         `SELECT * FROM blogs
          WHERE status = 'published' AND id != ?
          ORDER BY CASE WHEN category_id = ? THEN 0 ELSE 1 END,
-                  datetime(COALESCE(published_at, created_at)) DESC,
-                  rowid DESC
+                  COALESCE(published_at, created_at) DESC,
+                  id DESC
          LIMIT 3`
       )
       .all(blog.id, blog.category_id || '');

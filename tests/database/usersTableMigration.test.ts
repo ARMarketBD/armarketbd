@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, database } from '../../database/drizzle';
 
-const userColumns = () => sqlite.prepare("PRAGMA table_info('users')").all().map((c: any) => c.name).sort();
+const userColumns = async () => (await database.prepare("PRAGMA table_info('users')").all()).map((c: any) => c.name).sort();
 
-function addRestrictedUser(id: string) {
+async function addRestrictedUser(id: string) {
   const values: Record<string, string | number> = {
     id,
     name: 'Restricted',
@@ -22,40 +22,41 @@ function addRestrictedUser(id: string) {
     updated_at: '2026-01-01',
   };
   const cols = Object.keys(values);
-  sqlite
+  await database
     .prepare(`INSERT INTO users (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
     .run(...Object.values(values));
   return values;
 }
 
-const readUser = (id: string) => sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id);
+const readUser = async (id: string) => await database.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
 describe('users table migration', () => {
-  it('keeps bans, suspensions, staff roles and session versions after a restart', () => {
-    initializeDatabase();
-    const user = addRestrictedUser('usr_restart');
-    initializeDatabase();
-    initializeDatabase();
-    expect(readUser('usr_restart')).toMatchObject(user);
+  it('keeps bans, suspensions, staff roles and session versions after a restart', async () => {
+    await initializeDatabase();
+    const user = await addRestrictedUser('usr_restart');
+    await initializeDatabase();
+    await initializeDatabase();
+    expect(await readUser('usr_restart')).toMatchObject(user);
   });
 
-  it('upgrades an old table with unique emails without losing any data', () => {
-    initializeDatabase();
-    const { sql } = sqlite.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get() as any;
+  // Older SQLite files are upgraded in place. PostgreSQL and MySQL use database/migrations.
+  it.runIf(database.dialect === 'sqlite')('upgrades an old table with unique emails without losing any data', async () => {
+    await initializeDatabase();
+    const { sql } = await database.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get() as any;
     const oldSql = sql.replace(/UNIQUE\s*\(\s*email\s*,\s*role\s*\)/i, 'UNIQUE(email)');
     expect(oldSql).not.toBe(sql);
-    sqlite.exec(`PRAGMA foreign_keys = OFF; DROP TABLE users; ${oldSql}; PRAGMA foreign_keys = ON;`);
-    const columns = userColumns();
-    const user = addRestrictedUser('usr_upgrade');
+    await database.exec(`PRAGMA foreign_keys = OFF; DROP TABLE users; ${oldSql}; PRAGMA foreign_keys = ON;`);
+    const columns = await userColumns();
+    const user = await addRestrictedUser('usr_upgrade');
 
-    initializeDatabase();
+    await initializeDatabase();
 
-    expect(readUser('usr_upgrade')).toMatchObject(user);
-    expect(userColumns()).toEqual(columns);
+    expect(await readUser('usr_upgrade')).toMatchObject(user);
+    expect(await userColumns()).toEqual(columns);
     // The same email can now be used for a second role.
-    sqlite
+    await database
       .prepare("INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at) VALUES (?, 'B', ?, 'x', 'buyer', '', '')")
       .run('usr_upgrade_buyer', user.email);
-    expect(readUser('usr_upgrade_buyer')).toBeDefined();
+    expect(await readUser('usr_upgrade_buyer')).toBeDefined();
   });
 });

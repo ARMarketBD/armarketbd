@@ -18,9 +18,9 @@ import {
 } from '../src/services/deliverySettings';
 import { locationService } from '../app/Services/locationService';
 
-export function getServerDeliverySettings(): DeliverySettingsConfig {
+export async function getServerDeliverySettings(): Promise<DeliverySettingsConfig> {
   try {
-    return locationService.getSyncedDeliverySettings({ configuredOnly: true });
+    return await locationService.getSyncedDeliverySettings({ configuredOnly: true });
   } catch (err) {
     console.warn('Could not read synced delivery settings, using fallback:', err);
     const settingsFile = PLATFORM_SETTINGS_FILE;
@@ -56,7 +56,7 @@ export async function handleCheckout(req: Request, res: Response) {
     if (token) {
       const payload = tokenService.verifyAccessToken(token);
       if (payload) {
-        authUser = db.findUserById(payload.userId);
+        authUser = await db.findUserById(payload.userId);
       }
     }
 
@@ -107,7 +107,7 @@ export async function handleCheckout(req: Request, res: Response) {
     } = req.body;
 
     const requestedThana = String(selectedThana || buyer_thana || thana || '').trim();
-    const locationCheck = locationService.validateCheckoutLocation({
+    const locationCheck = await locationService.validateCheckoutLocation({
       districtInput: selectedDistrict,
       thanaInput: requestedThana,
     });
@@ -457,7 +457,7 @@ export async function handleCheckout(req: Request, res: Response) {
       });
     }
 
-    const serverDeliverySettings = getServerDeliverySettings();
+    const serverDeliverySettings = await getServerDeliverySettings();
     const serverDeliverySummary = deliverySettingsService.calculateCheckoutDelivery(
       serverCartItems,
       validatedDistrictName,
@@ -624,7 +624,7 @@ export async function handleCheckout(req: Request, res: Response) {
       const orderCreatedAtIso = new Date().toISOString();
       const combinedShippingAndImportCost = roundMoney(totalBdDeliveryCharge + totalImportShippingCost);
       const isCodOrder = !requiresAdvance;
-      const commissionBreakdown = db.calculateOrderCommissionBreakdown({
+      const commissionBreakdown = await db.calculateOrderCommissionBreakdown({
         items: formattedItems,
         orderCreatedAt: orderCreatedAtIso,
         isCod: isCodOrder,
@@ -632,7 +632,7 @@ export async function handleCheckout(req: Request, res: Response) {
         fallbackTotalAmount: calculatedTotal,
       });
 
-      const { order: createdOrder, duplicatePrevented } = db.createOrderWithInventoryStrict({
+      const { order: createdOrder, duplicatePrevented } = await db.createOrderWithInventoryStrict({
         id: orderId,
         idempotency_key: idempotencyKey || undefined,
         buyer_id: authUser.id,
@@ -697,28 +697,28 @@ export async function handleCheckout(req: Request, res: Response) {
       });
 
       if (!duplicatePrevented) {
-        dispatchOrderEventEmail(createdOrder, 'placed');
+        await dispatchOrderEventEmail(createdOrder, 'placed');
 
         const finalAppliedCode = (coupon_code || couponCode || req.body.coupon_code || req.body.couponCode || '')
           .toString()
           .trim()
           .toUpperCase();
         if (finalAppliedCode) {
-          db.recordCouponUsage(finalAppliedCode);
+          await db.recordCouponUsage(finalAppliedCode);
         }
 
         if (!requiresAdvance || orderSegment === 'retail') {
           enqueueOrderForIvr(createdOrder.id, buyerPhone).catch((err) => {
             console.error('Auto IVR enqueue error for retail order:', err);
           });
-          db.notifyAdmins(
+          await db.notifyAdmins(
             'New Order Awaiting Confirmation Call',
             `Retail Order #${createdOrder.id} for customer ${buyerName} (${buyerPhone}) queued for IVR verification call.`,
             'alert',
             'confirmation-calls'
           );
         } else if (requiresAdvance) {
-          db.notifyAdmins(
+          await db.notifyAdmins(
             'New Advance Payment Order Placed',
             `Order #${createdOrder.id} (${resolvedGatewayName}) awaiting advance payment verification (৳${finalPaidAmount.toLocaleString()}). TrxID: ${resolvedTransactionId}`,
             'payment',

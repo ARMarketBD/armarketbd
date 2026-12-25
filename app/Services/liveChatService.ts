@@ -1,5 +1,6 @@
+import { mapAsync } from '../Support/asyncCollections';
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, User } from '../Repositories/db';
 import { getCustomerLevelProgress, getSellerLevelProgress } from './levelService';
 import {
@@ -102,21 +103,6 @@ export interface LiveChatUserDetailsDTO {
   created_at: string;
 }
 
-function runInTransaction(work: () => void) {
-  sqlite.exec('BEGIN');
-  try {
-    work();
-    sqlite.exec('COMMIT');
-  } catch (err) {
-    try {
-      sqlite.exec('ROLLBACK');
-    } catch {
-      // ignore rollback errors
-    }
-    throw err;
-  }
-}
-
 function stripTags(value: string): string {
   return String(value || '')
     .replace(/[<>]/g, '')
@@ -148,8 +134,8 @@ export function isSafeLogoUrl(url: string | null | undefined): boolean {
   }
 }
 
-function mapSessionRow(row: any): ChatSessionDTO {
-  const linkedUser = row.user_id ? db.findUserById(row.user_id) : undefined;
+async function mapSessionRow(row: any): Promise<ChatSessionDTO> {
+  const linkedUser = row.user_id ? await db.findUserById(row.user_id) : undefined;
   return {
     id: row.id,
     customer_type: row.session_type === 'registered' ? 'registered' : 'guest',
@@ -203,12 +189,12 @@ function mapFaqRow(row: any): ChatFaqDTO {
   };
 }
 
-function getRawSessionRow(sessionId: string): any | undefined {
-  return sqlite.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(sessionId);
+async function getRawSessionRow(sessionId: string): Promise<any | undefined> {
+  return await database.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(sessionId);
 }
 
-function getMessagesForSession(sessionId: string): ChatMessageDTO[] {
-  const rows = sqlite
+async function getMessagesForSession(sessionId: string): Promise<ChatMessageDTO[]> {
+  const rows = await database
     .prepare('SELECT * FROM chat_messages WHERE session_id = ? ORDER BY created_at ASC, id ASC')
     .all(sessionId);
   return rows.map(mapMessageRow);
@@ -245,30 +231,30 @@ export function canStaffAccessSession(user: User, sessionRow: any): boolean {
   return !sessionRow.assigned_employee_id || sessionRow.assigned_employee_id === user.id;
 }
 
-function notifyAllEligibleChatStaff(title: string, message: string, sessionSummary: ChatSessionDTO) {
+async function notifyAllEligibleChatStaff(title: string, message: string, sessionSummary: ChatSessionDTO) {
   const staff = getEligibleChatStaff();
   const targetIds = staff.map((s) => s.id);
-  const created = db.notifyChatStaff(targetIds, title, message, sessionSummary.id);
+  const created = await db.notifyChatStaff(targetIds, title, message, sessionSummary.id);
   chatWebSocketHub.pushStaffNotifications(created, sessionSummary);
 }
 
-function notifySpecificStaff(userId: string, title: string, message: string, sessionSummary: ChatSessionDTO) {
-  const created = db.notifyChatStaff([userId], title, message, sessionSummary.id);
+async function notifySpecificStaff(userId: string, title: string, message: string, sessionSummary: ChatSessionDTO) {
+  const created = await db.notifyChatStaff([userId], title, message, sessionSummary.id);
   chatWebSocketHub.pushStaffNotifications(created, sessionSummary);
 }
 
 // Register WebSocket validators so /ws/chat verifies guest tokens & room access safely
 chatWebSocketHub.registerValidators({
-  verifyGuestSession(sessionId: string, tokenHash: string): boolean {
-    const row = getRawSessionRow(sessionId);
+  async verifyGuestSession(sessionId: string, tokenHash: string): Promise<boolean> {
+    const row = await getRawSessionRow(sessionId);
     if (!row || row.session_type !== 'guest' || !row.guest_token_hash) return false;
     return row.guest_token_hash === tokenHash;
   },
-  canSubscribeSession(
+  async canSubscribeSession(
     actor: { actorKind: ChatWsActorKind; userId?: string; isSuperAdmin?: boolean; guestSessionId?: string },
     sessionId: string
-  ): boolean {
-    const row = getRawSessionRow(sessionId);
+  ): Promise<boolean> {
+    const row = await getRawSessionRow(sessionId);
     if (!row) return false;
     if (actor.actorKind === 'guest') {
       return Boolean(actor.guestSessionId && actor.guestSessionId === sessionId);
@@ -277,7 +263,7 @@ chatWebSocketHub.registerValidators({
       return Boolean(actor.userId && row.user_id === actor.userId);
     }
     if (actor.actorKind === 'staff' && actor.userId) {
-      const staffUser = db.findUserById(actor.userId);
+      const staffUser = await db.findUserById(actor.userId);
       return Boolean(staffUser && canStaffAccessSession(staffUser, row));
     }
     return false;
@@ -288,8 +274,8 @@ export const liveChatService = {
   // --------------------------------------------------------------------------
   // Settings & FAQs
   // --------------------------------------------------------------------------
-  getSettings(): ChatSettingsDTO {
-    const row = sqlite.prepare("SELECT * FROM chat_settings WHERE id = 'singleton'").get() as any;
+  async getSettings(): Promise<ChatSettingsDTO> {
+    const row = await database.prepare("SELECT * FROM chat_settings WHERE id = 'singleton'").get() as any;
     if (!row) {
       const now = new Date().toISOString();
       return {
@@ -316,30 +302,30 @@ export const liveChatService = {
     };
   },
 
-  listFaqs(options?: { activeOnly?: boolean }): ChatFaqDTO[] {
+  async listFaqs(options?: { activeOnly?: boolean }): Promise<ChatFaqDTO[]> {
     const rows = options?.activeOnly
-      ? sqlite
+      ? await database
           .prepare('SELECT * FROM chat_faqs WHERE is_active = 1 ORDER BY sort_order ASC, created_at ASC')
           .all()
-      : sqlite.prepare('SELECT * FROM chat_faqs ORDER BY sort_order ASC, created_at ASC').all();
+      : await database.prepare('SELECT * FROM chat_faqs ORDER BY sort_order ASC, created_at ASC').all();
     return rows.map(mapFaqRow);
   },
 
-  getPublicConfig() {
+  async getPublicConfig() {
     return {
-      settings: this.getSettings(),
-      faqs: this.listFaqs({ activeOnly: true }),
+      settings: await this.getSettings(),
+      faqs: await this.listFaqs({ activeOnly: true }),
     };
   },
 
-  updateSettings(payload: {
+  async updateSettings(payload: {
     assistant_name?: string;
     subtitle?: string;
     welcome_message?: string;
     theme_color?: string;
     logo_url?: string | null;
-  }): { success: true; settings: ChatSettingsDTO } | { success: false; error: string } {
-    const current = this.getSettings();
+  }): Promise<{ success: true; settings: ChatSettingsDTO } | { success: false; error: string }> {
+    const current = await this.getSettings();
 
     const assistantName =
       payload.assistant_name !== undefined ? stripTags(payload.assistant_name) : current.assistant_name;
@@ -370,7 +356,7 @@ export const liveChatService = {
     }
 
     const now = new Date().toISOString();
-    sqlite
+    await database
       .prepare(
         `INSERT INTO chat_settings (id, assistant_name, subtitle, welcome_message, theme_color, logo_url, updated_at)
          VALUES ('singleton', ?, ?, ?, ?, ?, ?)
@@ -384,107 +370,113 @@ export const liveChatService = {
       )
       .run(assistantName, subtitle, welcomeMessage, themeColor, rawLogo, now);
 
-    const updated = this.getSettings();
-    chatWebSocketHub.broadcastConfigUpdated(this.getPublicConfig());
+    const updated = await this.getSettings();
+    chatWebSocketHub.broadcastConfigUpdated(await this.getPublicConfig());
     return { success: true, settings: updated };
   },
 
-  createFaq(payload: {
+  async createFaq(payload: {
     question: string;
     answer: string;
     sort_order?: number;
     is_active?: boolean;
-  }): { success: true; faq: ChatFaqDTO } | { success: false; error: string } {
-    const question = stripTags(payload.question);
-    const answer = stripTags(payload.answer);
-    if (question.length < 3 || question.length > 240) {
-      return { success: false, error: 'FAQ question must be between 3 and 240 characters.' };
-    }
-    if (answer.length < 3 || answer.length > 2000) {
-      return { success: false, error: 'FAQ answer must be between 3 and 2000 characters.' };
-    }
+  }): Promise<{ success: true; faq: ChatFaqDTO } | { success: false; error: string }> {
+    return database.transaction(async () => {
+      const question = stripTags(payload.question);
+      const answer = stripTags(payload.answer);
+      if (question.length < 3 || question.length > 240) {
+        return { success: false, error: 'FAQ question must be between 3 and 240 characters.' };
+      }
+      if (answer.length < 3 || answer.length > 2000) {
+        return { success: false, error: 'FAQ answer must be between 3 and 2000 characters.' };
+      }
 
-    const countRow = sqlite.prepare('SELECT COALESCE(MAX(sort_order), 0) AS maxOrder FROM chat_faqs').get() as any;
-    const sortOrder =
-      Number.isFinite(Number(payload.sort_order)) && Number(payload.sort_order) >= 0
-        ? Math.floor(Number(payload.sort_order))
-        : Number(countRow?.maxOrder || 0) + 1;
-    const isActive = payload.is_active === undefined ? 1 : payload.is_active ? 1 : 0;
-    const id = generateId('faq');
-    const now = new Date().toISOString();
+      const countRow = await database.prepare('SELECT COALESCE(MAX(sort_order), 0) AS maxOrder FROM chat_faqs').get() as any;
+      const sortOrder =
+        Number.isFinite(Number(payload.sort_order)) && Number(payload.sort_order) >= 0
+          ? Math.floor(Number(payload.sort_order))
+          : Number(countRow?.maxOrder || 0) + 1;
+      const isActive = payload.is_active === undefined ? 1 : payload.is_active ? 1 : 0;
+      const id = generateId('faq');
+      const now = new Date().toISOString();
 
-    sqlite
-      .prepare(
-        `INSERT INTO chat_faqs (id, question, answer, sort_order, is_active, created_at, updated_at)
+      await database
+        .prepare(
+          `INSERT INTO chat_faqs (id, question, answer, sort_order, is_active, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(id, question, answer, sortOrder, isActive, now, now);
+        )
+        .run(id, question, answer, sortOrder, isActive, now, now);
 
-    const created = mapFaqRow(sqlite.prepare('SELECT * FROM chat_faqs WHERE id = ?').get(id));
-    chatWebSocketHub.broadcastConfigUpdated(this.getPublicConfig());
-    return { success: true, faq: created };
+      const created = mapFaqRow(await database.prepare('SELECT * FROM chat_faqs WHERE id = ?').get(id));
+      chatWebSocketHub.broadcastConfigUpdated(await this.getPublicConfig());
+      return { success: true, faq: created };
+    });
   },
 
-  updateFaq(
+  async updateFaq(
     faqId: string,
     payload: { question?: string; answer?: string; sort_order?: number; is_active?: boolean }
-  ): { success: true; faq: ChatFaqDTO } | { success: false; error: string } {
-    const existing = sqlite.prepare('SELECT * FROM chat_faqs WHERE id = ?').get(faqId) as any;
-    if (!existing) {
-      return { success: false, error: 'FAQ item not found.' };
-    }
+  ): Promise<{ success: true; faq: ChatFaqDTO } | { success: false; error: string }> {
+    return database.transaction(async () => {
+      const existing = await database.prepare('SELECT * FROM chat_faqs WHERE id = ?').get(faqId) as any;
+      if (!existing) {
+        return { success: false, error: 'FAQ item not found.' };
+      }
 
-    const question = payload.question !== undefined ? stripTags(payload.question) : existing.question;
-    const answer = payload.answer !== undefined ? stripTags(payload.answer) : existing.answer;
-    if (question.length < 3 || question.length > 240) {
-      return { success: false, error: 'FAQ question must be between 3 and 240 characters.' };
-    }
-    if (answer.length < 3 || answer.length > 2000) {
-      return { success: false, error: 'FAQ answer must be between 3 and 2000 characters.' };
-    }
+      const question = payload.question !== undefined ? stripTags(payload.question) : existing.question;
+      const answer = payload.answer !== undefined ? stripTags(payload.answer) : existing.answer;
+      if (question.length < 3 || question.length > 240) {
+        return { success: false, error: 'FAQ question must be between 3 and 240 characters.' };
+      }
+      if (answer.length < 3 || answer.length > 2000) {
+        return { success: false, error: 'FAQ answer must be between 3 and 2000 characters.' };
+      }
 
-    const sortOrder =
-      payload.sort_order !== undefined && Number.isFinite(Number(payload.sort_order))
-        ? Math.floor(Number(payload.sort_order))
-        : Number(existing.sort_order || 0);
-    const isActive =
-      payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : Number(existing.is_active ? 1 : 0);
-    const now = new Date().toISOString();
+      const sortOrder =
+        payload.sort_order !== undefined && Number.isFinite(Number(payload.sort_order))
+          ? Math.floor(Number(payload.sort_order))
+          : Number(existing.sort_order || 0);
+      const isActive =
+        payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : Number(existing.is_active ? 1 : 0);
+      const now = new Date().toISOString();
 
-    sqlite
-      .prepare(
-        `UPDATE chat_faqs
+      await database
+        .prepare(
+          `UPDATE chat_faqs
          SET question = ?, answer = ?, sort_order = ?, is_active = ?, updated_at = ?
          WHERE id = ?`
-      )
-      .run(question, answer, sortOrder, isActive, now, faqId);
+        )
+        .run(question, answer, sortOrder, isActive, now, faqId);
 
-    const updated = mapFaqRow(sqlite.prepare('SELECT * FROM chat_faqs WHERE id = ?').get(faqId));
-    chatWebSocketHub.broadcastConfigUpdated(this.getPublicConfig());
-    return { success: true, faq: updated };
+      const updated = mapFaqRow(await database.prepare('SELECT * FROM chat_faqs WHERE id = ?').get(faqId));
+      chatWebSocketHub.broadcastConfigUpdated(await this.getPublicConfig());
+      return { success: true, faq: updated };
+    });
   },
 
-  deleteFaq(faqId: string): { success: true } | { success: false; error: string } {
-    const existing = sqlite.prepare('SELECT id FROM chat_faqs WHERE id = ?').get(faqId);
-    if (!existing) {
-      return { success: false, error: 'FAQ item not found.' };
-    }
-    sqlite.prepare('DELETE FROM chat_faqs WHERE id = ?').run(faqId);
-    chatWebSocketHub.broadcastConfigUpdated(this.getPublicConfig());
-    return { success: true };
+  async deleteFaq(faqId: string): Promise<{ success: true } | { success: false; error: string }> {
+    return database.transaction(async () => {
+      const existing = await database.prepare('SELECT id FROM chat_faqs WHERE id = ?').get(faqId);
+      if (!existing) {
+        return { success: false, error: 'FAQ item not found.' };
+      }
+      await database.prepare('DELETE FROM chat_faqs WHERE id = ?').run(faqId);
+      chatWebSocketHub.broadcastConfigUpdated(await this.getPublicConfig());
+      return { success: true };
+    });
   },
 
   // --------------------------------------------------------------------------
   // Customer & Guest Session Lifecycle
   // --------------------------------------------------------------------------
-  startGuestSession(payload: {
+  async startGuestSession(payload: {
     name: string;
     phone: string;
     email: string;
     problem: string;
   }):
-    | { success: true; session: ChatSessionDTO; messages: ChatMessageDTO[]; guestToken: string }
-    | { success: false; error: string } {
+    Promise<| { success: true; session: ChatSessionDTO; messages: ChatMessageDTO[]; guestToken: string }
+    | { success: false; error: string }> {
     const name = stripTags(payload.name);
     const phone = stripTags(payload.phone);
     const email = stripTags(payload.email).toLowerCase();
@@ -511,8 +503,8 @@ export const liveChatService = {
     const now = new Date().toISOString();
     const preview = problem.slice(0, 140);
 
-    runInTransaction(() => {
-      sqlite
+    await database.transaction(async () => {
+      await database
         .prepare(
           `INSERT INTO chat_sessions (
             id, session_type, user_id, guest_token_hash, customer_name, customer_phone, customer_email,
@@ -522,7 +514,7 @@ export const liveChatService = {
         )
         .run(sessionId, guestTokenHash, name, phone, email, problem, preview, now, now, now);
 
-      sqlite
+      await database
         .prepare(
           `INSERT INTO chat_messages (
             id, session_id, sender_role, sender_id, sender_name, sender_avatar, sender_designation, content, created_at
@@ -531,10 +523,10 @@ export const liveChatService = {
         .run(messageId, sessionId, name, problem, now);
     });
 
-    const session = mapSessionRow(getRawSessionRow(sessionId));
-    const messages = getMessagesForSession(sessionId);
+    const session = await mapSessionRow(await getRawSessionRow(sessionId));
+    const messages = await getMessagesForSession(sessionId);
 
-    notifyAllEligibleChatStaff(
+    await notifyAllEligibleChatStaff(
       'New Guest Live Chat Started',
       `${name} (${phone}) started a live chat: "${preview}"`,
       session
@@ -544,106 +536,108 @@ export const liveChatService = {
     return { success: true, session, messages, guestToken };
   },
 
-  getGuestSession(sessionId: string, guestToken: string): {
+  async getGuestSession(sessionId: string, guestToken: string): Promise<{
     session: ChatSessionDTO;
     messages: ChatMessageDTO[];
-  } | null {
+  } | null> {
     if (!sessionId || !guestToken) return null;
-    const row = getRawSessionRow(sessionId);
+    const row = await getRawSessionRow(sessionId);
     if (!row || row.session_type !== 'guest' || !row.guest_token_hash) return null;
     if (row.guest_token_hash !== hashToken(guestToken)) return null;
     return {
-      session: mapSessionRow(row),
-      messages: getMessagesForSession(sessionId),
+      session: await mapSessionRow(row),
+      messages: await getMessagesForSession(sessionId),
     };
   },
 
-  getOrStartRegisteredSession(
+  async getOrStartRegisteredSession(
     user: User,
     options?: { forceNew?: boolean }
-  ): {
+  ): Promise<{
     session: ChatSessionDTO;
     messages: ChatMessageDTO[];
     isNew: boolean;
-  } {
-    if (!options?.forceNew) {
-      const existingActive = sqlite
-        .prepare(
-          `SELECT * FROM chat_sessions
+  }> {
+    return database.transaction(async () => {
+      if (!options?.forceNew) {
+        const existingActive = await database
+          .prepare(
+            `SELECT * FROM chat_sessions
            WHERE user_id = ? AND status = 'active'
            ORDER BY updated_at DESC
            LIMIT 1`
-        )
-        .get(user.id) as any;
+          )
+          .get(user.id) as any;
 
-      if (existingActive) {
-        return {
-          session: mapSessionRow(existingActive),
-          messages: getMessagesForSession(existingActive.id),
-          isNew: false,
-        };
+        if (existingActive) {
+          return {
+            session: await mapSessionRow(existingActive),
+            messages: await getMessagesForSession(existingActive.id),
+            isNew: false,
+          };
+        }
       }
-    }
 
-    const sessionId = generateId('chat');
-    const now = new Date().toISOString();
-    const welcomeText = 'Started a new live support conversation.';
+      const sessionId = generateId('chat');
+      const now = new Date().toISOString();
+      const welcomeText = 'Started a new live support conversation.';
 
-    sqlite
-      .prepare(
-        `INSERT INTO chat_sessions (
+      await database
+        .prepare(
+          `INSERT INTO chat_sessions (
           id, session_type, user_id, guest_token_hash, customer_name, customer_phone, customer_email,
           customer_avatar, guest_problem, status, unread_staff_count, unread_customer_count,
           last_message_preview, last_message_at, created_at, updated_at
         ) VALUES (?, 'registered', ?, NULL, ?, ?, ?, ?, NULL, 'active', 1, 0, ?, ?, ?, ?)`
-      )
-      .run(
-        sessionId,
-        user.id,
-        user.name,
-        user.phone || '',
-        user.email,
-        user.avatar || null,
-        welcomeText,
-        now,
-        now,
-        now
+        )
+        .run(
+          sessionId,
+          user.id,
+          user.name,
+          user.phone || '',
+          user.email,
+          user.avatar || null,
+          welcomeText,
+          now,
+          now,
+          now
+        );
+
+      const session = await mapSessionRow(await getRawSessionRow(sessionId));
+      const messages = await getMessagesForSession(sessionId);
+
+      await notifyAllEligibleChatStaff(
+        'New Live Chat Opened',
+        `${user.name} (${user.customer_id || user.shop_id || user.role}) opened a live chat conversation.`,
+        session
       );
+      chatWebSocketHub.broadcastSessionUpdated(session);
 
-    const session = mapSessionRow(getRawSessionRow(sessionId));
-    const messages = getMessagesForSession(sessionId);
-
-    notifyAllEligibleChatStaff(
-      'New Live Chat Opened',
-      `${user.name} (${user.customer_id || user.shop_id || user.role}) opened a live chat conversation.`,
-      session
-    );
-    chatWebSocketHub.broadcastSessionUpdated(session);
-
-    return { session, messages, isNew: true };
+      return { session, messages, isNew: true };
+    });
   },
 
-  getCustomerSessionsHistory(userId: string): ChatSessionDTO[] {
-    const rows = sqlite
+  async getCustomerSessionsHistory(userId: string): Promise<ChatSessionDTO[]> {
+    const rows = await database
       .prepare('SELECT * FROM chat_sessions WHERE user_id = ? ORDER BY updated_at DESC LIMIT 20')
       .all(userId);
-    return rows.map(mapSessionRow);
+    return mapAsync(rows, mapSessionRow);
   },
 
-  sendCustomerMessage(params: {
+  async sendCustomerMessage(params: {
     sessionId: string;
     content: string;
     user?: User;
     guestToken?: string;
   }):
-    | { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
-    | { success: false; status: number; error: string } {
+    Promise<| { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
+    | { success: false; status: number; error: string }> {
     const cleanContent = stripTags(params.content);
     if (!cleanContent || cleanContent.length > 2000) {
       return { success: false, status: 400, error: 'Message must be between 1 and 2000 characters.' };
     }
 
-    const row = getRawSessionRow(params.sessionId);
+    const row = await getRawSessionRow(params.sessionId);
     if (!row) {
       return { success: false, status: 404, error: 'Chat session not found.' };
     }
@@ -676,8 +670,8 @@ export const liveChatService = {
     const now = new Date().toISOString();
     const preview = cleanContent.slice(0, 140);
 
-    runInTransaction(() => {
-      sqlite
+    await database.transaction(async () => {
+      await database
         .prepare(
           `INSERT INTO chat_messages (
             id, session_id, sender_role, sender_id, sender_name, sender_avatar, sender_designation, content, created_at
@@ -685,7 +679,7 @@ export const liveChatService = {
         )
         .run(msgId, row.id, senderRole, senderId, senderName, senderAvatar, cleanContent, now);
 
-      sqlite
+      await database
         .prepare(
           `UPDATE chat_sessions
            SET unread_staff_count = COALESCE(unread_staff_count, 0) + 1,
@@ -697,8 +691,8 @@ export const liveChatService = {
         .run(preview, now, now, row.id);
     });
 
-    const updatedSession = mapSessionRow(getRawSessionRow(row.id));
-    const message = mapMessageRow(sqlite.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId));
+    const updatedSession = await mapSessionRow(await getRawSessionRow(row.id));
+    const message = mapMessageRow(await database.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId));
 
     chatWebSocketHub.clearTypingForSender(row.id, 'customer', senderName);
     chatWebSocketHub.broadcastNewMessage(row.id, message, updatedSession);
@@ -707,15 +701,15 @@ export const liveChatService = {
     return { success: true, session: updatedSession, message };
   },
 
-  selectFaqInSession(params: {
+  async selectFaqInSession(params: {
     sessionId: string;
     faqId: string;
     user?: User;
     guestToken?: string;
   }):
-    | { success: true; session: ChatSessionDTO; messages: ChatMessageDTO[] }
-    | { success: false; status: number; error: string } {
-    const row = getRawSessionRow(params.sessionId);
+    Promise<| { success: true; session: ChatSessionDTO; messages: ChatMessageDTO[] }
+    | { success: false; status: number; error: string }> {
+    const row = await getRawSessionRow(params.sessionId);
     if (!row) {
       return { success: false, status: 404, error: 'Chat session not found.' };
     }
@@ -744,14 +738,14 @@ export const liveChatService = {
       return { success: false, status: 403, error: 'You do not have permission to post to this chat.' };
     }
 
-    const faqRow = sqlite
+    const faqRow = await database
       .prepare('SELECT * FROM chat_faqs WHERE id = ? AND is_active = 1')
       .get(params.faqId) as any;
     if (!faqRow) {
       return { success: false, status: 404, error: 'FAQ question not found or is inactive.' };
     }
 
-    const settings = this.getSettings();
+    const settings = await this.getSettings();
     const questionMsgId = generateId('cmsg');
     const answerMsgId = generateId('cmsg');
     const nowMs = Date.now();
@@ -759,8 +753,8 @@ export const liveChatService = {
     const t2 = new Date(nowMs + 1).toISOString();
     const preview = String(faqRow.answer || '').slice(0, 140);
 
-    runInTransaction(() => {
-      sqlite
+    await database.transaction(async () => {
+      await database
         .prepare(
           `INSERT INTO chat_messages (
             id, session_id, sender_role, sender_id, sender_name, sender_avatar, sender_designation, content, created_at
@@ -768,7 +762,7 @@ export const liveChatService = {
         )
         .run(questionMsgId, row.id, senderRole, senderId, senderName, senderAvatar, faqRow.question, t1);
 
-      sqlite
+      await database
         .prepare(
           `INSERT INTO chat_messages (
             id, session_id, sender_role, sender_id, sender_name, sender_avatar, sender_designation, content, created_at
@@ -783,7 +777,7 @@ export const liveChatService = {
           t2
         );
 
-      sqlite
+      await database
         .prepare(
           `UPDATE chat_sessions
            SET unread_staff_count = COALESCE(unread_staff_count, 0) + 1,
@@ -795,12 +789,12 @@ export const liveChatService = {
         .run(preview, t2, t2, row.id);
     });
 
-    const updatedSession = mapSessionRow(getRawSessionRow(row.id));
+    const updatedSession = await mapSessionRow(await getRawSessionRow(row.id));
     const questionMsg = mapMessageRow(
-      sqlite.prepare('SELECT * FROM chat_messages WHERE id = ?').get(questionMsgId)
+      await database.prepare('SELECT * FROM chat_messages WHERE id = ?').get(questionMsgId)
     );
     const answerMsg = mapMessageRow(
-      sqlite.prepare('SELECT * FROM chat_messages WHERE id = ?').get(answerMsgId)
+      await database.prepare('SELECT * FROM chat_messages WHERE id = ?').get(answerMsgId)
     );
 
     chatWebSocketHub.clearTypingForSender(row.id, 'customer', senderName);
@@ -811,21 +805,21 @@ export const liveChatService = {
     return { success: true, session: updatedSession, messages: [questionMsg, answerMsg] };
   },
 
-  editCustomerMessage(params: {
+  async editCustomerMessage(params: {
     sessionId: string;
     messageId: string;
     content: string;
     user?: User;
     guestToken?: string;
   }):
-    | { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
-    | { success: false; status: number; error: string } {
+    Promise<| { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
+    | { success: false; status: number; error: string }> {
     const cleanContent = stripTags(params.content);
     if (!cleanContent || cleanContent.length > 2000) {
       return { success: false, status: 400, error: 'Message must be between 1 and 2000 characters.' };
     }
 
-    const row = getRawSessionRow(params.sessionId);
+    const row = await getRawSessionRow(params.sessionId);
     if (!row) {
       return { success: false, status: 404, error: 'Chat session not found.' };
     }
@@ -844,7 +838,7 @@ export const liveChatService = {
       return { success: false, status: 403, error: 'You do not have permission to edit messages in this chat.' };
     }
 
-    const msgRow = sqlite
+    const msgRow = await database
       .prepare('SELECT * FROM chat_messages WHERE id = ? AND session_id = ?')
       .get(params.messageId, params.sessionId) as any;
     if (!msgRow) {
@@ -868,27 +862,27 @@ export const liveChatService = {
     }
 
     const now = new Date().toISOString();
-    runInTransaction(() => {
-      sqlite
+    await database.transaction(async () => {
+      await database
         .prepare('UPDATE chat_messages SET content = ?, edited_at = ? WHERE id = ?')
         .run(cleanContent, now, msgRow.id);
 
-      const latest = sqlite
+      const latest = await database
         .prepare('SELECT id FROM chat_messages WHERE session_id = ? ORDER BY created_at DESC, id DESC LIMIT 1')
         .get(row.id) as any;
 
       if (latest?.id === msgRow.id) {
-        sqlite
+        await database
           .prepare('UPDATE chat_sessions SET last_message_preview = ?, updated_at = ? WHERE id = ?')
           .run(cleanContent.slice(0, 140), now, row.id);
       } else {
-        sqlite.prepare('UPDATE chat_sessions SET updated_at = ? WHERE id = ?').run(now, row.id);
+        await database.prepare('UPDATE chat_sessions SET updated_at = ? WHERE id = ?').run(now, row.id);
       }
     });
 
-    const updatedSession = mapSessionRow(getRawSessionRow(row.id));
+    const updatedSession = await mapSessionRow(await getRawSessionRow(row.id));
     const updatedMessage = mapMessageRow(
-      sqlite.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgRow.id)
+      await database.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgRow.id)
     );
 
     chatWebSocketHub.broadcastMessageEdited(row.id, updatedMessage, updatedSession);
@@ -897,8 +891,8 @@ export const liveChatService = {
     return { success: true, session: updatedSession, message: updatedMessage };
   },
 
-  markCustomerRead(params: { sessionId: string; user?: User; guestToken?: string }): boolean {
-    const row = getRawSessionRow(params.sessionId);
+  async markCustomerRead(params: { sessionId: string; user?: User; guestToken?: string }): Promise<boolean> {
+    const row = await getRawSessionRow(params.sessionId);
     if (!row) return false;
     const allowedUser = params.user && row.user_id && row.user_id === params.user.id;
     const allowedGuest =
@@ -907,7 +901,7 @@ export const liveChatService = {
       row.guest_token_hash === hashToken(params.guestToken);
     if (!allowedUser && !allowedGuest) return false;
 
-    sqlite
+    await database
       .prepare('UPDATE chat_sessions SET unread_customer_count = 0 WHERE id = ?')
       .run(params.sessionId);
     return true;
@@ -916,20 +910,20 @@ export const liveChatService = {
   // --------------------------------------------------------------------------
   // Admin & Employee Live Chat Console
   // --------------------------------------------------------------------------
-  listStaffSessions(
+  async listStaffSessions(
     actor: User,
     filters?: { status?: 'active' | 'closed' | 'all'; search?: string }
-  ): {
+  ): Promise<{
     sessions: ChatSessionDTO[];
     activeCount: number;
     previousCount: number;
     totalUnread: number;
-  } {
-    const allRows = sqlite
+  }> {
+    const allRows = await database
       .prepare('SELECT * FROM chat_sessions ORDER BY COALESCE(last_message_at, created_at) DESC')
       .all() as any[];
 
-    const accessible = allRows.filter((r) => canStaffAccessSession(actor, r)).map(mapSessionRow);
+    const accessible = await mapAsync(allRows.filter((r) => canStaffAccessSession(actor, r)), mapSessionRow);
     const activeCount = accessible.filter((s) => s.status === 'active').length;
     const previousCount = accessible.filter((s) => s.status === 'closed').length;
     const totalUnread = accessible
@@ -961,18 +955,18 @@ export const liveChatService = {
     };
   },
 
-  getSessionDetailForStaff(
+  async getSessionDetailForStaff(
     actor: User,
     sessionId: string
   ):
-    | {
+    Promise<| {
         success: true;
         session: ChatSessionDTO;
         messages: ChatMessageDTO[];
         userProfile: LiveChatUserDetailsDTO | null;
       }
-    | { success: false; status: number; error: string } {
-    const row = getRawSessionRow(sessionId);
+    | { success: false; status: number; error: string }> {
+    const row = await getRawSessionRow(sessionId);
     if (!row) {
       return { success: false, status: 404, error: 'Chat session not found.' };
     }
@@ -980,13 +974,13 @@ export const liveChatService = {
       return { success: false, status: 403, error: 'Forbidden: You do not have access to this chat conversation.' };
     }
 
-    sqlite.prepare('UPDATE chat_sessions SET unread_staff_count = 0 WHERE id = ?').run(sessionId);
-    const session = mapSessionRow(getRawSessionRow(sessionId));
-    const messages = getMessagesForSession(sessionId);
+    await database.prepare('UPDATE chat_sessions SET unread_staff_count = 0 WHERE id = ?').run(sessionId);
+    const session = await mapSessionRow(await getRawSessionRow(sessionId));
+    const messages = await getMessagesForSession(sessionId);
 
     let userProfile: LiveChatUserDetailsDTO | null = null;
     if (row.user_id) {
-      const u = db.findUserById(row.user_id);
+      const u = await db.findUserById(row.user_id);
       if (u) {
         const userOrders = db
           .getAllOrders()
@@ -1004,11 +998,11 @@ export const liveChatService = {
         let levelTier: string | undefined;
         try {
           if (u.role === 'seller') {
-            const prog = getSellerLevelProgress(u.id) as any;
+            const prog = await getSellerLevelProgress(u.id) as any;
             levelLabel = prog?.currentLabel || prog?.levelLabel;
             levelTier = prog?.currentLevel || prog?.level;
           } else if (u.role === 'buyer') {
-            const prog = getCustomerLevelProgress(u.id) as any;
+            const prog = await getCustomerLevelProgress(u.id) as any;
             levelLabel = prog?.currentLabel || prog?.levelLabel;
             levelTier = prog?.currentLevel || prog?.level;
           }
@@ -1045,19 +1039,19 @@ export const liveChatService = {
     return { success: true, session, messages, userProfile };
   },
 
-  sendStaffMessage(
+  async sendStaffMessage(
     actor: User,
     sessionId: string,
     content: string
   ):
-    | { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
-    | { success: false; status: number; error: string } {
+    Promise<| { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
+    | { success: false; status: number; error: string }> {
     const cleanContent = stripTags(content);
     if (!cleanContent || cleanContent.length > 2000) {
       return { success: false, status: 400, error: 'Reply message must be between 1 and 2000 characters.' };
     }
 
-    const row = getRawSessionRow(sessionId);
+    const row = await getRawSessionRow(sessionId);
     if (!row) {
       return { success: false, status: 404, error: 'Chat session not found.' };
     }
@@ -1070,8 +1064,8 @@ export const liveChatService = {
     const now = new Date().toISOString();
     const preview = cleanContent.slice(0, 140);
 
-    runInTransaction(() => {
-      sqlite
+    await database.transaction(async () => {
+      await database
         .prepare(
           `INSERT INTO chat_messages (
             id, session_id, sender_role, sender_id, sender_name, sender_avatar, sender_designation, content, created_at
@@ -1079,7 +1073,7 @@ export const liveChatService = {
         )
         .run(msgId, sessionId, actor.id, actor.name, actor.avatar || null, designation, cleanContent, now);
 
-      sqlite
+      await database
         .prepare(
           `UPDATE chat_sessions
            SET status = 'active',
@@ -1094,8 +1088,8 @@ export const liveChatService = {
         .run(preview, now, now, sessionId);
     });
 
-    const updatedSession = mapSessionRow(getRawSessionRow(sessionId));
-    const message = mapMessageRow(sqlite.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId));
+    const updatedSession = await mapSessionRow(await getRawSessionRow(sessionId));
+    const message = mapMessageRow(await database.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId));
 
     chatWebSocketHub.clearTypingForSender(sessionId, 'staff', actor.name);
     chatWebSocketHub.broadcastNewMessage(sessionId, message, updatedSession);
@@ -1104,20 +1098,20 @@ export const liveChatService = {
     return { success: true, session: updatedSession, message };
   },
 
-  editStaffMessage(
+  async editStaffMessage(
     actor: User,
     sessionId: string,
     messageId: string,
     content: string
   ):
-    | { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
-    | { success: false; status: number; error: string } {
+    Promise<| { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
+    | { success: false; status: number; error: string }> {
     const cleanContent = stripTags(content);
     if (!cleanContent || cleanContent.length > 2000) {
       return { success: false, status: 400, error: 'Message must be between 1 and 2000 characters.' };
     }
 
-    const row = getRawSessionRow(sessionId);
+    const row = await getRawSessionRow(sessionId);
     if (!row) {
       return { success: false, status: 404, error: 'Chat session not found.' };
     }
@@ -1128,7 +1122,7 @@ export const liveChatService = {
       return { success: false, status: 400, error: 'Closed conversations cannot be edited.' };
     }
 
-    const msgRow = sqlite
+    const msgRow = await database
       .prepare('SELECT * FROM chat_messages WHERE id = ? AND session_id = ?')
       .get(messageId, sessionId) as any;
     if (!msgRow) {
@@ -1148,27 +1142,27 @@ export const liveChatService = {
     }
 
     const now = new Date().toISOString();
-    runInTransaction(() => {
-      sqlite
+    await database.transaction(async () => {
+      await database
         .prepare('UPDATE chat_messages SET content = ?, edited_at = ? WHERE id = ?')
         .run(cleanContent, now, msgRow.id);
 
-      const latest = sqlite
+      const latest = await database
         .prepare('SELECT id FROM chat_messages WHERE session_id = ? ORDER BY created_at DESC, id DESC LIMIT 1')
         .get(sessionId) as any;
 
       if (latest?.id === msgRow.id) {
-        sqlite
+        await database
           .prepare('UPDATE chat_sessions SET last_message_preview = ?, updated_at = ? WHERE id = ?')
           .run(cleanContent.slice(0, 140), now, sessionId);
       } else {
-        sqlite.prepare('UPDATE chat_sessions SET updated_at = ? WHERE id = ?').run(now, sessionId);
+        await database.prepare('UPDATE chat_sessions SET updated_at = ? WHERE id = ?').run(now, sessionId);
       }
     });
 
-    const updatedSession = mapSessionRow(getRawSessionRow(sessionId));
+    const updatedSession = await mapSessionRow(await getRawSessionRow(sessionId));
     const updatedMessage = mapMessageRow(
-      sqlite.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgRow.id)
+      await database.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgRow.id)
     );
 
     chatWebSocketHub.broadcastMessageEdited(sessionId, updatedMessage, updatedSession);
@@ -1177,14 +1171,14 @@ export const liveChatService = {
     return { success: true, session: updatedSession, message: updatedMessage };
   },
 
-  assignChatToEmployee(
+  async assignChatToEmployee(
     actor: User,
     sessionId: string,
     employeeId: string
   ):
-    | { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
-    | { success: false; status: number; error: string } {
-    const row = getRawSessionRow(sessionId);
+    Promise<| { success: true; session: ChatSessionDTO; message: ChatMessageDTO }
+    | { success: false; status: number; error: string }> {
+    const row = await getRawSessionRow(sessionId);
     if (!row) {
       return { success: false, status: 404, error: 'Chat session not found.' };
     }
@@ -1192,7 +1186,7 @@ export const liveChatService = {
       return { success: false, status: 403, error: 'Forbidden: You cannot assign this chat.' };
     }
 
-    const target = db.findUserById(employeeId);
+    const target = await db.findUserById(employeeId);
     if (!target || target.role !== 'admin' || !hasLiveChatPermission(target)) {
       return {
         success: false,
@@ -1206,8 +1200,8 @@ export const liveChatService = {
     const noticeText = `Chat assigned to ${target.name} (${targetDesignation}) by ${actor.name}.`;
     const msgId = generateId('cmsg');
 
-    runInTransaction(() => {
-      sqlite
+    await database.transaction(async () => {
+      await database
         .prepare(
           `UPDATE chat_sessions
            SET assigned_employee_id = ?,
@@ -1219,7 +1213,7 @@ export const liveChatService = {
         )
         .run(target.id, target.name, targetDesignation, now, now, sessionId);
 
-      sqlite
+      await database
         .prepare(
           `INSERT INTO chat_messages (
             id, session_id, sender_role, sender_id, sender_name, sender_avatar, sender_designation, content, created_at
@@ -1228,12 +1222,12 @@ export const liveChatService = {
         .run(msgId, sessionId, actor.id, noticeText, now);
     });
 
-    const updatedSession = mapSessionRow(getRawSessionRow(sessionId));
-    const systemMsg = mapMessageRow(sqlite.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId));
+    const updatedSession = await mapSessionRow(await getRawSessionRow(sessionId));
+    const systemMsg = mapMessageRow(await database.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId));
 
     const customerLabel = updatedSession.guest_name || updatedSession.guest_email || 'Customer';
     if (target.id !== actor.id) {
-      notifySpecificStaff(
+      await notifySpecificStaff(
         target.id,
         'Live Chat Assigned to You',
         `${actor.name} assigned a conversation with ${customerLabel} to you.`,
@@ -1247,12 +1241,12 @@ export const liveChatService = {
     return { success: true, session: updatedSession, message: systemMsg };
   },
 
-  updateSessionStatus(
+  async updateSessionStatus(
     actor: User,
     sessionId: string,
     status: 'active' | 'closed'
-  ): { success: true; session: ChatSessionDTO; message: ChatMessageDTO } | { success: false; status: number; error: string } {
-    const row = getRawSessionRow(sessionId);
+  ): Promise<{ success: true; session: ChatSessionDTO; message: ChatMessageDTO } | { success: false; status: number; error: string }> {
+    const row = await getRawSessionRow(sessionId);
     if (!row) {
       return { success: false, status: 404, error: 'Chat session not found.' };
     }
@@ -1268,8 +1262,8 @@ export const liveChatService = {
         : `Conversation reopened by ${actor.name}.`;
     const msgId = generateId('cmsg');
 
-    runInTransaction(() => {
-      sqlite
+    await database.transaction(async () => {
+      await database
         .prepare(
           `UPDATE chat_sessions
            SET status = ?, closed_at = ?, updated_at = ?
@@ -1277,7 +1271,7 @@ export const liveChatService = {
         )
         .run(status, closedAt, now, sessionId);
 
-      sqlite
+      await database
         .prepare(
           `INSERT INTO chat_messages (
             id, session_id, sender_role, sender_id, sender_name, sender_avatar, sender_designation, content, created_at
@@ -1286,8 +1280,8 @@ export const liveChatService = {
         .run(msgId, sessionId, actor.id, noticeText, now);
     });
 
-    const updatedSession = mapSessionRow(getRawSessionRow(sessionId));
-    const systemMsg = mapMessageRow(sqlite.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId));
+    const updatedSession = await mapSessionRow(await getRawSessionRow(sessionId));
+    const systemMsg = mapMessageRow(await database.prepare('SELECT * FROM chat_messages WHERE id = ?').get(msgId));
 
     chatWebSocketHub.broadcastNewMessage(sessionId, systemMsg, updatedSession);
     chatWebSocketHub.broadcastSessionUpdated(updatedSession);
