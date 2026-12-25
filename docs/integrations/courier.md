@@ -18,7 +18,13 @@ Paperfly is the courier provider currently integrated with the shipment workflow
 
 #### Configuration
 
+##### Admin Dashboard Configuration
+
 Obtain the merchant and API details from Paperfly. Admin settings require the panel username, password, API key and AR Market merchant code. Configure the payout account as required by the provider.
+
+##### Environment Configuration
+
+No Paperfly-specific environment variables are documented in this guide. Configure the Paperfly account details in **Manage Courier > Settings**.
 
 #### Setup
 
@@ -31,9 +37,15 @@ Obtain the merchant and API details from Paperfly. Admin settings require the pa
 
 Use **Manage Courier > Settings** for provider credentials and payout details, **Thana matching** to map delivery areas, and **Manage Courier > Shipments** to review shipment status and issues. Sellers maintain their pickup details through their seller account.
 
-#### Live Testing
+#### Testing
 
-Automated sandbox tests use a local Paperfly-compatible server and do not create a real parcel. For a real-account check, get the owner's approval first. Send one test order, compare its address and cash amount in the Paperfly panel, then cancel it. Paperfly may receive every ready order while enabled, so perform this check at a quiet time.
+##### Sandbox Testing
+
+Automated sandbox tests use a local Paperfly-compatible server and do not create a real parcel. Run these tests before connecting a live account.
+
+##### Production Testing
+
+For a real-account check, get the shop owner's approval first. Send one test order, compare its address and cash amount in the Paperfly panel, then cancel it. Paperfly may receive every ready order while enabled, so perform this check at a quiet time.
 
 Confirm these details with Paperfly before production use:
 - How a new seller's merchant code is returned.
@@ -52,6 +64,6 @@ Confirm these details with Paperfly before production use:
 | Did not answer in time | Wait. The application checks with Paperfly before retrying. |
 | No tracking number | Copy it from the Paperfly panel into the shipment. |
 
-## Automated Testing
+## Automated Tests
 
-Run bun run test:server for server-side tests. The integration sandbox covers Paperfly authentication, required fields, known thanas and repeated orders without creating real parcels. Run bun run sandbox to start the local sandbox. Start the application with INTEGRATION_SANDBOX=true for the local Paperfly address used by the sandbox.
+Run `bun run test:server` for server-side tests. Run `bun run sandbox` to start the local sandbox, and start the application with `INTEGRATION_SANDBOX=true` for the local Paperfly address used by the sandbox.
