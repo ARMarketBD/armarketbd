@@ -1,9 +1,10 @@
-import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const usersTable = sqliteTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  email: text('email').notNull().unique(),
+  email: text('email').notNull(),
   password_hash: text('password_hash').notNull(),
   role: text('role').notNull(), // 'buyer' | 'seller' | 'admin'
   is_verified: integer('is_verified').notNull().default(0),
@@ -71,7 +72,10 @@ export const usersTable = sqliteTable('users', {
   mobile_verified_at: text('mobile_verified_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  uniqueIndex('uq_users_email_role').on(table.email, table.role),
+  index('idx_users_role_created').on(table.role, table.created_at),
+]);
 
 export const productsTable = sqliteTable('products', {
   id: text('id').primaryKey(),
@@ -131,7 +135,17 @@ export const productsTable = sqliteTable('products', {
   views_count: integer('views_count').notNull().default(0),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_products_seller_cat_status').on(table.seller_id, table.category, table.status),
+  check('chk_products_packaging_type', sql`packaging_type IS NULL OR packaging_type IN ('per_piece', 'per_carton')`),
+  check('chk_products_minimum_order', sql`minimum_order_quantity IS NULL OR minimum_order_quantity >= 1`),
+  check('chk_products_air_method', sql`COALESCE(air_shipping_enabled, 0) <> 1 OR (air_calculation_method IS NOT NULL AND air_calculation_method IN ('kg', 'cbm', 'fixed'))`),
+  check('chk_products_air_single_method', sql`COALESCE(air_shipping_enabled, 0) <> 1 OR ((air_rate_per_kg IS NULL OR air_calculation_method = 'kg') AND (air_rate_per_cbm IS NULL OR air_calculation_method = 'cbm') AND (air_fixed_cost IS NULL OR air_calculation_method = 'fixed'))`),
+  check('chk_products_air_rates_positive', sql`COALESCE(air_rate_per_kg, 1) > 0 AND COALESCE(air_rate_per_cbm, 1) > 0 AND COALESCE(air_fixed_cost, 1) > 0`),
+  check('chk_products_sea_method', sql`COALESCE(sea_shipping_enabled, 0) <> 1 OR (sea_calculation_method IS NOT NULL AND sea_calculation_method IN ('kg', 'cbm', 'fixed'))`),
+  check('chk_products_sea_single_method', sql`COALESCE(sea_shipping_enabled, 0) <> 1 OR ((sea_rate_per_kg IS NULL OR sea_calculation_method = 'kg') AND (sea_rate_per_cbm IS NULL OR sea_calculation_method = 'cbm') AND (sea_fixed_cost IS NULL OR sea_calculation_method = 'fixed'))`),
+  check('chk_products_sea_rates_positive', sql`COALESCE(sea_rate_per_kg, 1) > 0 AND COALESCE(sea_rate_per_cbm, 1) > 0 AND COALESCE(sea_fixed_cost, 1) > 0`),
+]);
 
 export const ordersTable = sqliteTable('orders', {
   id: text('id').primaryKey(),
@@ -196,7 +210,10 @@ export const ordersTable = sqliteTable('orders', {
   call_state: text('call_state'), // JSON with the confirmation call fields (ivr_*) and the cancellation reason
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_orders_created_status').on(table.created_at, table.status, table.order_segment),
+  uniqueIndex('idx_orders_idempotency_key').on(table.idempotency_key).where(sql`idempotency_key IS NOT NULL AND idempotency_key != ''`),
+]);
 
 export const categoriesTable = sqliteTable('categories', {
   id: text('id').primaryKey(),
@@ -242,7 +259,7 @@ export const couponsTable = sqliteTable('coupons', {
   banner_image: text('banner_image'),
   status: text('status').default('active'),
   times_used: integer('times_used').default(0),
-  seller_type: text('seller_type'),
+  seller_type: text('seller_type').default('All Merchants'),
   created_at: text('created_at'),
   updated_at: text('updated_at'),
 });
@@ -268,7 +285,7 @@ export const commissionSettingsTable = sqliteTable('commission_settings', {
 export const activityLogsTable = sqliteTable('activity_logs', {
   id: text('id').primaryKey(),
   action: text('action').notNull(),
-  category: text('category').notNull(),
+  category: text('category').notNull().default('system'),
   actor_id: text('actor_id'),
   actor_name: text('actor_name'),
   actor_email: text('actor_email'),
@@ -337,7 +354,11 @@ export const otpVerificationsTable = sqliteTable('otp_verifications', {
   ip_address: text('ip_address'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_otp_expires').on(table.expires_at),
+  index('idx_otp_phone_purpose').on(table.phone_normalized, table.purpose, table.created_at),
+  index('idx_otp_reset_hash').on(table.reset_token_hash),
+]);
 
 export const notificationJobsTable = sqliteTable('notification_jobs', {
   id: text('id').primaryKey(),
@@ -355,7 +376,9 @@ export const notificationJobsTable = sqliteTable('notification_jobs', {
   last_error: text('last_error'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_notification_jobs_poll').on(table.status, table.next_run_at),
+]);
 
 export const communicationLogsTable = sqliteTable('communication_logs', {
   id: text('id').primaryKey(),
@@ -368,7 +391,10 @@ export const communicationLogsTable = sqliteTable('communication_logs', {
   retry_count: integer('retry_count').notNull().default(0),
   metadata_json: text('metadata_json'),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_comm_logs_channel_cat').on(table.channel, table.category, table.created_at),
+  index('idx_comm_logs_created').on(table.created_at),
+]);
 
 
 export const reviewsTable = sqliteTable('reviews', {
@@ -427,7 +453,9 @@ export const sellerWithdrawalsTable = sqliteTable('seller_withdrawals', {
   processed_at: text('processed_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_withdrawals_status_created').on(table.status, table.created_at),
+]);
 
 export const blogCategoriesTable = sqliteTable('blog_categories', {
   id: text('id').primaryKey(),
@@ -444,7 +472,7 @@ export const blogsTable = sqliteTable('blogs', {
   short_description: text('short_description').notNull(),
   content_html: text('content_html').notNull(),
   featured_image: text('featured_image'),
-  category_id: text('category_id'),
+  category_id: text('category_id').references(() => blogCategoriesTable.id, { onDelete: 'set null' }),
   category_name: text('category_name').notNull(),
   author_name: text('author_name').notNull(),
   status: text('status').notNull().default('unpublished'), // 'published' | 'unpublished'
@@ -453,7 +481,10 @@ export const blogsTable = sqliteTable('blogs', {
   published_at: text('published_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_blogs_category_status').on(table.category_id, table.status),
+  index('idx_blogs_status_published').on(table.status, table.published_at, table.created_at),
+]);
 
 export const feedCommentsTable = sqliteTable('feed_comments', {
   id: text('id').primaryKey(),
@@ -471,7 +502,10 @@ export const feedCommentsTable = sqliteTable('feed_comments', {
   moderation_reason: text('moderation_reason'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_feed_comments_post').on(table.post_id, table.created_at),
+  index('idx_feed_comments_status').on(table.status),
+]);
 
 export const feedReportsTable = sqliteTable('feed_reports', {
   id: text('id').primaryKey(),
@@ -501,7 +535,11 @@ export const feedReportsTable = sqliteTable('feed_reports', {
   action_history_json: text('action_history_json'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_feed_reports_status_created').on(table.status, table.created_at),
+  index('idx_feed_reports_target').on(table.post_id, table.comment_id),
+  index('idx_feed_reports_type_created').on(table.report_type, table.created_at),
+]);
 
 export const feedContentOverridesTable = sqliteTable('feed_content_overrides', {
   target_key: text('target_key').primaryKey(), // '<post|comment>:<id>'
@@ -531,7 +569,10 @@ export const kycDocumentsTable = sqliteTable('kyc_documents', {
   error_message: text('error_message'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_kyc_docs_seller').on(table.seller_id, table.created_at),
+  index('idx_kyc_docs_sha256').on(table.sha256, table.status),
+]);
 
 export const kycJobsTable = sqliteTable('kyc_jobs', {
   id: text('id').primaryKey(),
@@ -544,7 +585,9 @@ export const kycJobsTable = sqliteTable('kyc_jobs', {
   error_message: text('error_message'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_kyc_jobs_status').on(table.status, table.created_at),
+]);
 
 export const platformExpensesTable = sqliteTable('platform_expenses', {
   id: text('id').primaryKey(),
@@ -556,7 +599,9 @@ export const platformExpensesTable = sqliteTable('platform_expenses', {
   created_by: text('created_by'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_expenses_date_cat').on(table.expense_date, table.category),
+]);
 
 export const analyticsEventsTable = sqliteTable('analytics_events', {
   id: text('id').primaryKey(),
@@ -569,7 +614,9 @@ export const analyticsEventsTable = sqliteTable('analytics_events', {
   device_type: text('device_type').notNull().default('desktop'), // 'desktop' | 'mobile' | 'tablet'
   session_id: text('session_id'),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_analytics_events_type_created').on(table.event_type, table.created_at, table.product_id),
+]);
 
 export const levelConfigsTable = sqliteTable('level_configs', {
   id: text('id').primaryKey(), // 'seller' | 'customer'
@@ -590,7 +637,9 @@ export const userLevelStatesTable = sqliteTable('user_level_states', {
   metrics_json: text('metrics_json'),
   last_evaluated_at: text('last_evaluated_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_user_level_states_scope_level').on(table.role_scope, table.current_level),
+]);
 
 export const levelHistoryTable = sqliteTable('level_history', {
   id: text('id').primaryKey(),
@@ -604,7 +653,10 @@ export const levelHistoryTable = sqliteTable('level_history', {
   changed_by_id: text('changed_by_id'),
   changed_by_name: text('changed_by_name'),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_level_history_role_created').on(table.user_role, table.created_at),
+  index('idx_level_history_user').on(table.user_id, table.created_at),
+]);
 
 export const lowStockNotificationsTable = sqliteTable('low_stock_notifications', {
   product_id: text('product_id').primaryKey(),
@@ -615,7 +667,9 @@ export const lowStockNotificationsTable = sqliteTable('low_stock_notifications',
   last_source: text('last_source').notNull().default('auto'), // 'auto' | 'admin_manual'
   notification_count: integer('notification_count').notNull().default(1),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_low_stock_notifications_seller').on(table.seller_id, table.updated_at),
+]);
 
 export const siteBrandingTable = sqliteTable('site_branding', {
   id: text('id').primaryKey(),
@@ -624,8 +678,8 @@ export const siteBrandingTable = sqliteTable('site_branding', {
   invoice_logo_url: text('invoice_logo_url'),
   favicon_url: text('favicon_url'),
   marketplace_active: integer('marketplace_active').notNull().default(1),
-  marketplace_primary_value: text('marketplace_primary_value').notNull(),
-  marketplace_audit_notes: text('marketplace_audit_notes').notNull(),
+  marketplace_primary_value: text('marketplace_primary_value').notNull().default('16 Active Taxonomy Categories'),
+  marketplace_audit_notes: text('marketplace_audit_notes').notNull().default('Verified multi-vendor marketplace governance & brand identity settings.'),
   footer_legal_links_json: text('footer_legal_links_json'),
   footer_copyright_text: text('footer_copyright_text'),
   footer_brand_description: text('footer_brand_description'),
@@ -645,7 +699,10 @@ export const countriesTable = sqliteTable('countries', {
   is_active: integer('is_active').notNull().default(1),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  uniqueIndex('idx_countries_code_ci').on(sql`UPPER(${table.code})`),
+  uniqueIndex('idx_countries_name_ci').on(sql`LOWER(${table.name})`),
+]);
 
 export const districtsTable = sqliteTable('districts', {
   id: text('id').primaryKey(),
@@ -659,7 +716,10 @@ export const districtsTable = sqliteTable('districts', {
   is_active: integer('is_active').notNull().default(1),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_districts_country_id').on(table.country_id),
+  uniqueIndex('idx_districts_country_name_ci').on(table.country_id, sql`LOWER(${table.name})`),
+]);
 
 export const thanasTable = sqliteTable('thanas', {
   id: text('id').primaryKey(),
@@ -670,7 +730,10 @@ export const thanasTable = sqliteTable('thanas', {
   is_active: integer('is_active').notNull().default(1),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_thanas_district_id').on(table.district_id),
+  uniqueIndex('idx_thanas_district_name_ci').on(table.district_id, sql`LOWER(${table.name})`),
+]);
 
 export const locationDisplaySettingsTable = sqliteTable('location_display_settings', {
   page_key: text('page_key').primaryKey(),
@@ -702,7 +765,9 @@ export const chatFaqsTable = sqliteTable('chat_faqs', {
   is_active: integer('is_active').notNull().default(1),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_chat_faqs_order').on(table.sort_order, table.created_at),
+]);
 
 export const chatSessionsTable = sqliteTable('chat_sessions', {
   id: text('id').primaryKey(),
@@ -726,7 +791,11 @@ export const chatSessionsTable = sqliteTable('chat_sessions', {
   closed_at: text('closed_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_chat_sessions_assigned').on(table.assigned_employee_id, table.status),
+  index('idx_chat_sessions_status_last').on(table.status, table.last_message_at),
+  index('idx_chat_sessions_user').on(table.user_id, table.last_message_at),
+]);
 
 export const chatMessagesTable = sqliteTable('chat_messages', {
   id: text('id').primaryKey(),
@@ -742,7 +811,9 @@ export const chatMessagesTable = sqliteTable('chat_messages', {
   is_read: integer('is_read').notNull().default(0),
   edited_at: text('edited_at'),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_chat_messages_session').on(table.session_id, table.created_at),
+]);
 
 export const rbacRolesTable = sqliteTable('rbac_roles', {
   id: text('id').primaryKey(),
@@ -754,7 +825,9 @@ export const rbacRolesTable = sqliteTable('rbac_roles', {
   created_by: text('created_by'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  uniqueIndex('idx_rbac_roles_name_ci').on(sql`LOWER(${table.name})`),
+]);
 
 export const employeeIdSequenceTable = sqliteTable('employee_id_sequence', {
   id: text('id').primaryKey(), // 'employee'
@@ -779,7 +852,11 @@ export const employeeProfilesTable = sqliteTable('employee_profiles', {
   created_by: text('created_by'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_employee_profiles_emp_id').on(table.employee_id),
+  index('idx_employee_profiles_role_id').on(table.role_id),
+  index('idx_employee_profiles_status').on(table.account_status, table.suspended_until),
+]);
 
 export const employeeDocumentsTable = sqliteTable('employee_documents', {
   id: text('id').primaryKey(),
@@ -791,7 +868,9 @@ export const employeeDocumentsTable = sqliteTable('employee_documents', {
   height: integer('height'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_employee_docs_user').on(table.employee_user_id, table.doc_type),
+]);
 
 export const employeeAuditLogsTable = sqliteTable('employee_audit_logs', {
   id: text('id').primaryKey(),
@@ -807,7 +886,10 @@ export const employeeAuditLogsTable = sqliteTable('employee_audit_logs', {
   reason: text('reason'),
   ip_address: text('ip_address'),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_employee_audit_created').on(table.created_at),
+  index('idx_employee_audit_target').on(table.target_user_id, table.created_at),
+]);
 
 export const feedPostsTable = sqliteTable('feed_posts', {
   id: text('id').primaryKey(),
@@ -843,20 +925,32 @@ export const feedPostsTable = sqliteTable('feed_posts', {
   is_pinned: integer('is_pinned').notNull().default(0),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_feed_posts_author').on(table.author_id, table.created_at),
+  index('idx_feed_posts_group').on(table.group_id, table.created_at),
+  index('idx_feed_posts_poll_expiry').on(table.is_closed, table.poll_ends_at),
+  index('idx_feed_posts_status_created').on(table.status, table.moderation_status, table.created_at),
+  index('idx_feed_posts_type').on(table.content_type, table.created_at),
+]);
 
 export const feedReactionsTable = sqliteTable('feed_reactions', {
   post_id: text('post_id').notNull(),
   user_id: text('user_id').notNull(),
   reaction_type: text('reaction_type').notNull().default('like'),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.post_id, table.user_id] }),
+  index('idx_feed_reactions_user').on(table.user_id, table.created_at),
+]);
 
 export const feedSavesTable = sqliteTable('feed_saves', {
   post_id: text('post_id').notNull(),
   user_id: text('user_id').notNull(),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.post_id, table.user_id] }),
+  index('idx_feed_saves_user').on(table.user_id, table.created_at),
+]);
 
 export const feedSharesTable = sqliteTable('feed_shares', {
   id: text('id').primaryKey(),
@@ -864,13 +958,17 @@ export const feedSharesTable = sqliteTable('feed_shares', {
   user_id: text('user_id').notNull(),
   channel: text('channel').notNull().default('copy_link'),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_feed_shares_post').on(table.post_id, table.created_at),
+]);
 
 export const feedHidesTable = sqliteTable('feed_hides', {
   post_id: text('post_id').notNull(),
   user_id: text('user_id').notNull(),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.post_id, table.user_id] }),
+]);
 
 export const feedImpressionsTable = sqliteTable('feed_impressions', {
   user_id: text('user_id').notNull(),
@@ -879,13 +977,19 @@ export const feedImpressionsTable = sqliteTable('feed_impressions', {
   last_seen_at: text('last_seen_at').notNull(),
   clicked: integer('clicked').notNull().default(0),
   dwell_ms: integer('dwell_ms').notNull().default(0),
-});
+}, (table) => [
+  primaryKey({ columns: [table.user_id, table.post_id] }),
+  index('idx_feed_impressions_user').on(table.user_id, table.last_seen_at),
+]);
 
 export const userFollowsTable = sqliteTable('user_follows', {
   follower_id: text('follower_id').notNull(),
   following_id: text('following_id').notNull(),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.follower_id, table.following_id] }),
+  index('idx_user_follows_following').on(table.following_id, table.created_at),
+]);
 
 export const profileViewsTable = sqliteTable('profile_views', {
   id: text('id').primaryKey(),
@@ -893,7 +997,9 @@ export const profileViewsTable = sqliteTable('profile_views', {
   viewer_id: text('viewer_id'),
   session_key: text('session_key'),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_profile_views_target').on(table.profile_user_id, table.created_at),
+]);
 
 export const userInterestsTable = sqliteTable('user_interests', {
   user_id: text('user_id').notNull(),
@@ -901,7 +1007,10 @@ export const userInterestsTable = sqliteTable('user_interests', {
   interest_key: text('interest_key').notNull(),
   weight: real('weight').notNull().default(1),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.user_id, table.interest_type, table.interest_key] }),
+  index('idx_user_interests_user').on(table.user_id, table.weight),
+]);
 
 export const feedGroupsTable = sqliteTable('feed_groups', {
   id: text('id').primaryKey(),
@@ -918,14 +1027,19 @@ export const feedGroupsTable = sqliteTable('feed_groups', {
   created_by_name: text('created_by_name'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_feed_groups_public').on(table.privacy, table.status, table.is_blocked),
+]);
 
 export const feedGroupMembersTable = sqliteTable('feed_group_members', {
   group_id: text('group_id').notNull(),
   user_id: text('user_id').notNull(),
   role: text('role').notNull().default('member'),
   joined_at: text('joined_at').notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.group_id, table.user_id] }),
+  index('idx_feed_group_members_user').on(table.user_id, table.joined_at),
+]);
 
 export const feedNotificationsTable = sqliteTable('feed_notifications', {
   id: text('id').primaryKey(),
@@ -944,7 +1058,9 @@ export const feedNotificationsTable = sqliteTable('feed_notifications', {
   is_read: integer('is_read').notNull().default(0),
   idempotency_key: text('idempotency_key').unique(),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_feed_notif_user_read_created').on(table.user_id, table.is_read, table.created_at),
+]);
 
 export const feedRankingConfigTable = sqliteTable('feed_ranking_config', {
   id: text('id').primaryKey(),
@@ -963,14 +1079,18 @@ export const smsDeliveryChecksTable = sqliteTable('sms_delivery_checks', {
   attempts: integer('attempts').notNull().default(0),
   next_check_at: text('next_check_at').notNull(),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  index('idx_sms_delivery_checks_due').on(table.next_check_at),
+]);
 
 /** The courier's own list of places, imported by an admin. */
 export const courierAreasTable = sqliteTable('courier_areas', {
   provider: text('provider').notNull(),
   district: text('district').notNull(),
   thana: text('thana').notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.provider, table.district, table.thana] }),
+]);
 
 /** Phone calls. Only a masked number is kept, and call audio is never stored. */
 export const callLogsTable = sqliteTable('call_logs', {
@@ -989,14 +1109,20 @@ export const callLogsTable = sqliteTable('call_logs', {
   ended_at: text('ended_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  index('idx_call_logs_created').on(table.created_at),
+  index('idx_call_logs_order').on(table.order_id, table.created_at),
+  index('idx_call_logs_provider').on(table.provider_call_id),
+]);
 
 /** Webhook events already handled, so a repeated one changes nothing. */
 export const callEventsTable = sqliteTable('call_events', {
-  call_id: text('call_id').notNull(),
+  call_id: text('call_id').notNull().references(() => callLogsTable.id, { onDelete: 'cascade' }),
   event_key: text('event_key').notNull(),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.call_id, table.event_key] }),
+]);
 
 export const homepageBannersTable = sqliteTable('homepage_banners', {
   id: text('id').primaryKey(),
@@ -1013,7 +1139,9 @@ export const homepageBannersTable = sqliteTable('homepage_banners', {
   is_active: integer('is_active').notNull().default(1),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  check('chk_homepage_banners_kind', sql`kind IN ('main', 'side', 'category')`),
+]);
 
 export const courierSettingsTable = sqliteTable('courier_settings', {
   id: text('id').primaryKey(),
@@ -1062,7 +1190,9 @@ export const courierMerchantsTable = sqliteTable('courier_merchants', {
   registered_at: text('registered_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  uniqueIndex('idx_courier_merchants_seller').on(table.provider, table.seller_id),
+]);
 
 export const courierShipmentsTable = sqliteTable('courier_shipments', {
   id: text('id').primaryKey(),
@@ -1096,7 +1226,12 @@ export const courierShipmentsTable = sqliteTable('courier_shipments', {
   cancelled_at: text('cancelled_at'),
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
-});
+}, (table) => [
+  uniqueIndex('idx_courier_shipments_active').on(table.order_id, table.seller_id).where(sql`status <> 'cancelled'`),
+  index('idx_courier_shipments_poll').on(table.status, table.next_run_at),
+  uniqueIndex('idx_courier_shipments_ref').on(table.provider, table.merchant_order_ref),
+  index('idx_courier_shipments_tracking').on(table.tracking_number),
+]);
 
 export const courierShipmentEventsTable = sqliteTable('courier_shipment_events', {
   id: text('id').primaryKey(),
@@ -1105,7 +1240,9 @@ export const courierShipmentEventsTable = sqliteTable('courier_shipment_events',
   message: text('message'),
   occurred_at: text('occurred_at').notNull(),
   created_at: text('created_at').notNull(),
-});
+}, (table) => [
+  uniqueIndex('idx_courier_events_dedup').on(table.shipment_id, table.event_type, table.occurred_at),
+]);
 
 export const courierThanaMapTable = sqliteTable('courier_thana_map', {
   id: text('id').primaryKey(),
@@ -1114,5 +1251,217 @@ export const courierThanaMapTable = sqliteTable('courier_thana_map', {
   courier_district: text('courier_district').notNull(),
   courier_thana: text('courier_thana').notNull(),
   created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('idx_courier_thana_map_thana').on(table.provider, table.thana_id),
+]);
+
+export const imageAssetsTable = sqliteTable('image_assets', {
+  id: text('id').primaryKey(),
+  public_url: text('public_url').notNull().unique(),
+  sha256: text('sha256').notNull(),
+  original_path: text('original_path').notNull().default(''),
+  mime_type: text('mime_type').notNull(),
+  width: integer('width'),
+  height: integer('height'),
+  has_alpha: integer('has_alpha').default(0),
+  is_animated: integer('is_animated').default(0),
+  is_svg: integer('is_svg').default(0),
+  skip_optimization: integer('skip_optimization').default(0),
+  quality_version: integer('quality_version').default(1),
+  status: text('status').notNull().default('pending'),
+  variants_json: text('variants_json'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+}, (table) => [
+  index('idx_image_assets_sha256').on(table.sha256),
+  index('idx_image_assets_status').on(table.status),
+]);
+
+export const imageJobsTable = sqliteTable('image_jobs', {
+  id: text('id').primaryKey(),
+  asset_id: text('asset_id').notNull(),
+  sha256: text('sha256').notNull(),
+  quality_version: integer('quality_version').notNull().default(1),
+  temp_path: text('temp_path').default(''),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  error_message: text('error_message'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+}, (table) => [
+  index('idx_image_jobs_dedup').on(table.sha256, table.quality_version, table.status),
+  index('idx_image_jobs_status').on(table.status, table.created_at),
+]);
+
+export const feedPollVotesTable = sqliteTable('feed_poll_votes', {
+  post_id: text('post_id').notNull(),
+  user_id: text('user_id').notNull(),
+  option_id: text('option_id').notNull(),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.post_id, table.user_id] }),
+  index('idx_feed_poll_votes_post').on(table.post_id, table.option_id),
+]);
+
+export const sellerDeductionSettingsTable = sqliteTable('seller_deduction_settings', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  trigger_type: text('trigger_type').notNull().default('order_confirmed'),
+  duration_value: integer('duration_value').notNull().default(30),
+  duration_unit: text('duration_unit').notNull().default('days'),
+  amount: real('amount').notNull().default(0),
+  reason: text('reason').notNull(),
+  is_active: integer('is_active').notNull().default(1),
+  cancel_on_completed: integer('cancel_on_completed').notNull().default(0),
+  created_by: text('created_by').notNull().default('Super Admin'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const sellerDeductionSchedulesTable = sqliteTable('seller_deduction_schedules', {
+  id: text('id').primaryKey(),
+  setting_id: text('setting_id').notNull(),
+  setting_name: text('setting_name').notNull(),
+  order_id: text('order_id').notNull(),
+  seller_id: text('seller_id').notNull(),
+  seller_name: text('seller_name').notNull(),
+  amount: real('amount').notNull(),
+  reason: text('reason').notNull(),
+  trigger_time: text('trigger_time').notNull(),
+  scheduled_execution_time: text('scheduled_execution_time').notNull(),
+  status: text('status').notNull().default('pending'),
+  executed_deduction_id: text('executed_deduction_id'),
+  cancellation_reason: text('cancellation_reason'),
+  is_held: integer('is_held').notNull().default(0),
+  hold_reason: text('hold_reason'),
+  retry_count: integer('retry_count').notNull().default(0),
+  max_retries: integer('max_retries').notNull().default(3),
+  last_error: text('last_error'),
+  last_reverified_at: text('last_reverified_at'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('idx_deduction_schedule_order_setting').on(table.setting_id, table.order_id),
+  index('idx_deduction_schedules_status_time').on(table.status, table.scheduled_execution_time),
+]);
+
+export const sellerDeductionRecordsTable = sqliteTable('seller_deduction_records', {
+  id: text('id').primaryKey(),
+  transaction_id: text('transaction_id').notNull().unique(),
+  idempotency_key: text('idempotency_key').unique(),
+  seller_id: text('seller_id').notNull(),
+  seller_shop_id: text('seller_shop_id'),
+  seller_name: text('seller_name').notNull(),
+  seller_store_name: text('seller_store_name').notNull(),
+  seller_type: text('seller_type').notNull().default('Retailer'),
+  seller_phone: text('seller_phone'),
+  seller_email: text('seller_email'),
+  deduction_type: text('deduction_type').notNull(),
+  setting_id: text('setting_id'),
+  setting_name: text('setting_name'),
+  related_order_id: text('related_order_id'),
+  category: text('category').notNull(),
+  total_amount: real('total_amount').notNull(),
+  deducted_from_balance: real('deducted_from_balance').notNull(),
+  outstanding_amount_created: real('outstanding_amount_created').notNull(),
+  adjusted_amount_applied: real('adjusted_amount_applied').notNull().default(0),
+  previous_balance: real('previous_balance').notNull(),
+  new_balance: real('new_balance').notNull(),
+  reason: text('reason').notNull(),
+  description: text('description'),
+  reference_doc: text('reference_doc'),
+  deduction_date: text('deduction_date'),
+  status: text('status').notNull().default('completed'),
+  invoice_number: text('invoice_number').notNull().unique(),
+  created_by_user_id: text('created_by_user_id').notNull(),
+  created_by_name: text('created_by_name').notNull(),
+  reversed_at: text('reversed_at'),
+  reversed_by_name: text('reversed_by_name'),
+  reversed_reason: text('reversed_reason'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('idx_deduction_auto_order_setting').on(table.setting_id, table.related_order_id).where(sql`deduction_type = 'automatic' AND setting_id IS NOT NULL AND related_order_id IS NOT NULL AND status != 'reversed'`),
+  uniqueIndex('idx_deduction_idempotency_key').on(table.idempotency_key).where(sql`idempotency_key IS NOT NULL`),
+  index('idx_deduction_records_seller_created').on(table.seller_id, table.created_at),
+]);
+
+export const sellerOutstandingBalancesTable = sqliteTable('seller_outstanding_balances', {
+  seller_id: text('seller_id').primaryKey(),
+  total_outstanding: real('total_outstanding').notNull().default(0),
+  total_deductions_count: integer('total_deductions_count').notNull().default(0),
+  total_deducted_amount: real('total_deducted_amount').notNull().default(0),
+  total_adjusted_amount: real('total_adjusted_amount').notNull().default(0),
+  last_deduction_at: text('last_deduction_at'),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const sellerDeductionAdjustmentsTable = sqliteTable('seller_deduction_adjustments', {
+  id: text('id').primaryKey(),
+  adjustment_code: text('adjustment_code').notNull().unique(),
+  seller_id: text('seller_id').notNull(),
+  seller_name: text('seller_name').notNull(),
+  deduction_record_id: text('deduction_record_id'),
+  trigger_type: text('trigger_type').notNull(),
+  source_order_id: text('source_order_id'),
+  adjusted_amount: real('adjusted_amount').notNull(),
+  previous_outstanding: real('previous_outstanding').notNull(),
+  remaining_outstanding: real('remaining_outstanding').notNull(),
+  statement_invoice_number: text('statement_invoice_number').notNull().unique(),
+  note: text('note'),
+  created_by_name: text('created_by_name'),
+  created_at: text('created_at').notNull(),
+});
+
+export const sellerDeductionInvoicesTable = sqliteTable('seller_deduction_invoices', {
+  id: text('id').primaryKey(),
+  invoice_number: text('invoice_number').notNull().unique(),
+  deduction_id: text('deduction_id').notNull(),
+  seller_id: text('seller_id').notNull(),
+  seller_name: text('seller_name').notNull(),
+  invoice_type: text('invoice_type').notNull(),
+  amount: real('amount').notNull(),
+  details_json: text('details_json').notNull(),
+  created_at: text('created_at').notNull(),
+});
+
+export const sellerDeductionExemptionsTable = sqliteTable('seller_deduction_exemptions', {
+  seller_id: text('seller_id').primaryKey(),
+  is_exempt: integer('is_exempt').notNull().default(0),
+  is_held: integer('is_held').notNull().default(0),
+  reason: text('reason'),
+  updated_by: text('updated_by'),
+  updated_at: text('updated_at').notNull(),
+});
+
+export const sellerDeductionAuditLogsTable = sqliteTable('seller_deduction_audit_logs', {
+  id: text('id').primaryKey(),
+  action_type: text('action_type').notNull(),
+  entity_type: text('entity_type').notNull(),
+  entity_id: text('entity_id'),
+  seller_id: text('seller_id'),
+  seller_name: text('seller_name'),
+  order_id: text('order_id'),
+  actor_id: text('actor_id'),
+  actor_name: text('actor_name').notNull(),
+  previous_value_json: text('previous_value_json'),
+  new_value_json: text('new_value_json'),
+  reason: text('reason'),
+  created_at: text('created_at').notNull(),
+}, (table) => [
+  index('idx_deduction_audit_created').on(table.created_at),
+]);
+
+export const trendingMetricsTable = sqliteTable('trending_metrics', {
+  product_id: text('product_id').primaryKey(),
+  sales_score: real('sales_score').notNull().default(0),
+  views_score: real('views_score').notNull().default(0),
+  cart_score: real('cart_score').notNull().default(0),
+  search_click_score: real('search_click_score').notNull().default(0),
+  wishlist_score: real('wishlist_score').notNull().default(0),
+  total_trend_score: real('total_trend_score').notNull().default(0),
+  observation_days: integer('observation_days').notNull().default(7),
   updated_at: text('updated_at').notNull(),
 });

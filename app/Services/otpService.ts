@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import {
   OTP_EXPIRY_MINUTES,
   OTP_LENGTH,
@@ -108,7 +108,7 @@ export const otpService = {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
-    const latest = sqlite
+    const latest = await database
       .prepare(
         `SELECT * FROM otp_verifications
          WHERE phone_normalized = ? AND purpose = ?
@@ -173,7 +173,7 @@ export const otpService = {
     const expiresAt = new Date(nowMs + OTP_EXPIRY_MINUTES * 60_000).toISOString();
     const id = `otp_${nowMs}_${crypto.randomBytes(4).toString('hex')}`;
 
-    sqlite
+    await database
       .prepare(
         `INSERT INTO otp_verifications (
           id, user_id, phone_normalized, purpose, otp_salt, otp_hash,
@@ -205,7 +205,7 @@ export const otpService = {
 
     if (!smsResult.success) {
       // Remove un-dispatched OTP record so failed delivery never creates phantom cooldown/state
-      sqlite.prepare('DELETE FROM otp_verifications WHERE id = ?').run(id);
+      await database.prepare('DELETE FROM otp_verifications WHERE id = ?').run(id);
       return {
         success: false,
         statusCode: 503,
@@ -215,7 +215,7 @@ export const otpService = {
     }
 
     // Single active OTP per (phone, purpose): invalidate earlier unconsumed OTPs
-    sqlite
+    await database
       .prepare(
         `UPDATE otp_verifications
          SET consumed_at = ?, updated_at = ?
@@ -238,109 +238,135 @@ export const otpService = {
   /**
    * Verifies a user-submitted 6-digit OTP strictly bound to normalized phone and purpose.
    */
-  verifyOtp(params: {
+  async verifyOtp(params: {
     phone: string;
     otp: string;
     purpose: OtpPurpose;
-  }): VerifyOtpResult {
-    const phoneNormalized = normalizeMobileNumber(params.phone);
-    const cleanOtp = String(params.otp || '').trim();
+  }): Promise<VerifyOtpResult> {
+    return database.transaction(async () => {
+      const phoneNormalized = normalizeMobileNumber(params.phone);
+      const cleanOtp = String(params.otp || '').trim();
 
-    if (!phoneNormalized) {
-      return { success: false, statusCode: 400, error: 'Valid mobile number is required.' };
-    }
-    if (!new RegExp(`^\\d{${OTP_LENGTH}}$`).test(cleanOtp)) {
-      return {
-        success: false,
-        statusCode: 400,
-        error: `Please enter the ${OTP_LENGTH}-digit numeric verification code.`,
-      };
-    }
-
-    const latest = sqlite
-      .prepare(
-        `SELECT * FROM otp_verifications
-         WHERE phone_normalized = ? AND purpose = ? AND consumed_at IS NULL
-         ORDER BY created_at DESC LIMIT 1`
-      )
-      .get(phoneNormalized, params.purpose) as OtpRow | undefined;
-
-    if (!latest) {
-      return {
-        success: false,
-        statusCode: 400,
-        error: 'No active verification code found. Please request a new OTP.',
-      };
-    }
-
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-
-    if (latest.blocked_until && new Date(latest.blocked_until).getTime() > nowMs) {
-      const retryAfterSeconds = Math.ceil((new Date(latest.blocked_until).getTime() - nowMs) / 1000);
-      return {
-        success: false,
-        statusCode: 429,
-        retryAfterSeconds,
-        error: 'Too many failed verification attempts. This code is temporarily locked.',
-      };
-    }
-
-    if (new Date(latest.expires_at).getTime() <= nowMs) {
-      return {
-        success: false,
-        statusCode: 400,
-        error: 'Verification code has expired. Please request a new OTP.',
-      };
-    }
-
-    const candidateHash = hashOtpValue(cleanOtp, phoneNormalized, params.purpose, latest.otp_salt);
-    const isValid = constantTimeEqual(candidateHash, latest.otp_hash);
-
-    if (!isValid) {
-      const nextAttempts = Number(latest.attempts || 0) + 1;
-      const shouldLock = nextAttempts >= OTP_MAX_ATTEMPTS;
-      const blockedUntil = shouldLock ? new Date(nowMs + 15 * 60_000).toISOString() : null;
-
-      sqlite
-        .prepare(
-          `UPDATE otp_verifications
-           SET attempts = ?, blocked_until = ?, updated_at = ?
-           WHERE id = ?`
-        )
-        .run(nextAttempts, blockedUntil, nowIso, latest.id);
-
-      if (shouldLock) {
+      if (!phoneNormalized) {
+        return { success: false, statusCode: 400, error: 'Valid mobile number is required.' };
+      }
+      if (!new RegExp(`^\\d{${OTP_LENGTH}}$`).test(cleanOtp)) {
         return {
           success: false,
-          statusCode: 429,
-          remainingAttempts: 0,
-          retryAfterSeconds: 900,
-          error: 'Maximum failed OTP attempts exceeded. Verification locked for 15 minutes.',
+          statusCode: 400,
+          error: `Please enter the ${OTP_LENGTH}-digit numeric verification code.`,
         };
       }
 
-      const remaining = Math.max(0, OTP_MAX_ATTEMPTS - nextAttempts);
-      return {
-        success: false,
-        statusCode: 400,
-        remainingAttempts: remaining,
-        error: `Invalid verification code. ${remaining} attempt(s) remaining.`,
-      };
-    }
-
-    if (params.purpose === 'password_reset') {
-      const rawResetToken = crypto.randomBytes(32).toString('hex');
-      const resetTokenHash = hashSingleUseToken(rawResetToken);
-      const resetTokenExpiresAt = new Date(nowMs + 15 * 60_000).toISOString();
-
-      const updateRes = sqlite
+      const latest = await database
         .prepare(
-          `UPDATE otp_verifications
+          `SELECT * FROM otp_verifications
+         WHERE phone_normalized = ? AND purpose = ? AND consumed_at IS NULL
+         ORDER BY created_at DESC LIMIT 1`
+        )
+        .get(phoneNormalized, params.purpose) as OtpRow | undefined;
+
+      if (!latest) {
+        return {
+          success: false,
+          statusCode: 400,
+          error: 'No active verification code found. Please request a new OTP.',
+        };
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+
+      if (latest.blocked_until && new Date(latest.blocked_until).getTime() > nowMs) {
+        const retryAfterSeconds = Math.ceil((new Date(latest.blocked_until).getTime() - nowMs) / 1000);
+        return {
+          success: false,
+          statusCode: 429,
+          retryAfterSeconds,
+          error: 'Too many failed verification attempts. This code is temporarily locked.',
+        };
+      }
+
+      if (new Date(latest.expires_at).getTime() <= nowMs) {
+        return {
+          success: false,
+          statusCode: 400,
+          error: 'Verification code has expired. Please request a new OTP.',
+        };
+      }
+
+      const candidateHash = hashOtpValue(cleanOtp, phoneNormalized, params.purpose, latest.otp_salt);
+      const isValid = constantTimeEqual(candidateHash, latest.otp_hash);
+
+      if (!isValid) {
+        const nextAttempts = Number(latest.attempts || 0) + 1;
+        const shouldLock = nextAttempts >= OTP_MAX_ATTEMPTS;
+        const blockedUntil = shouldLock ? new Date(nowMs + 15 * 60_000).toISOString() : null;
+
+        await database
+          .prepare(
+            `UPDATE otp_verifications
+           SET attempts = ?, blocked_until = ?, updated_at = ?
+           WHERE id = ?`
+          )
+          .run(nextAttempts, blockedUntil, nowIso, latest.id);
+
+        if (shouldLock) {
+          return {
+            success: false,
+            statusCode: 429,
+            remainingAttempts: 0,
+            retryAfterSeconds: 900,
+            error: 'Maximum failed OTP attempts exceeded. Verification locked for 15 minutes.',
+          };
+        }
+
+        const remaining = Math.max(0, OTP_MAX_ATTEMPTS - nextAttempts);
+        return {
+          success: false,
+          statusCode: 400,
+          remainingAttempts: remaining,
+          error: `Invalid verification code. ${remaining} attempt(s) remaining.`,
+        };
+      }
+
+      if (params.purpose === 'password_reset') {
+        const rawResetToken = crypto.randomBytes(32).toString('hex');
+        const resetTokenHash = hashSingleUseToken(rawResetToken);
+        const resetTokenExpiresAt = new Date(nowMs + 15 * 60_000).toISOString();
+
+        const updateRes = await database
+          .prepare(
+            `UPDATE otp_verifications
            SET consumed_at = ?, reset_token_hash = ?, reset_token_expires_at = ?, updated_at = ?
            WHERE id = ? AND consumed_at IS NULL`
+          )
+          .run(nowIso, resetTokenHash, resetTokenExpiresAt, nowIso, latest.id) as { changes?: number };
+
+        if (!updateRes?.changes) {
+          return {
+            success: false,
+            statusCode: 400,
+            error: 'Verification code has already been used. Please request a new OTP.',
+          };
+        }
+
+        return {
+          success: true,
+          statusCode: 200,
+          userId: latest.user_id,
+          phoneNormalized,
+          resetToken: rawResetToken,
+        };
+      }
+
+      const updateRes = await database
+        .prepare(
+          `UPDATE otp_verifications
+         SET consumed_at = ?, updated_at = ?
+         WHERE id = ? AND consumed_at IS NULL`
         )
-        .run(nowIso, resetTokenHash, resetTokenExpiresAt, nowIso, latest.id) as { changes?: number };
+        .run(nowIso, nowIso, latest.id) as { changes?: number };
 
       if (!updateRes?.changes) {
         return {
@@ -355,99 +381,77 @@ export const otpService = {
         statusCode: 200,
         userId: latest.user_id,
         phoneNormalized,
-        resetToken: rawResetToken,
       };
-    }
-
-    const updateRes = sqlite
-      .prepare(
-        `UPDATE otp_verifications
-         SET consumed_at = ?, updated_at = ?
-         WHERE id = ? AND consumed_at IS NULL`
-      )
-      .run(nowIso, nowIso, latest.id) as { changes?: number };
-
-    if (!updateRes?.changes) {
-      return {
-        success: false,
-        statusCode: 400,
-        error: 'Verification code has already been used. Please request a new OTP.',
-      };
-    }
-
-    return {
-      success: true,
-      statusCode: 200,
-      userId: latest.user_id,
-      phoneNormalized,
-    };
+    });
   },
 
   /**
    * Atomically verifies and consumes a single-use password reset token returned after OTP verification.
    */
-  verifyAndConsumeResetToken(params: {
+  async verifyAndConsumeResetToken(params: {
     phone?: string;
     resetToken: string;
-  }): { success: boolean; statusCode: number; userId?: string | null; phoneNormalized?: string; error?: string } {
-    const cleanToken = String(params.resetToken || '').trim();
-    if (!cleanToken) {
-      return { success: false, statusCode: 400, error: 'Reset token is required.' };
-    }
+  }): Promise<{ success: boolean; statusCode: number; userId?: string | null; phoneNormalized?: string; error?: string }> {
+    return database.transaction(async () => {
+      const cleanToken = String(params.resetToken || '').trim();
+      if (!cleanToken) {
+        return { success: false, statusCode: 400, error: 'Reset token is required.' };
+      }
 
-    const tokenHash = hashSingleUseToken(cleanToken);
-    const row = sqlite
-      .prepare(
-        `SELECT * FROM otp_verifications
+      const tokenHash = hashSingleUseToken(cleanToken);
+      const row = await database
+        .prepare(
+          `SELECT * FROM otp_verifications
          WHERE reset_token_hash = ? AND purpose = 'password_reset'
          LIMIT 1`
-      )
-      .get(tokenHash) as OtpRow | undefined;
+        )
+        .get(tokenHash) as OtpRow | undefined;
 
-    if (!row) {
-      return { success: false, statusCode: 400, error: 'Invalid or expired password reset session.' };
-    }
-
-    if (params.phone) {
-      const normalized = normalizeMobileNumber(params.phone);
-      if (!normalized || normalized !== row.phone_normalized) {
-        return { success: false, statusCode: 400, error: 'Reset token does not match the mobile number.' };
+      if (!row) {
+        return { success: false, statusCode: 400, error: 'Invalid or expired password reset session.' };
       }
-    }
 
-    if (row.reset_token_consumed_at) {
-      return { success: false, statusCode: 400, error: 'This password reset session has already been used.' };
-    }
+      if (params.phone) {
+        const normalized = normalizeMobileNumber(params.phone);
+        if (!normalized || normalized !== row.phone_normalized) {
+          return { success: false, statusCode: 400, error: 'Reset token does not match the mobile number.' };
+        }
+      }
 
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    if (!row.reset_token_expires_at || new Date(row.reset_token_expires_at).getTime() <= nowMs) {
-      return { success: false, statusCode: 400, error: 'Password reset session has expired. Please verify OTP again.' };
-    }
+      if (row.reset_token_consumed_at) {
+        return { success: false, statusCode: 400, error: 'This password reset session has already been used.' };
+      }
 
-    const updateRes = sqlite
-      .prepare(
-        `UPDATE otp_verifications
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      if (!row.reset_token_expires_at || new Date(row.reset_token_expires_at).getTime() <= nowMs) {
+        return { success: false, statusCode: 400, error: 'Password reset session has expired. Please verify OTP again.' };
+      }
+
+      const updateRes = await database
+        .prepare(
+          `UPDATE otp_verifications
          SET reset_token_consumed_at = ?, updated_at = ?
          WHERE id = ? AND reset_token_consumed_at IS NULL`
-      )
-      .run(nowIso, nowIso, row.id) as { changes?: number };
+        )
+        .run(nowIso, nowIso, row.id) as { changes?: number };
 
-    if (!updateRes?.changes) {
-      return { success: false, statusCode: 400, error: 'This password reset session has already been used.' };
-    }
+      if (!updateRes?.changes) {
+        return { success: false, statusCode: 400, error: 'This password reset session has already been used.' };
+      }
 
-    return {
-      success: true,
-      statusCode: 200,
-      userId: row.user_id,
-      phoneNormalized: row.phone_normalized,
-    };
+      return {
+        success: true,
+        statusCode: 200,
+        userId: row.user_id,
+        phoneNormalized: row.phone_normalized,
+      };
+    });
   },
 
-  cleanupExpiredOtps(): number {
+  async cleanupExpiredOtps(): Promise<number> {
     const cutoff = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-    const res = sqlite
+    const res = await database
       .prepare('DELETE FROM otp_verifications WHERE expires_at < ?')
       .run(cutoff) as { changes?: number };
     return Number(res?.changes || 0);

@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, User } from '../Repositories/db';
 import type { FeedLinkValidationContext } from '../../src/utils/feedPostValidation';
 import { createFeedNotification, processExpiredPollsSweep } from './marketFeedNotificationService';
@@ -153,10 +153,10 @@ function buildHydratedPoll(
   };
 }
 
-export function hydratePollStateForPosts<T extends Record<string, any>>(
+export async function hydratePollStateForPosts<T extends Record<string, any>>(
   posts: T[],
   viewerUserId?: string | null
-): T[] {
+): Promise<T[]> {
   const pollPosts = posts.filter((p) => p && p.poll && typeof p.poll === 'object');
   if (pollPosts.length === 0) return posts;
 
@@ -166,7 +166,7 @@ export function hydratePollStateForPosts<T extends Record<string, any>>(
 
   try {
     const placeholders = postIds.map(() => '?').join(', ');
-    const aggRows = sqlite
+    const aggRows = await database
       .prepare(
         `SELECT post_id, option_id, COUNT(*) as vote_count
          FROM feed_poll_votes
@@ -186,7 +186,7 @@ export function hydratePollStateForPosts<T extends Record<string, any>>(
     }
 
     if (viewerUserId) {
-      const userRows = sqlite
+      const userRows = await database
         .prepare(
           `SELECT post_id, option_id
            FROM feed_poll_votes
@@ -214,138 +214,140 @@ export function hydratePollStateForPosts<T extends Record<string, any>>(
   });
 }
 
-export function castPollVote(params: {
+export async function castPollVote(params: {
   postId: string;
   user: User;
   optionId: string;
-}): HydratedPollState {
-  const cleanPostId = String(params.postId || '').trim();
-  const cleanOptionId = String(params.optionId || '').trim();
+}): Promise<HydratedPollState> {
+  return database.transaction(async () => {
+    const cleanPostId = String(params.postId || '').trim();
+    const cleanOptionId = String(params.optionId || '').trim();
 
-  if (!cleanPostId || !cleanOptionId) {
-    const err: any = new Error('Post ID and poll option ID are required.');
-    err.statusCode = 400;
-    throw err;
-  }
+    if (!cleanPostId || !cleanOptionId) {
+      const err: any = new Error('Post ID and poll option ID are required.');
+      err.statusCode = 400;
+      throw err;
+    }
 
-  if (params.user.is_banned) {
-    const err: any = new Error(params.user.ban_reason || 'Your account has been permanently banned.');
-    err.statusCode = 403;
-    err.code = 'ACCOUNT_BANNED';
-    throw err;
-  }
-  if (params.user.is_suspended) {
-    const err: any = new Error(
-      params.user.suspension_reason
-        ? `Your Market Feed access is suspended: ${params.user.suspension_reason}`
-        : 'Your account is temporarily suspended from Market Feed interactions.'
-    );
-    err.statusCode = 403;
-    err.code = 'ACCOUNT_SUSPENDED';
-    throw err;
-  }
-  if (params.user.feed_restricted) {
-    const err: any = new Error(
-      params.user.feed_restriction_reason
-        ? `Your account is restricted from participating in Market Feed polls: ${params.user.feed_restriction_reason}`
-        : 'Your account is restricted from participating in Market Feed polls.'
-    );
-    err.statusCode = 403;
-    err.code = 'FEED_RESTRICTED';
-    throw err;
-  }
+    if (params.user.is_banned) {
+      const err: any = new Error(params.user.ban_reason || 'Your account has been permanently banned.');
+      err.statusCode = 403;
+      err.code = 'ACCOUNT_BANNED';
+      throw err;
+    }
+    if (params.user.is_suspended) {
+      const err: any = new Error(
+        params.user.suspension_reason
+          ? `Your Market Feed access is suspended: ${params.user.suspension_reason}`
+          : 'Your account is temporarily suspended from Market Feed interactions.'
+      );
+      err.statusCode = 403;
+      err.code = 'ACCOUNT_SUSPENDED';
+      throw err;
+    }
+    if (params.user.feed_restricted) {
+      const err: any = new Error(
+        params.user.feed_restriction_reason
+          ? `Your account is restricted from participating in Market Feed polls: ${params.user.feed_restriction_reason}`
+          : 'Your account is restricted from participating in Market Feed polls.'
+      );
+      err.statusCode = 403;
+      err.code = 'FEED_RESTRICTED';
+      throw err;
+    }
 
-  processExpiredPollsSweep(cleanPostId);
+    await processExpiredPollsSweep(cleanPostId);
 
-  const found = db.findPostById(cleanPostId);
-  if (!found || !found.post?.poll) {
-    const err: any = new Error('Poll not found for this post.');
-    err.statusCode = 404;
-    throw err;
-  }
+    const found = db.findPostById(cleanPostId);
+    if (!found || !found.post?.poll) {
+      const err: any = new Error('Poll not found for this post.');
+      err.statusCode = 404;
+      throw err;
+    }
 
-  const rawPoll = found.post.poll as StoredPollDefinition;
-  const endMs = rawPoll.endsAt ? new Date(rawPoll.endsAt).getTime() : NaN;
-  const feedRow = sqlite
-    .prepare('SELECT is_closed, poll_ends_at FROM feed_posts WHERE id = ?')
-    .get(cleanPostId) as { is_closed?: number; poll_ends_at?: string } | undefined;
-  const dbEndMs = feedRow?.poll_ends_at ? new Date(feedRow.poll_ends_at).getTime() : NaN;
+    const rawPoll = found.post.poll as StoredPollDefinition;
+    const endMs = rawPoll.endsAt ? new Date(rawPoll.endsAt).getTime() : NaN;
+    const feedRow = await database
+      .prepare('SELECT is_closed, poll_ends_at FROM feed_posts WHERE id = ?')
+      .get(cleanPostId) as { is_closed?: number; poll_ends_at?: string } | undefined;
+    const dbEndMs = feedRow?.poll_ends_at ? new Date(feedRow.poll_ends_at).getTime() : NaN;
 
-  if (
-    rawPoll.isClosed ||
-    Boolean(feedRow?.is_closed) ||
-    (Number.isFinite(endMs) && endMs <= Date.now()) ||
-    (Number.isFinite(dbEndMs) && dbEndMs <= Date.now())
-  ) {
-    processExpiredPollsSweep(cleanPostId);
-    const err: any = new Error('This poll has ended and is now closed to new votes.');
-    err.statusCode = 400;
-    err.code = 'POLL_CLOSED';
-    throw err;
-  }
+    if (
+      rawPoll.isClosed ||
+      Boolean(feedRow?.is_closed) ||
+      (Number.isFinite(endMs) && endMs <= Date.now()) ||
+      (Number.isFinite(dbEndMs) && dbEndMs <= Date.now())
+    ) {
+      await processExpiredPollsSweep(cleanPostId);
+      const err: any = new Error('This poll has ended and is now closed to new votes.');
+      err.statusCode = 400;
+      err.code = 'POLL_CLOSED';
+      throw err;
+    }
 
-  const options = Array.isArray(rawPoll.options) ? rawPoll.options : [];
-  const validOption = options.find((opt) => String(opt?.id) === cleanOptionId);
-  if (!validOption) {
-    const err: any = new Error('Selected poll option does not exist.');
-    err.statusCode = 400;
-    throw err;
-  }
+    const options = Array.isArray(rawPoll.options) ? rawPoll.options : [];
+    const validOption = options.find((opt) => String(opt?.id) === cleanOptionId);
+    if (!validOption) {
+      const err: any = new Error('Selected poll option does not exist.');
+      err.statusCode = 400;
+      throw err;
+    }
 
-  const now = new Date().toISOString();
-  sqlite
-    .prepare(
-      `INSERT INTO feed_poll_votes (post_id, user_id, option_id, created_at, updated_at)
+    const now = new Date().toISOString();
+    await database
+      .prepare(
+        `INSERT INTO feed_poll_votes (post_id, user_id, option_id, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(post_id, user_id) DO UPDATE SET
          option_id = excluded.option_id,
          updated_at = excluded.updated_at`
-    )
-    .run(cleanPostId, params.user.id, cleanOptionId, now, now);
+      )
+      .run(cleanPostId, params.user.id, cleanOptionId, now, now);
 
-  updatePostEngagementCounters(cleanPostId);
-  recordUserInterestSignal(params.user.id, 'content_type', 'poll', 1.2);
-  if (found.post.tag) {
-    recordUserInterestSignal(params.user.id, 'tag', String(found.post.tag), 1.0);
-  }
-  invalidateFeedRankingCache(params.user.id);
+    await updatePostEngagementCounters(cleanPostId);
+    await recordUserInterestSignal(params.user.id, 'content_type', 'poll', 1.2);
+    if (found.post.tag) {
+      await recordUserInterestSignal(params.user.id, 'tag', String(found.post.tag), 1.0);
+    }
+    invalidateFeedRankingCache(params.user.id);
 
-  if (found.user && found.user.id !== params.user.id) {
-    createFeedNotification({
-      userId: found.user.id,
-      actorId: params.user.id,
-      actorName: params.user.role === 'seller' ? params.user.store_name || params.user.name : params.user.name,
-      actorAvatar: params.user.avatar || null,
-      eventType: 'poll_vote',
-      title: 'New Vote on Your Poll',
-      body: `${params.user.role === 'seller' ? params.user.store_name || params.user.name : params.user.name} voted on "${rawPoll.question.slice(0, 70)}".`,
-      targetType: 'poll',
-      targetId: cleanPostId,
-      targetUrl: `/market-feed#post-${encodeURIComponent(cleanPostId)}`,
-      postId: cleanPostId,
-      idempotencyKey: `poll_vote:${cleanPostId}:${params.user.id}`,
-    });
-  }
+    if (found.user && found.user.id !== params.user.id) {
+      await createFeedNotification({
+        userId: found.user.id,
+        actorId: params.user.id,
+        actorName: params.user.role === 'seller' ? params.user.store_name || params.user.name : params.user.name,
+        actorAvatar: params.user.avatar || null,
+        eventType: 'poll_vote',
+        title: 'New Vote on Your Poll',
+        body: `${params.user.role === 'seller' ? params.user.store_name || params.user.name : params.user.name} voted on "${rawPoll.question.slice(0, 70)}".`,
+        targetType: 'poll',
+        targetId: cleanPostId,
+        targetUrl: `/market-feed#post-${encodeURIComponent(cleanPostId)}`,
+        postId: cleanPostId,
+        idempotencyKey: `poll_vote:${cleanPostId}:${params.user.id}`,
+      });
+    }
 
-  const aggRows = sqlite
-    .prepare(
-      `SELECT option_id, COUNT(*) as vote_count
+    const aggRows = await database
+      .prepare(
+        `SELECT option_id, COUNT(*) as vote_count
        FROM feed_poll_votes
        WHERE post_id = ?
        GROUP BY option_id`
-    )
-    .all(cleanPostId) as Array<{ option_id: string; vote_count: number }>;
+      )
+      .all(cleanPostId) as Array<{ option_id: string; vote_count: number }>;
 
-  const countsMap = new Map<string, number>();
-  for (const row of aggRows) {
-    countsMap.set(String(row.option_id), Number(row.vote_count || 0));
-  }
+    const countsMap = new Map<string, number>();
+    for (const row of aggRows) {
+      countsMap.set(String(row.option_id), Number(row.vote_count || 0));
+    }
 
-  const hydrated = buildHydratedPoll(rawPoll, countsMap, cleanOptionId);
-  if (!hydrated) {
-    const err: any = new Error('Failed to build updated poll results.');
-    err.statusCode = 500;
-    throw err;
-  }
-  return hydrated;
+    const hydrated = buildHydratedPoll(rawPoll, countsMap, cleanOptionId);
+    if (!hydrated) {
+      const err: any = new Error('Failed to build updated poll results.');
+      err.statusCode = 500;
+      throw err;
+    }
+    return hydrated;
+  });
 }

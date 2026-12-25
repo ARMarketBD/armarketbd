@@ -70,7 +70,7 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
-    const ticket = db.createTicket({
+    const ticket = await db.createTicket({
       user_id: user.id,
       user_name: user.name,
       user_email: user.email,
@@ -81,7 +81,7 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
       attachment_url,
     });
 
-    db.notifyAdmins(
+    await db.notifyAdmins(
       'New Support Ticket',
       `New support ticket (${ticket.id}) submitted by ${user.name}: "${finalTitle}"`,
       'alert',
@@ -89,9 +89,8 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
     );
 
     // Also sync to user object if user exists
-    const userObj = db.findUserById(user.id);
+    const userObj = await db.findUserById(user.id);
     if (userObj) {
-      const existing = Array.isArray(userObj.tickets) ? userObj.tickets : [];
       const userItem = {
         id: ticket.id,
         title: ticket.subject,
@@ -104,7 +103,7 @@ ticketRouter.post('/', authMiddleware, upload.single('attachment'), async (req: 
         date: ticket.created_at.split('T')[0],
         created_at: ticket.created_at,
       };
-      db.updateUser(user.id, { tickets: [userItem, ...existing.filter((t: any) => t.id !== ticket.id)] });
+      await db.changeUserList(user.id, 'tickets', (current) => [userItem, ...current.filter((t) => t.id !== ticket.id)]);
     }
 
     res.status(201).json({ success: true, ticket });
@@ -133,24 +132,22 @@ ticketRouter.get('/admin/all', requirePermission('support-tickets', 'view'), (re
   }
 });
 
-ticketRouter.patch('/admin/:id/status', requirePermission('support-tickets', 'edit'), (req: Request, res: Response): void => {
+ticketRouter.patch('/admin/:id/status', requirePermission('support-tickets', 'edit'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { status } = req.body;
     const normalizedStatus = String(status || 'pending').toLowerCase();
-    const updated = db.updateTicketStatus(id, normalizedStatus);
+    const updated = await db.updateTicketStatus(id, normalizedStatus);
     if (!updated) {
       res.status(404).json({ error: 'Ticket not found.' });
       return;
     }
     // Update user tickets array and dispatch real event notification to customer in strict English
     if (updated.user_id) {
-      const user = db.findUserById(updated.user_id);
+      const user = await db.findUserById(updated.user_id);
       if (user && Array.isArray(user.tickets)) {
-        const mapped = user.tickets.map((t: any) =>
-          t.id === id ? { ...t, status: normalizedStatus === 'resolved' ? 'Resolved' : normalizedStatus === 'rejected' ? 'Rejected' : 'Pending' } : t
-        );
-        db.updateUser(user.id, { tickets: mapped });
+        const label = normalizedStatus === 'resolved' ? 'Resolved' : normalizedStatus === 'rejected' ? 'Rejected' : 'Pending';
+        await db.changeUserList(user.id, 'tickets', (current) => current.map((t) => (t.id === id ? { ...t, status: label } : t)));
       }
 
       let notifMsg = '';
@@ -171,7 +168,7 @@ ticketRouter.patch('/admin/:id/status', requirePermission('support-tickets', 'ed
         notifType = 'info';
       }
 
-      db.addUserNotification(updated.user_id, notifMsg, notifType, notifTitle);
+      await db.addUserNotification(updated.user_id, notifMsg, notifType, notifTitle);
     }
     res.json({ success: true, ticket: updated });
   } catch (error) {
@@ -180,10 +177,10 @@ ticketRouter.patch('/admin/:id/status', requirePermission('support-tickets', 'ed
   }
 });
 
-ticketRouter.delete('/admin/:id', requirePermission('support-tickets', 'delete'), (req: Request, res: Response): void => {
+ticketRouter.delete('/admin/:id', requirePermission('support-tickets', 'delete'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const success = db.deleteTicket(id);
+    const success = await db.deleteTicket(id);
     if (!success) {
       res.status(404).json({ error: 'Ticket not found.' });
       return;

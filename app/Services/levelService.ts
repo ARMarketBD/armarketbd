@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, getAllReviews, Order, Product, Review, User } from '../Repositories/db';
 import { hasModuleActionPermission, isFullAdminSubject } from '../../src/utils/rbacCatalog';
 
@@ -274,11 +274,11 @@ function normalizeCustomerConfig(raw: any): CustomerLevelConfig {
   };
 }
 
-export function getLevelConfigs(): {
+export async function getLevelConfigs(): Promise<{
   seller: SellerLevelConfig;
   customer: CustomerLevelConfig;
-} {
-  const rows = sqlite
+}> {
+  const rows = await database
     .prepare('SELECT id, config_json FROM level_configs WHERE id IN (?, ?)')
     .all('seller', 'customer') as Array<{ id: string; config_json: string }>;
 
@@ -298,13 +298,13 @@ export function getLevelConfigs(): {
   return { seller: sellerCfg, customer: customerCfg };
 }
 
-function saveLevelConfig(
+async function saveLevelConfig(
   id: LevelRoleScope,
   config: SellerLevelConfig | CustomerLevelConfig,
   updatedBy?: string
 ) {
   const now = new Date().toISOString();
-  sqlite
+  await database
     .prepare(
       `INSERT INTO level_configs (id, config_json, updated_by, updated_at)
        VALUES (?, ?, ?, ?)
@@ -316,62 +316,62 @@ function saveLevelConfig(
     .run(id, JSON.stringify(config), updatedBy || 'system', now);
 }
 
-export function updateSellerLevelRequirements(
+export async function updateSellerLevelRequirements(
   input: Partial<Pick<SellerLevelConfig, 'bronze' | 'silver' | 'gold'>>,
   updatedBy?: string
-): SellerLevelConfig {
-  const current = getLevelConfigs().seller;
+): Promise<SellerLevelConfig> {
+  const current = (await getLevelConfigs()).seller;
   const next = normalizeSellerConfig({
     ...current,
     ...(input.bronze ? { bronze: input.bronze } : {}),
     ...(input.silver ? { silver: input.silver } : {}),
     ...(input.gold ? { gold: input.gold } : {}),
   });
-  saveLevelConfig('seller', next, updatedBy);
-  evaluateAllLevels();
+  await saveLevelConfig('seller', next, updatedBy);
+  await evaluateAllLevels();
   return next;
 }
 
-export function updateCustomerLevelRequirements(
+export async function updateCustomerLevelRequirements(
   input: Partial<Pick<CustomerLevelConfig, 'bronze' | 'silver' | 'gold'>>,
   updatedBy?: string
-): CustomerLevelConfig {
-  const current = getLevelConfigs().customer;
+): Promise<CustomerLevelConfig> {
+  const current = (await getLevelConfigs()).customer;
   const next = normalizeCustomerConfig({
     ...current,
     ...(input.bronze ? { bronze: input.bronze } : {}),
     ...(input.silver ? { silver: input.silver } : {}),
     ...(input.gold ? { gold: input.gold } : {}),
   });
-  saveLevelConfig('customer', next, updatedBy);
-  evaluateAllLevels();
+  await saveLevelConfig('customer', next, updatedBy);
+  await evaluateAllLevels();
   return next;
 }
 
-export function updateGracePeriodConfig(
+export async function updateGracePeriodConfig(
   roleScope: LevelRoleScope,
   days: number,
   updatedBy?: string
-): number {
+): Promise<number> {
   const cleanDays = Math.max(1, Math.min(365, Math.round(Number(days))));
-  const configs = getLevelConfigs();
+  const configs = await getLevelConfigs();
   if (roleScope === 'seller') {
     const next = normalizeSellerConfig({ ...configs.seller, grace_period_days: cleanDays });
-    saveLevelConfig('seller', next, updatedBy);
+    await saveLevelConfig('seller', next, updatedBy);
     return next.grace_period_days;
   } else {
     const next = normalizeCustomerConfig({ ...configs.customer, grace_period_days: cleanDays });
-    saveLevelConfig('customer', next, updatedBy);
+    await saveLevelConfig('customer', next, updatedBy);
     return next.grace_period_days;
   }
 }
 
-export function updateSellerBadgeAsset(
+export async function updateSellerBadgeAsset(
   tier: QualifiedLevelTierKey,
   badgeUrl: string,
   updatedBy?: string
-): SellerLevelConfig {
-  const current = getLevelConfigs().seller;
+): Promise<SellerLevelConfig> {
+  const current = (await getLevelConfigs()).seller;
   const next = normalizeSellerConfig({
     ...current,
     badges: {
@@ -379,7 +379,7 @@ export function updateSellerBadgeAsset(
       [tier]: badgeUrl,
     },
   });
-  saveLevelConfig('seller', next, updatedBy);
+  await saveLevelConfig('seller', next, updatedBy);
   return next;
 }
 
@@ -606,13 +606,13 @@ export function determineEligibleCustomerTier(
   return 'unqualified';
 }
 
-function recordLevelHistory(entry: Omit<LevelHistoryRecord, 'id' | 'created_at'> & { created_at?: string }): LevelHistoryRecord {
+async function recordLevelHistory(entry: Omit<LevelHistoryRecord, 'id' | 'created_at'> & { created_at?: string }): Promise<LevelHistoryRecord> {
   if (entry.previous_level === entry.new_level) {
     throw new Error('Duplicate level transition cannot be recorded.');
   }
 
   // Prevent duplicate identical transition within 2 seconds (concurrency safeguard)
-  const latest = sqlite
+  const latest = await database
     .prepare(
       `SELECT previous_level, new_level, change_type, created_at
        FROM level_history
@@ -653,7 +653,7 @@ function recordLevelHistory(entry: Omit<LevelHistoryRecord, 'id' | 'created_at'>
     created_at: createdAt,
   };
 
-  sqlite
+  await database
     .prepare(
       `INSERT INTO level_history
        (id, user_id, user_name, user_role, previous_level, new_level, change_type, reason, changed_by_id, changed_by_name, created_at)
@@ -676,7 +676,7 @@ function recordLevelHistory(entry: Omit<LevelHistoryRecord, 'id' | 'created_at'>
   return record;
 }
 
-function getStoredStateRow(userId: string): {
+async function getStoredStateRow(userId: string): Promise<{
   user_id: string;
   role_scope: LevelRoleScope;
   current_level: LevelTierKey;
@@ -688,13 +688,13 @@ function getStoredStateRow(userId: string): {
   metrics_json: string | null;
   last_evaluated_at: string;
   updated_at: string;
-} | undefined {
-  return sqlite
+} | undefined> {
+  return await database
     .prepare('SELECT * FROM user_level_states WHERE user_id = ?')
     .get(userId) as any;
 }
 
-function upsertStoredStateRow(state: {
+async function upsertStoredStateRow(state: {
   user_id: string;
   role_scope: LevelRoleScope;
   current_level: LevelTierKey;
@@ -706,7 +706,7 @@ function upsertStoredStateRow(state: {
   metrics: SellerMetricsSnapshot | CustomerMetricsSnapshot;
   nowIso: string;
 }) {
-  sqlite
+  await database
     .prepare(
       `INSERT INTO user_level_states
        (user_id, role_scope, current_level, eligible_level, is_manual_override, manual_reason, grace_started_at, grace_expires_at, metrics_json, last_evaluated_at, updated_at)
@@ -738,7 +738,7 @@ function upsertStoredStateRow(state: {
     );
 }
 
-function evaluateSingleUserWithContext(
+async function evaluateSingleUserWithContext(
   user: User,
   roleScope: LevelRoleScope,
   configs: { seller: SellerLevelConfig; customer: CustomerLevelConfig },
@@ -746,9 +746,9 @@ function evaluateSingleUserWithContext(
   productsById: Map<string, Product>,
   allReviews: Review[],
   nowMs = Date.now()
-): UserLevelStateRecord {
+): Promise<UserLevelStateRecord> {
   const nowIso = new Date(nowMs).toISOString();
-  const existing = getStoredStateRow(user.id);
+  const existing = await getStoredStateRow(user.id);
 
   const metrics: SellerMetricsSnapshot | CustomerMetricsSnapshot =
     roleScope === 'seller'
@@ -784,7 +784,7 @@ function evaluateSingleUserWithContext(
     graceStartedAt = null;
     graceExpiresAt = null;
 
-    recordLevelHistory({
+    await recordLevelHistory({
       user_id: user.id,
       user_name: displayName,
       user_role: roleScope,
@@ -798,7 +798,7 @@ function evaluateSingleUserWithContext(
     });
 
     try {
-      db.addUserNotification(
+      await db.addUserNotification(
         user.id,
         `Congratulations! Your account has been upgraded to ${getLevelDisplayLabel(roleScope, currentLevel)}.`,
         'success',
@@ -823,7 +823,7 @@ function evaluateSingleUserWithContext(
       graceStartedAt = null;
       graceExpiresAt = null;
 
-      recordLevelHistory({
+      await recordLevelHistory({
         user_id: user.id,
         user_name: displayName,
         user_role: roleScope,
@@ -837,7 +837,7 @@ function evaluateSingleUserWithContext(
       });
 
       try {
-        db.addUserNotification(
+        await db.addUserNotification(
           user.id,
           `Your account level changed from ${getLevelDisplayLabel(roleScope, previousLevel)} to ${getLevelDisplayLabel(roleScope, currentLevel)} after the ${graceDays}-day grace period.`,
           'warning',
@@ -862,7 +862,7 @@ function evaluateSingleUserWithContext(
     (existing.metrics_json || null) !== serializedMetrics;
 
   if (needsPersist) {
-    upsertStoredStateRow({
+    await upsertStoredStateRow({
       user_id: user.id,
       role_scope: roleScope,
       current_level: currentLevel,
@@ -891,18 +891,18 @@ function evaluateSingleUserWithContext(
   };
 }
 
-export function evaluateUserLevel(userId: string, nowMs = Date.now()): UserLevelStateRecord | null {
-  const user = db.findUserById(userId);
+export async function evaluateUserLevel(userId: string, nowMs = Date.now()): Promise<UserLevelStateRecord | null> {
+  const user = await db.findUserById(userId);
   if (!user || (user.role !== 'seller' && user.role !== 'buyer')) return null;
 
   const roleScope: LevelRoleScope = user.role === 'seller' ? 'seller' : 'customer';
-  const configs = getLevelConfigs();
+  const configs = await getLevelConfigs();
   const allOrders = db.getAllOrders();
   const allProducts = db.getAllProducts();
   const productsById = new Map(allProducts.map((p) => [p.id, p]));
   const allReviews = getAllReviews();
 
-  return evaluateSingleUserWithContext(
+  return await evaluateSingleUserWithContext(
     user,
     roleScope,
     configs,
@@ -913,11 +913,11 @@ export function evaluateUserLevel(userId: string, nowMs = Date.now()): UserLevel
   );
 }
 
-export function evaluateAllLevels(nowMs = Date.now()): {
+export async function evaluateAllLevels(nowMs = Date.now()): Promise<{
   sellersEvaluated: number;
   customersEvaluated: number;
-} {
-  const configs = getLevelConfigs();
+}> {
+  const configs = await getLevelConfigs();
   const allUsers = db.getAllUsersSnapshot();
   const allOrders = db.getAllOrders();
   const allProducts = db.getAllProducts();
@@ -927,16 +927,10 @@ export function evaluateAllLevels(nowMs = Date.now()): {
   let sellersEvaluated = 0;
   let customersEvaluated = 0;
 
-  let startedTx = false;
-  if (!sqlite.isTransaction) {
-    sqlite.exec('BEGIN IMMEDIATE;');
-    startedTx = true;
-  }
-
-  try {
+  await database.transaction(async () => {
     for (const user of allUsers) {
       if (user.role === 'seller') {
-        evaluateSingleUserWithContext(
+        await evaluateSingleUserWithContext(
           user,
           'seller',
           configs,
@@ -947,7 +941,7 @@ export function evaluateAllLevels(nowMs = Date.now()): {
         );
         sellersEvaluated += 1;
       } else if (user.role === 'buyer') {
-        evaluateSingleUserWithContext(
+        await evaluateSingleUserWithContext(
           user,
           'customer',
           configs,
@@ -959,134 +953,126 @@ export function evaluateAllLevels(nowMs = Date.now()): {
         customersEvaluated += 1;
       }
     }
-    if (startedTx && sqlite.isTransaction) {
-      sqlite.exec('COMMIT;');
-    }
-  } catch (err) {
-    if (startedTx && sqlite.isTransaction) {
-      try {
-        sqlite.exec('ROLLBACK;');
-      } catch {}
-    }
-    throw err;
-  }
+  });
 
   return { sellersEvaluated, customersEvaluated };
 }
 
-export function manualChangeUserLevel(params: {
+export async function manualChangeUserLevel(params: {
   userId: string;
   roleScope: LevelRoleScope;
   newLevel: LevelTierKey;
   reason: string;
   adminUser: Partial<User>;
-}): UserLevelStateRecord {
-  const target = db.findUserById(params.userId);
-  if (!target) {
-    throw Object.assign(new Error('Target user not found.'), { statusCode: 404 });
-  }
-  const expectedRole = params.roleScope === 'seller' ? 'seller' : 'buyer';
-  if (target.role !== expectedRole) {
-    throw Object.assign(new Error(`User is not a ${params.roleScope}.`), { statusCode: 400 });
-  }
-  if (!['unqualified', 'bronze', 'silver', 'gold'].includes(params.newLevel)) {
-    throw Object.assign(new Error('Invalid level tier specified.'), { statusCode: 400 });
-  }
-  const cleanReason = String(params.reason || '').trim();
-  if (cleanReason.length < 3) {
-    throw Object.assign(new Error('A clear reason (at least 3 characters) is required for manual level changes.'), {
-      statusCode: 400,
+}): Promise<UserLevelStateRecord> {
+  return database.transaction(async () => {
+    const target = await db.findUserById(params.userId);
+    if (!target) {
+      throw Object.assign(new Error('Target user not found.'), { statusCode: 404 });
+    }
+    const expectedRole = params.roleScope === 'seller' ? 'seller' : 'buyer';
+    if (target.role !== expectedRole) {
+      throw Object.assign(new Error(`User is not a ${params.roleScope}.`), { statusCode: 400 });
+    }
+    if (!['unqualified', 'bronze', 'silver', 'gold'].includes(params.newLevel)) {
+      throw Object.assign(new Error('Invalid level tier specified.'), { statusCode: 400 });
+    }
+    const cleanReason = String(params.reason || '').trim();
+    if (cleanReason.length < 3) {
+      throw Object.assign(new Error('A clear reason (at least 3 characters) is required for manual level changes.'), {
+        statusCode: 400,
+      });
+    }
+
+    // Ensure current evaluated snapshot exists
+    const currentState = await evaluateUserLevel(target.id);
+    const previousLevel: LevelTierKey = currentState?.current_level || 'unqualified';
+    if (previousLevel === params.newLevel) {
+      throw Object.assign(new Error(`Account is already at ${getLevelDisplayLabel(params.roleScope, params.newLevel)}.`), {
+        statusCode: 400,
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    const adminName = params.adminUser.name || params.adminUser.email || 'Super Admin';
+    const adminId = params.adminUser.id || 'admin';
+    const displayName = params.roleScope === 'seller' ? target.store_name || target.name : target.name;
+
+    const finalMetrics =
+      currentState?.metrics ||
+      (params.roleScope === 'seller'
+        ? {
+            completedOrders: 0,
+            cancelledOrReturnedOrders: 0,
+            totalFinishedOrders: 0,
+            completionRate: 0,
+            averageRating: 0,
+            reviewsCount: 0,
+            accountAgeDays: 0,
+          }
+        : { completedOrders: 0, totalPurchaseSubtotal: 0 });
+
+    await upsertStoredStateRow({
+      user_id: target.id,
+      role_scope: params.roleScope,
+      current_level: params.newLevel,
+      eligible_level: currentState?.eligible_level || 'unqualified',
+      is_manual_override: true,
+      manual_reason: cleanReason,
+      grace_started_at: null,
+      grace_expires_at: null,
+      metrics: finalMetrics,
+      nowIso,
     });
-  }
 
-  // Ensure current evaluated snapshot exists
-  const currentState = evaluateUserLevel(target.id);
-  const previousLevel: LevelTierKey = currentState?.current_level || 'unqualified';
-  if (previousLevel === params.newLevel) {
-    throw Object.assign(new Error(`Account is already at ${getLevelDisplayLabel(params.roleScope, params.newLevel)}.`), {
-      statusCode: 400,
+    await recordLevelHistory({
+      user_id: target.id,
+      user_name: displayName,
+      user_role: params.roleScope,
+      previous_level: previousLevel,
+      new_level: params.newLevel,
+      change_type: 'manual_change',
+      reason: cleanReason,
+      changed_by_id: adminId,
+      changed_by_name: adminName,
+      created_at: nowIso,
     });
-  }
 
-  const nowIso = new Date().toISOString();
-  const adminName = params.adminUser.name || params.adminUser.email || 'Super Admin';
-  const adminId = params.adminUser.id || 'admin';
-  const displayName = params.roleScope === 'seller' ? target.store_name || target.name : target.name;
+    try {
+      await db.addUserNotification(
+        target.id,
+        `An administrator updated your account level from ${getLevelDisplayLabel(params.roleScope, previousLevel)} to ${getLevelDisplayLabel(params.roleScope, params.newLevel)}. Reason: ${cleanReason}`,
+        'info',
+        `Level Updated: ${getLevelDisplayLabel(params.roleScope, params.newLevel)}`
+      );
+    } catch {
+      // Ignore notification failure
+    }
 
-  const finalMetrics =
-    currentState?.metrics ||
-    (params.roleScope === 'seller'
-      ? {
-          completedOrders: 0,
-          cancelledOrReturnedOrders: 0,
-          totalFinishedOrders: 0,
-          completionRate: 0,
-          averageRating: 0,
-          reviewsCount: 0,
-          accountAgeDays: 0,
-        }
-      : { completedOrders: 0, totalPurchaseSubtotal: 0 });
-
-  upsertStoredStateRow({
-    user_id: target.id,
-    role_scope: params.roleScope,
-    current_level: params.newLevel,
-    eligible_level: currentState?.eligible_level || 'unqualified',
-    is_manual_override: true,
-    manual_reason: cleanReason,
-    grace_started_at: null,
-    grace_expires_at: null,
-    metrics: finalMetrics,
-    nowIso,
+    return {
+      user_id: target.id,
+      role_scope: params.roleScope,
+      current_level: params.newLevel,
+      eligible_level: currentState?.eligible_level || 'unqualified',
+      is_manual_override: true,
+      manual_reason: cleanReason,
+      grace_started_at: null,
+      grace_expires_at: null,
+      metrics: finalMetrics,
+      last_evaluated_at: nowIso,
+      updated_at: nowIso,
+    };
   });
-
-  recordLevelHistory({
-    user_id: target.id,
-    user_name: displayName,
-    user_role: params.roleScope,
-    previous_level: previousLevel,
-    new_level: params.newLevel,
-    change_type: 'manual_change',
-    reason: cleanReason,
-    changed_by_id: adminId,
-    changed_by_name: adminName,
-    created_at: nowIso,
-  });
-
-  try {
-    db.addUserNotification(
-      target.id,
-      `An administrator updated your account level from ${getLevelDisplayLabel(params.roleScope, previousLevel)} to ${getLevelDisplayLabel(params.roleScope, params.newLevel)}. Reason: ${cleanReason}`,
-      'info',
-      `Level Updated: ${getLevelDisplayLabel(params.roleScope, params.newLevel)}`
-    );
-  } catch {
-    // Ignore notification failure
-  }
-
-  return {
-    user_id: target.id,
-    role_scope: params.roleScope,
-    current_level: params.newLevel,
-    eligible_level: currentState?.eligible_level || 'unqualified',
-    is_manual_override: true,
-    manual_reason: cleanReason,
-    grace_started_at: null,
-    grace_expires_at: null,
-    metrics: finalMetrics,
-    last_evaluated_at: nowIso,
-    updated_at: nowIso,
-  };
 }
 
-export function getPublicSellerLevelMap(): {
+export async function getPublicSellerLevelMap(): Promise<{
   sellerLevels: Record<string, PublicSellerLevelInfo>;
   badges: Record<QualifiedLevelTierKey, string>;
-} {
-  evaluateAllLevels();
-  const configs = getLevelConfigs();
+}> {
+  await evaluateAllLevels();
+  const configs = await getLevelConfigs();
   const sellerUsers = db.getAllUsersSnapshot().filter((u) => u.role === 'seller');
-  const rows = sqlite
+  const rows = await database
     .prepare("SELECT user_id, current_level FROM user_level_states WHERE role_scope = 'seller'")
     .all() as Array<{ user_id: string; current_level: LevelTierKey }>;
 
@@ -1115,9 +1101,9 @@ export function getPublicSellerLevelMap(): {
   };
 }
 
-export function getPublicSellerLevelInfo(sellerId: string): PublicSellerLevelInfo {
-  const state = evaluateUserLevel(sellerId);
-  const configs = getLevelConfigs();
+export async function getPublicSellerLevelInfo(sellerId: string): Promise<PublicSellerLevelInfo> {
+  const state = await evaluateUserLevel(sellerId);
+  const configs = await getLevelConfigs();
   const level: LevelTierKey = state?.role_scope === 'seller' ? state.current_level : 'unqualified';
   return {
     level,
@@ -1141,12 +1127,12 @@ function computePct(current: number, target: number): number {
   return Math.min(100, Math.max(0, Math.round((current / target) * 100)));
 }
 
-export function getSellerLevelProgress(sellerId: string) {
-  const user = db.findUserById(sellerId);
+export async function getSellerLevelProgress(sellerId: string) {
+  const user = await db.findUserById(sellerId);
   if (!user || user.role !== 'seller') return null;
 
-  const state = evaluateUserLevel(sellerId)!;
-  const cfg = getLevelConfigs().seller;
+  const state = (await evaluateUserLevel(sellerId))!;
+  const cfg = (await getLevelConfigs()).seller;
   const metrics = state.metrics as SellerMetricsSnapshot;
   const currentLevel = state.current_level;
   const nextTier = getNextTierKey(currentLevel);
@@ -1221,12 +1207,12 @@ export function getSellerLevelProgress(sellerId: string) {
   };
 }
 
-export function getCustomerLevelProgress(customerId: string) {
-  const user = db.findUserById(customerId);
+export async function getCustomerLevelProgress(customerId: string) {
+  const user = await db.findUserById(customerId);
   if (!user || user.role !== 'buyer') return null;
 
-  const state = evaluateUserLevel(customerId)!;
-  const cfg = getLevelConfigs().customer;
+  const state = (await evaluateUserLevel(customerId))!;
+  const cfg = (await getLevelConfigs()).customer;
   const metrics = state.metrics as CustomerMetricsSnapshot;
   const currentLevel = state.current_level;
   const nextTier = getNextTierKey(currentLevel);
@@ -1271,7 +1257,7 @@ export function getCustomerLevelProgress(customerId: string) {
   };
 }
 
-export function getCustomerOrderSummariesMap(customerIds: string[]): Map<
+export async function getCustomerOrderSummariesMap(customerIds: string[]): Promise<Map<
   string,
   {
     level: LevelTierKey;
@@ -1279,9 +1265,9 @@ export function getCustomerOrderSummariesMap(customerIds: string[]): Map<
     completed_orders: number;
     total_purchase: number;
   }
-> {
+>> {
   const uniqueIds = Array.from(new Set(customerIds.filter(Boolean)));
-  const configs = getLevelConfigs();
+  const configs = await getLevelConfigs();
   const allOrders = db.getAllOrders();
   const allProducts = db.getAllProducts();
   const productsById = new Map(allProducts.map((p) => [p.id, p]));
@@ -1301,7 +1287,7 @@ export function getCustomerOrderSummariesMap(customerIds: string[]): Map<
   for (const cid of uniqueIds) {
     const user = allUsersById.get(cid);
     if (!user || user.role !== 'buyer') continue;
-    const state = evaluateSingleUserWithContext(
+    const state = await evaluateSingleUserWithContext(
       user,
       'customer',
       configs,
@@ -1321,11 +1307,11 @@ export function getCustomerOrderSummariesMap(customerIds: string[]): Map<
   return map;
 }
 
-export function getLevelHistory(filters?: {
+export async function getLevelHistory(filters?: {
   roleScope?: LevelRoleScope | 'all';
   changeType?: LevelChangeType | 'all';
   limit?: number;
-}): LevelHistoryRecord[] {
+}): Promise<LevelHistoryRecord[]> {
   const limit = Math.min(500, Math.max(1, Number(filters?.limit || 100)));
   const clauses: string[] = [];
   const params: any[] = [];
@@ -1340,18 +1326,18 @@ export function getLevelHistory(filters?: {
   }
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-  return sqlite
+  return await database
     .prepare(`SELECT * FROM level_history ${whereSql} ORDER BY created_at DESC LIMIT ?`)
     .all(...params, limit) as unknown as LevelHistoryRecord[];
 }
 
-export function getLevelHistoryPaginated(filters?: {
+export async function getLevelHistoryPaginated(filters?: {
   roleScope?: LevelRoleScope | 'all';
   changeType?: LevelChangeType | 'all';
   search?: string;
   page?: number;
   limit?: number;
-}): {
+}): Promise<{
   history: LevelHistoryRecord[];
   pagination: {
     page: number;
@@ -1361,7 +1347,7 @@ export function getLevelHistoryPaginated(filters?: {
     hasNext: boolean;
     hasPrev: boolean;
   };
-} {
+}> {
   const rawPage = Math.floor(Number(filters?.page || 1));
   const rawLimit = Math.floor(Number(filters?.limit || 25));
   const pageSize = Math.min(100, Math.max(1, Number.isFinite(rawLimit) && rawLimit >= 1 ? rawLimit : 25));
@@ -1388,7 +1374,7 @@ export function getLevelHistoryPaginated(filters?: {
   }
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-  const countRow = sqlite
+  const countRow = await database
     .prepare(`SELECT COUNT(*) as total FROM level_history ${whereSql}`)
     .get(...params) as { total?: number } | undefined;
   const total = Math.max(0, Number(countRow?.total || 0));
@@ -1396,7 +1382,7 @@ export function getLevelHistoryPaginated(filters?: {
   const page = Math.min(Math.max(1, Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1), totalPages);
   const offset = (page - 1) * pageSize;
 
-  const history = sqlite
+  const history = await database
     .prepare(`SELECT * FROM level_history ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
     .all(...params, pageSize, offset) as unknown as LevelHistoryRecord[];
 
@@ -1413,11 +1399,11 @@ export function getLevelHistoryPaginated(filters?: {
   };
 }
 
-export function getSellerLevelAdminData() {
-  evaluateAllLevels();
-  const configs = getLevelConfigs();
+export async function getSellerLevelAdminData() {
+  await evaluateAllLevels();
+  const configs = await getLevelConfigs();
   const allUsers = db.getAllUsersSnapshot().filter((u) => u.role === 'seller');
-  const states = sqlite
+  const states = await database
     .prepare("SELECT * FROM user_level_states WHERE role_scope = 'seller'")
     .all() as Array<any>;
   const stateMap = new Map(states.map((s) => [s.user_id, s]));
@@ -1469,15 +1455,15 @@ export function getSellerLevelAdminData() {
   return {
     config: configs.seller,
     sellers,
-    history: getLevelHistory({ roleScope: 'seller', limit: 100 }),
+    history: await getLevelHistory({ roleScope: 'seller', limit: 100 }),
   };
 }
 
-export function getCustomerLevelAdminData() {
-  evaluateAllLevels();
-  const configs = getLevelConfigs();
+export async function getCustomerLevelAdminData() {
+  await evaluateAllLevels();
+  const configs = await getLevelConfigs();
   const allUsers = db.getAllUsersSnapshot().filter((u) => u.role === 'buyer');
-  const states = sqlite
+  const states = await database
     .prepare("SELECT * FROM user_level_states WHERE role_scope = 'customer'")
     .all() as Array<any>;
   const stateMap = new Map(states.map((s) => [s.user_id, s]));
@@ -1516,15 +1502,15 @@ export function getCustomerLevelAdminData() {
   return {
     config: configs.customer,
     customers,
-    history: getLevelHistory({ roleScope: 'customer', limit: 100 }),
+    history: await getLevelHistory({ roleScope: 'customer', limit: 100 }),
   };
 }
 
-export function getLevelOverviewData() {
-  evaluateAllLevels();
-  const sellerData = getSellerLevelAdminData();
-  const customerData = getCustomerLevelAdminData();
-  const allHistory = getLevelHistory({ roleScope: 'all', limit: 250 });
+export async function getLevelOverviewData() {
+  await evaluateAllLevels();
+  const sellerData = await getSellerLevelAdminData();
+  const customerData = await getCustomerLevelAdminData();
+  const allHistory = await getLevelHistory({ roleScope: 'all', limit: 250 });
 
   const nowMs = Date.now();
   const thirtyDaysAgoMs = nowMs - 30 * 86400000;

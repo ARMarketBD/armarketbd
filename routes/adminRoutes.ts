@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import bcrypt from 'bcryptjs';
 import { GoogleGenAI } from '@google/genai';
 import { db } from '../app/Repositories/db';
-import { sqlite } from '../database/drizzle';
+import { database } from '../database/drizzle';
 import { authMiddleware, requireRole, csrfProtection } from '../app/Http/Middleware/security';
 import {
   ALL_GRANULAR_PERMISSION_KEYS,
@@ -140,8 +140,8 @@ function hasAnyPerm(
   return checks.some(([mod, act]) => hasModuleActionPermission(user, mod, act));
 }
 
-function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunction): void {
-  const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+async function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const actor = await hydrateUserEffectiveAccess(req.user) || req.user;
   req.user = actor;
   if (!actor || actor.role !== 'admin') {
     res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -554,7 +554,7 @@ adminRouter.use(enforceGranularAdminRbac);
  * - pendingVerifications: pending seller approvals and unverified accounts
  * - dashboard: the cards, charts and alerts this user may see (optional startDate and endDate)
  */
-adminRouter.get('/overview-stats', (req: Request, res: Response): void => {
+adminRouter.get('/overview-stats', async (req: Request, res: Response): Promise<void> => {
   try {
     const stats = db.getAdminOverviewStats();
     res.json({
@@ -564,7 +564,7 @@ adminRouter.get('/overview-stats', (req: Request, res: Response): void => {
       buyerCount: stats.buyerCount,
       pendingVerifications: stats.pendingVerifications,
       breakdown: stats.breakdown,
-      dashboard: getDashboardOverview(req.user!, {
+      dashboard: await getDashboardOverview(req.user!, {
         startDate: req.query.startDate ? String(req.query.startDate) : undefined,
         endDate: req.query.endDate ? String(req.query.endDate) : undefined,
       }),
@@ -645,7 +645,7 @@ adminRouter.get('/customers', (req: Request, res: Response): void => {
  * PATCH /api/admin/sellers/:id/status
  * Updates a seller's merchant status and sends corresponding email/bell notification
  */
-adminRouter.patch('/sellers/:id/status', (req: Request, res: Response): void => {
+adminRouter.patch('/sellers/:id/status', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { status } = req.body;
@@ -658,7 +658,7 @@ adminRouter.patch('/sellers/:id/status', (req: Request, res: Response): void => 
       return;
     }
 
-    const seller = db.findUserById(id);
+    const seller = await db.findUserById(id);
     if (!seller || seller.role !== 'seller') {
       res.status(404).json({
         error: 'Seller not found or the specified user is not a seller.',
@@ -668,7 +668,7 @@ adminRouter.patch('/sellers/:id/status', (req: Request, res: Response): void => 
 
     const prevSellerStatus = String(seller.seller_status || 'pending');
     const reasonText = typeof req.body?.reason === 'string' ? req.body.reason.trim() : undefined;
-    const updatedSeller = db.updateSellerStatus(id, status);
+    const updatedSeller = await db.updateSellerStatus(id, status);
 
     if (prevSellerStatus !== status) {
       // Send notification according to status update rule
@@ -708,10 +708,10 @@ adminRouter.patch('/sellers/:id/status', (req: Request, res: Response): void => 
       }
 
       if (notifMsg) {
-        db.addUserNotification(id, notifMsg, notifType, notifTitle);
+        await db.addUserNotification(id, notifMsg, notifType, notifTitle);
       }
 
-      dispatchSellerStatusEmail({
+      await dispatchSellerStatusEmail({
         seller: updatedSeller || seller,
         previousStatus: prevSellerStatus,
         newStatus: status,
@@ -744,7 +744,7 @@ adminRouter.patch('/sellers/:id/status', (req: Request, res: Response): void => 
  * PATCH /api/admin/sellers/:id/transfer-role
  * Transfers a seller's business type and updates shop ID sequentially
  */
-adminRouter.patch('/sellers/:id/transfer-role', (req: Request, res: Response): void => {
+adminRouter.patch('/sellers/:id/transfer-role', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { business_type } = req.body;
@@ -757,7 +757,7 @@ adminRouter.patch('/sellers/:id/transfer-role', (req: Request, res: Response): v
       return;
     }
 
-    const seller = db.findUserById(id);
+    const seller = await db.findUserById(id);
     if (!seller || seller.role !== 'seller') {
       res.status(404).json({
         error: 'Seller not found.',
@@ -765,8 +765,8 @@ adminRouter.patch('/sellers/:id/transfer-role', (req: Request, res: Response): v
       return;
     }
 
-    const updatedSeller = db.transferSellerRole(id, business_type);
-    db.addUserNotification(id, `Your merchant role has been transferred to ${business_type}. New Shop ID is ${updatedSeller?.shop_id}.`, 'info');
+    const updatedSeller = await db.transferSellerRole(id, business_type);
+    await db.addUserNotification(id, `Your merchant role has been transferred to ${business_type}. New Shop ID is ${updatedSeller?.shop_id}.`, 'info');
 
     res.json({
       success: true,
@@ -788,12 +788,12 @@ adminRouter.patch('/sellers/:id/transfer-role', (req: Request, res: Response): v
  * PATCH /api/admin/sellers/:id/lock
  * Locks or unlocks a seller account
  */
-adminRouter.patch('/sellers/:id/lock', (req: Request, res: Response): void => {
+adminRouter.patch('/sellers/:id/lock', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { is_locked, reason } = req.body;
 
-    const seller = db.findUserById(id);
+    const seller = await db.findUserById(id);
     if (!seller || seller.role !== 'seller') {
       res.status(404).json({ error: 'Seller not found.' });
       return;
@@ -801,18 +801,18 @@ adminRouter.patch('/sellers/:id/lock', (req: Request, res: Response): void => {
 
     const prevLocked = Boolean(seller.is_locked);
     const locked = Boolean(is_locked);
-    const updated = db.lockSellerAccount(id, locked, reason);
+    const updated = await db.lockSellerAccount(id, locked, reason);
 
     if (prevLocked !== locked) {
       if (locked) {
-        db.addUserNotification(
+        await db.addUserNotification(
           id,
           'Your seller profile has been locked by the AR Market BD authority. Access to seller features has been restricted.',
           'error',
           'Account Locked'
         );
       } else {
-        db.addUserNotification(
+        await db.addUserNotification(
           id,
           'Your seller profile has been unlocked by the AR Market BD authority. Full access has been restored.',
           'success',
@@ -820,7 +820,7 @@ adminRouter.patch('/sellers/:id/lock', (req: Request, res: Response): void => {
         );
       }
 
-      dispatchSellerStatusEmail({
+      await dispatchSellerStatusEmail({
         seller: updated || seller,
         previousStatus: prevLocked ? 'locked' : 'unlocked',
         newStatus: locked ? 'locked' : 'unlocked',
@@ -844,19 +844,19 @@ adminRouter.patch('/sellers/:id/lock', (req: Request, res: Response): void => {
  * PUT /api/admin/sellers/:id
  * Updates full seller profile by Admin
  */
-adminRouter.put('/sellers/:id', (req: Request, res: Response): void => {
+adminRouter.put('/sellers/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { name, store_name, email, phone, address, business_type, shop_id, bio, seller_status, present_address, permanent_address } = req.body;
 
-    const seller = db.findUserById(id);
+    const seller = await db.findUserById(id);
     if (!seller || seller.role !== 'seller') {
       res.status(404).json({ error: 'Seller not found.' });
       return;
     }
 
     const prevSellerStatus = String(seller.seller_status || 'pending');
-    const updated = db.updateSellerAdmin(id, {
+    const updated = await db.updateSellerAdmin(id, {
       name,
       store_name,
       email,
@@ -870,14 +870,14 @@ adminRouter.put('/sellers/:id', (req: Request, res: Response): void => {
       permanent_address,
     });
 
-    db.addUserNotification(
+    await db.addUserNotification(
       id,
       'Your seller profile details have been updated by the platform administrator.',
       'info'
     );
 
     if (seller_status && String(seller_status).trim() !== prevSellerStatus) {
-      dispatchSellerStatusEmail({
+      await dispatchSellerStatusEmail({
         seller: updated || seller,
         previousStatus: prevSellerStatus,
         newStatus: String(seller_status).trim(),
@@ -900,16 +900,16 @@ adminRouter.put('/sellers/:id', (req: Request, res: Response): void => {
  * DELETE /api/admin/sellers/:id
  * Permanently deletes a seller account
  */
-adminRouter.delete('/sellers/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/sellers/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const seller = db.findUserById(id);
+    const seller = await db.findUserById(id);
     if (!seller || seller.role !== 'seller') {
       res.status(404).json({ error: 'Seller not found.' });
       return;
     }
 
-    const deleted = db.deleteSellerAccount(id);
+    const deleted = await db.deleteSellerAccount(id);
     if (!deleted) {
       res.status(404).json({ error: 'Failed to delete seller.' });
       return;
@@ -929,13 +929,13 @@ adminRouter.delete('/sellers/:id', (req: Request, res: Response): void => {
  * GET /api/admin/orders
  * Returns all marketplace orders for super admin inspection
  */
-adminRouter.get('/orders', (req: Request, res: Response): void => {
+adminRouter.get('/orders', async (req: Request, res: Response): Promise<void> => {
   try {
     const orders = db.getAllOrders();
     const pq = parsePaginationQuery(req);
     const targetOrders = pq.isPaginated ? paginateArray(orders, pq) : null;
     const sliceToEnrich = targetOrders ? targetOrders.items : orders;
-    const customerSummaries = getCustomerOrderSummariesMap(
+    const customerSummaries = await getCustomerOrderSummariesMap(
       sliceToEnrich.map((o) => String(o.buyer_id || '')).filter(Boolean)
     );
     const enrichedOrders = sliceToEnrich.map((o) => {
@@ -959,7 +959,7 @@ adminRouter.get('/orders', (req: Request, res: Response): void => {
  * PATCH /api/admin/orders/:id/status (and POST/PUT aliases)
  * Updates status of any order ('confirmed', 'packing', 'ready_for_shipment', 'shipped', 'delivered', 'cancelled', etc.)
  */
-const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
+const handleAdminOrderStatusUpdate = async (req: Request, res: Response): Promise<void> => {
   try {
     const rawId = req.params?.id || req.body?.order_id || req.body?.id || req.body?.orderId;
     const { status: rawStatus } = req.body || {};
@@ -1002,7 +1002,7 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
 
     const previousStatus = String(order.status || 'pending').trim().toLowerCase();
 
-    if (['delivered', 'completed'].includes(normalizedStatus) && hasPendingCourierReview(order.id)) {
+    if (['delivered', 'completed'].includes(normalizedStatus) && await hasPendingCourierReview(order.id)) {
       res.status(409).json({
         success: false,
         error: 'A returned or partly delivered parcel in this order needs a review first. Open Manage Courier to record the result.',
@@ -1011,9 +1011,9 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
     }
 
     // Update order status in database & SQLite
-    let updated = db.updateOrderStatus(order.id, normalizedStatus);
+    let updated = await db.updateOrderStatus(order.id, normalizedStatus);
     if (!updated) {
-      updated = db.updateOrder(order.id, { status: normalizedStatus });
+      updated = await db.updateOrder(order.id, { status: normalizedStatus });
     }
 
     if (!updated) {
@@ -1022,7 +1022,7 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
     }
 
     // Post-commit Customer & Seller in-app notifications + Email queue (suppressed automatically if status unchanged)
-    dispatchOrderStatusNotifications({
+    await dispatchOrderStatusNotifications({
       order: updated,
       previousStatus,
       newStatus: normalizedStatus,
@@ -1043,11 +1043,9 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
 
     // Real-time automated Seller & Customer Level re-evaluation on order status updates
     if (updated.buyer_id) {
-      evaluateUserLevel(updated.buyer_id);
+      await evaluateUserLevel(updated.buyer_id);
     }
-    sellerIds.forEach((sId) => {
-      evaluateUserLevel(sId);
-    });
+    for (const sId of sellerIds) await evaluateUserLevel(sId);
 
     res.json({
       success: true,
@@ -1240,9 +1238,9 @@ adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
  * GET /api/admin/delivery-settings
  * Returns live Bangladesh districts from Central Location DB merged with saved base charges
  */
-adminRouter.get('/delivery-settings', (_req: Request, res: Response): void => {
+adminRouter.get('/delivery-settings', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const synced = locationService.getSyncedDeliverySettings({
+    const synced = await locationService.getSyncedDeliverySettings({
       configuredOnly: false,
       includeInactive: false,
     });
@@ -1260,9 +1258,9 @@ adminRouter.get('/delivery-settings', (_req: Request, res: Response): void => {
  * PUT /api/admin/delivery-settings
  * Persists Bangladesh district base charges (excluding non-BD districts) and global extra per KG rate
  */
-const handleSaveDeliverySettings = (req: Request, res: Response): void => {
+const handleSaveDeliverySettings = async (req: Request, res: Response): Promise<void> => {
   try {
-    const savedConfig = locationService.saveSyncedDeliverySettings({
+    const savedConfig = await locationService.saveSyncedDeliverySettings({
       global_extra_per_kg: Number(req.body?.global_extra_per_kg ?? 30),
       district_base_rates: Array.isArray(req.body?.district_base_rates)
         ? req.body.district_base_rates
@@ -1292,25 +1290,25 @@ adminRouter.post('/delivery-settings', handleSaveDeliverySettings);
 // CENTRAL LOCATION MANAGEMENT ADMIN ROUTES (RBAC PROTECTED)
 // ============================================================================
 
-adminRouter.get('/locations/countries', (req: Request, res: Response): void => {
+adminRouter.get('/locations/countries', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user)) {
       res.status(403).json({ success: false, error: 'You do not have permission to view Location Management.' });
       return;
     }
-    res.json({ success: true, countries: locationService.listCountriesAdmin() });
+    res.json({ success: true, countries: await locationService.listCountriesAdmin() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error?.message || 'Failed to load countries.' });
   }
 });
 
-adminRouter.post('/locations/countries', (req: Request, res: Response): void => {
+adminRouter.post('/locations/countries', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'countries')) {
       res.status(403).json({ success: false, error: 'Permission denied for Country Management.' });
       return;
     }
-    const country = locationService.createCountry({
+    const country = await locationService.createCountry({
       name: req.body?.name,
       code: req.body?.code,
       is_active: req.body?.is_active !== false,
@@ -1325,13 +1323,13 @@ adminRouter.post('/locations/countries', (req: Request, res: Response): void => 
   }
 });
 
-adminRouter.put('/locations/countries/:id', (req: Request, res: Response): void => {
+adminRouter.put('/locations/countries/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'countries')) {
       res.status(403).json({ success: false, error: 'Permission denied for Country Management.' });
       return;
     }
-    const country = locationService.updateCountry(req.params.id, req.body || {});
+    const country = await locationService.updateCountry(req.params.id, req.body || {});
     res.json({ success: true, country, message: `Country "${country.name}" updated.` });
   } catch (error: any) {
     if (error instanceof LocationValidationError) {
@@ -1342,13 +1340,13 @@ adminRouter.put('/locations/countries/:id', (req: Request, res: Response): void 
   }
 });
 
-adminRouter.patch('/locations/countries/:id/status', (req: Request, res: Response): void => {
+adminRouter.patch('/locations/countries/:id/status', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'countries')) {
       res.status(403).json({ success: false, error: 'Permission denied for Country Management.' });
       return;
     }
-    const country = locationService.updateCountry(req.params.id, {
+    const country = await locationService.updateCountry(req.params.id, {
       is_active: Boolean(req.body?.is_active),
     });
     res.json({
@@ -1365,13 +1363,13 @@ adminRouter.patch('/locations/countries/:id/status', (req: Request, res: Respons
   }
 });
 
-adminRouter.delete('/locations/countries/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/locations/countries/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'countries')) {
       res.status(403).json({ success: false, error: 'Permission denied for Country Management.' });
       return;
     }
-    const result = locationService.deleteCountry(req.params.id);
+    const result = await locationService.deleteCountry(req.params.id);
     res.json({ success: true, ...result, message: `Country "${result.name}" deleted.` });
   } catch (error: any) {
     if (error instanceof LocationValidationError) {
@@ -1382,26 +1380,26 @@ adminRouter.delete('/locations/countries/:id', (req: Request, res: Response): vo
   }
 });
 
-adminRouter.get('/locations/districts', (req: Request, res: Response): void => {
+adminRouter.get('/locations/districts', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user)) {
       res.status(403).json({ success: false, error: 'You do not have permission to view Location Management.' });
       return;
     }
     const countryId = typeof req.query.country_id === 'string' ? req.query.country_id.trim() : undefined;
-    res.json({ success: true, districts: locationService.listDistrictsAdmin(countryId || undefined) });
+    res.json({ success: true, districts: await locationService.listDistrictsAdmin(countryId || undefined) });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error?.message || 'Failed to load districts.' });
   }
 });
 
-adminRouter.post('/locations/districts', (req: Request, res: Response): void => {
+adminRouter.post('/locations/districts', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'districts')) {
       res.status(403).json({ success: false, error: 'Permission denied for District Management.' });
       return;
     }
-    const district = locationService.createDistrict({
+    const district = await locationService.createDistrict({
       country_id: req.body?.country_id,
       name: req.body?.name,
       bn_name: req.body?.bn_name,
@@ -1419,13 +1417,13 @@ adminRouter.post('/locations/districts', (req: Request, res: Response): void => 
   }
 });
 
-adminRouter.put('/locations/districts/:id', (req: Request, res: Response): void => {
+adminRouter.put('/locations/districts/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'districts')) {
       res.status(403).json({ success: false, error: 'Permission denied for District Management.' });
       return;
     }
-    const district = locationService.updateDistrict(req.params.id, req.body || {});
+    const district = await locationService.updateDistrict(req.params.id, req.body || {});
     res.json({ success: true, district, message: `District "${district.name}" updated.` });
   } catch (error: any) {
     if (error instanceof LocationValidationError) {
@@ -1436,13 +1434,13 @@ adminRouter.put('/locations/districts/:id', (req: Request, res: Response): void 
   }
 });
 
-adminRouter.patch('/locations/districts/:id/status', (req: Request, res: Response): void => {
+adminRouter.patch('/locations/districts/:id/status', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'districts')) {
       res.status(403).json({ success: false, error: 'Permission denied for District Management.' });
       return;
     }
-    const district = locationService.updateDistrict(req.params.id, {
+    const district = await locationService.updateDistrict(req.params.id, {
       is_active: Boolean(req.body?.is_active),
     });
     res.json({
@@ -1459,13 +1457,13 @@ adminRouter.patch('/locations/districts/:id/status', (req: Request, res: Respons
   }
 });
 
-adminRouter.delete('/locations/districts/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/locations/districts/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'districts')) {
       res.status(403).json({ success: false, error: 'Permission denied for District Management.' });
       return;
     }
-    const result = locationService.deleteDistrict(req.params.id);
+    const result = await locationService.deleteDistrict(req.params.id);
     res.json({ success: true, ...result, message: `District "${result.name}" deleted.` });
   } catch (error: any) {
     if (error instanceof LocationValidationError) {
@@ -1476,7 +1474,7 @@ adminRouter.delete('/locations/districts/:id', (req: Request, res: Response): vo
   }
 });
 
-adminRouter.get('/locations/thanas', (req: Request, res: Response): void => {
+adminRouter.get('/locations/thanas', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user)) {
       res.status(403).json({ success: false, error: 'You do not have permission to view Location Management.' });
@@ -1486,20 +1484,20 @@ adminRouter.get('/locations/thanas', (req: Request, res: Response): void => {
     const countryId = typeof req.query.country_id === 'string' ? req.query.country_id.trim() : undefined;
     res.json({
       success: true,
-      thanas: locationService.listThanasAdmin(districtId || undefined, countryId || undefined),
+      thanas: await locationService.listThanasAdmin(districtId || undefined, countryId || undefined),
     });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error?.message || 'Failed to load thanas.' });
   }
 });
 
-adminRouter.post('/locations/thanas', (req: Request, res: Response): void => {
+adminRouter.post('/locations/thanas', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'thanas')) {
       res.status(403).json({ success: false, error: 'Permission denied for Thana Management.' });
       return;
     }
-    const thana = locationService.createThana({
+    const thana = await locationService.createThana({
       district_id: req.body?.district_id,
       name: req.body?.name,
       is_active: req.body?.is_active !== false,
@@ -1514,13 +1512,13 @@ adminRouter.post('/locations/thanas', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.put('/locations/thanas/:id', (req: Request, res: Response): void => {
+adminRouter.put('/locations/thanas/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'thanas')) {
       res.status(403).json({ success: false, error: 'Permission denied for Thana Management.' });
       return;
     }
-    const thana = locationService.updateThana(req.params.id, req.body || {});
+    const thana = await locationService.updateThana(req.params.id, req.body || {});
     res.json({ success: true, thana, message: `Thana "${thana.name}" updated.` });
   } catch (error: any) {
     if (error instanceof LocationValidationError) {
@@ -1531,13 +1529,13 @@ adminRouter.put('/locations/thanas/:id', (req: Request, res: Response): void => 
   }
 });
 
-adminRouter.patch('/locations/thanas/:id/status', (req: Request, res: Response): void => {
+adminRouter.patch('/locations/thanas/:id/status', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'thanas')) {
       res.status(403).json({ success: false, error: 'Permission denied for Thana Management.' });
       return;
     }
-    const thana = locationService.updateThana(req.params.id, {
+    const thana = await locationService.updateThana(req.params.id, {
       is_active: Boolean(req.body?.is_active),
     });
     res.json({
@@ -1554,13 +1552,13 @@ adminRouter.patch('/locations/thanas/:id/status', (req: Request, res: Response):
   }
 });
 
-adminRouter.delete('/locations/thanas/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/locations/thanas/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'thanas')) {
       res.status(403).json({ success: false, error: 'Permission denied for Thana Management.' });
       return;
     }
-    const result = locationService.deleteThana(req.params.id);
+    const result = await locationService.deleteThana(req.params.id);
     res.json({ success: true, ...result, message: `Thana "${result.name}" deleted.` });
   } catch (error: any) {
     if (error instanceof LocationValidationError) {
@@ -1571,25 +1569,25 @@ adminRouter.delete('/locations/thanas/:id', (req: Request, res: Response): void 
   }
 });
 
-adminRouter.get('/locations/display-settings', (req: Request, res: Response): void => {
+adminRouter.get('/locations/display-settings', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user)) {
       res.status(403).json({ success: false, error: 'You do not have permission to view Location Management.' });
       return;
     }
-    res.json({ success: true, settings: locationService.getDisplaySettings() });
+    res.json({ success: true, settings: await locationService.getDisplaySettings() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error?.message || 'Failed to load location display settings.' });
   }
 });
 
-adminRouter.put('/locations/display-settings', (req: Request, res: Response): void => {
+adminRouter.put('/locations/display-settings', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLocationSection(req.user, 'display_settings')) {
       res.status(403).json({ success: false, error: 'Permission denied for Location Display Settings.' });
       return;
     }
-    const updated = locationService.updateDisplaySettings(req.body?.settings || []);
+    const updated = await locationService.updateDisplaySettings(req.body?.settings || []);
     res.json({
       success: true,
       settings: updated,
@@ -1610,10 +1608,10 @@ adminRouter.get('/ivr/settings', (_req: Request, res: Response): void => {
 });
 
 /** Call history. Phone numbers are masked. */
-adminRouter.get('/ivr/calls', (req: Request, res: Response): void => {
+adminRouter.get('/ivr/calls', async (req: Request, res: Response): Promise<void> => {
   try {
     const { search, page, page_size: pageSize } = req.query;
-    res.json({ success: true, ...listCalls({ search: String(search || '').trim(), page: Number(page), pageSize: Number(pageSize) }) });
+    res.json({ success: true, ...await listCalls({ search: String(search || '').trim(), page: Number(page), pageSize: Number(pageSize) }) });
   } catch (error: any) {
     console.error('Error loading call history:', error?.name);
     res.status(500).json({ success: false, error: 'Failed to load the call history.' });
@@ -1636,7 +1634,7 @@ adminRouter.post('/ivr/dispatch-call', async (req: Request, res: Response): Prom
   try {
     const result = await dispatchOutboundIvrCall(String(req.body?.order_id || ''), { initiatedBy: req.user?.email });
     if (result.success) {
-      db.recordActivityLog({
+      await db.recordActivityLog({
         action: 'Called customer',
         category: 'order',
         actor_id: req.user?.id,
@@ -1658,9 +1656,9 @@ adminRouter.post('/ivr/dispatch-call', async (req: Request, res: Response): Prom
  * GET /api/admin/ivr/live-monitor
  * Returns real-time active calls, waiting queue, failed calls, and stats
  */
-adminRouter.get('/ivr/live-monitor', (_req: Request, res: Response): void => {
+adminRouter.get('/ivr/live-monitor', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const data = getLiveCallMonitor();
+    const data = await getLiveCallMonitor();
     res.json(data);
   } catch (error) {
     console.error('Error fetching live call monitor:', error);
@@ -1672,14 +1670,14 @@ adminRouter.get('/ivr/live-monitor', (_req: Request, res: Response): void => {
  * POST /api/admin/ivr/manual-confirm
  * Super Admin manually confirms an order from Live Calls Panel
  */
-adminRouter.post('/ivr/manual-confirm', (req: Request, res: Response): void => {
+adminRouter.post('/ivr/manual-confirm', async (req: Request, res: Response): Promise<void> => {
   try {
     const { order_id } = req.body;
     if (!order_id) {
       res.status(400).json({ success: false, error: 'Order ID is required' });
       return;
     }
-    const result = manualConfirmOrder(order_id);
+    const result = await manualConfirmOrder(order_id);
     res.json(result);
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message || 'Failed to confirm order' });
@@ -1690,14 +1688,14 @@ adminRouter.post('/ivr/manual-confirm', (req: Request, res: Response): void => {
  * POST /api/admin/ivr/manual-cancel
  * Super Admin manually cancels an order from Live Calls Panel
  */
-adminRouter.post('/ivr/manual-cancel', (req: Request, res: Response): void => {
+adminRouter.post('/ivr/manual-cancel', async (req: Request, res: Response): Promise<void> => {
   try {
     const { order_id, reason } = req.body;
     if (!order_id) {
       res.status(400).json({ success: false, error: 'Order ID is required' });
       return;
     }
-    const result = manualCancelOrder(order_id, reason);
+    const result = await manualCancelOrder(order_id, reason);
     res.json(result);
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message || 'Failed to cancel order' });
@@ -1708,14 +1706,14 @@ adminRouter.post('/ivr/manual-cancel', (req: Request, res: Response): void => {
  * POST /api/admin/ivr/manual-unanswered
  * Super Admin manually marks an order unanswered from Live Calls Panel
  */
-adminRouter.post('/ivr/manual-unanswered', (req: Request, res: Response): void => {
+adminRouter.post('/ivr/manual-unanswered', async (req: Request, res: Response): Promise<void> => {
   try {
     const { order_id, reason } = req.body;
     if (!order_id) {
       res.status(400).json({ success: false, error: 'Order ID is required' });
       return;
     }
-    const result = manualMarkUnanswered(order_id, reason);
+    const result = await manualMarkUnanswered(order_id, reason);
     res.json(result);
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message || 'Failed to mark order unanswered' });
@@ -1744,8 +1742,8 @@ adminRouter.post('/ivr/manual-retry', async (req: Request, res: Response): Promi
 /**
  * GET /api/admin/activity-logs
  */
-adminRouter.get('/activity-logs', (req: Request, res: Response): void => {
-  const persistedLogs = db.getActivityLogs({ limit: 200 }).map((row) => ({
+adminRouter.get('/activity-logs', async (req: Request, res: Response): Promise<void> => {
+  const persistedLogs = (await db.getActivityLogs({ limit: 200 })).map((row) => ({
     id: row.id,
     action: row.action,
     category: row.category,
@@ -1828,9 +1826,9 @@ adminRouter.get('/activity-logs', (req: Request, res: Response): void => {
  * GET /api/admin/notifications
  * Returns live admin notifications list (Strict Real-Time Status Updates Only, 100% English)
  */
-adminRouter.get('/notifications', (req: Request, res: Response): void => {
+adminRouter.get('/notifications', async (req: Request, res: Response): Promise<void> => {
   try {
-    const adminUser = db.findUserById(req.user!.id);
+    const adminUser = await db.findUserById(req.user!.id);
     const rawNotifications = adminUser?.notifications || [];
     const verifiedNotifications = db.sanitizeUserNotifications(rawNotifications);
 
@@ -1928,7 +1926,7 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
     // Persist cleaned list if fake, orphaned, or unformatted notifications were purged
     if (adminUser && rawNotifications.length !== sanitizedNotifications.length) {
       adminUser.notifications = sanitizedNotifications;
-      db.updateUser(adminUser.id, { notifications: sanitizedNotifications });
+      await db.updateUser(adminUser.id, { notifications: sanitizedNotifications });
     }
 
     res.json({
@@ -1945,18 +1943,15 @@ adminRouter.get('/notifications', (req: Request, res: Response): void => {
  * PATCH /api/admin/notifications/mark-read
  * Marks all notifications or a specific notification as read for admin
  */
-adminRouter.patch('/notifications/mark-read', (req: Request, res: Response): void => {
+adminRouter.patch('/notifications/mark-read', async (req: Request, res: Response): Promise<void> => {
   try {
     const { notificationId, targetView } = req.body;
-    const adminUser = db.findUserById(req.user!.id);
+    const adminUser = await db.findUserById(req.user!.id);
     if (adminUser) {
-      const notifs = adminUser.notifications || [];
-      if (notificationId) {
-        adminUser.notifications = notifs.map((n: any) =>
-          n.id === notificationId ? { ...n, unread: false, read: true } : n
-        );
-      } else if (targetView) {
-        adminUser.notifications = notifs.map((n: any) =>
+      const matches = (n: any) => {
+        if (notificationId) return n.id === notificationId;
+        if (!targetView) return true;
+        return (
           n.targetView === targetView ||
           ((targetView === 'order-management' || targetView === 'orders') &&
             (n.category === 'order' || n.targetView === 'order-management' || n.targetView === 'orders')) ||
@@ -1964,17 +1959,11 @@ adminRouter.patch('/notifications/mark-read', (req: Request, res: Response): voi
           (targetView === 'advance-payment-orders' && (n.category === 'payment' || n.targetView === 'advance-payment-orders')) ||
           (targetView === 'confirmation-calls' && (n.category === 'alert' || n.targetView === 'confirmation-calls')) ||
           (targetView === 'live-chat' && (n.category === 'live_chat' || n.targetView === 'live-chat'))
-            ? { ...n, unread: false, read: true }
-            : n
         );
-      } else {
-        adminUser.notifications = notifs.map((n: any) => ({
-          ...n,
-          unread: false,
-          read: true,
-        }));
-      }
-      db.updateUser(adminUser.id, { notifications: adminUser.notifications });
+      };
+      await db.changeUserList(adminUser.id, 'notifications', (current) =>
+        current.map((n) => (matches(n) ? { ...n, unread: false, read: true } : n))
+      );
     }
     res.json({ success: true });
   } catch (error) {
@@ -2032,7 +2021,7 @@ function canAccessLowStockProducts(user: Express.Request['user'] | undefined): b
  * GET /api/admin/products/low-stock
  * Returns all products with 0 < stock <= 10 enriched with complete seller details and notification logs
  */
-adminRouter.get('/products/low-stock', (req: Request, res: Response): void => {
+adminRouter.get('/products/low-stock', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLowStockProducts(req.user)) {
       res.status(403).json({
@@ -2042,7 +2031,7 @@ adminRouter.get('/products/low-stock', (req: Request, res: Response): void => {
       return;
     }
 
-    const lowStockItems = db.getLowStockProductsWithSellers();
+    const lowStockItems = await db.getLowStockProductsWithSellers();
     const allProducts = db.getAllProducts();
     const outOfStockCount = allProducts.filter((p) => isProductOutOfStock(p) && p.status !== 'draft' && p.status !== 'archived').length;
     const criticalCount = lowStockItems.filter((item) => item.stock <= 3).length;
@@ -2067,7 +2056,7 @@ adminRouter.get('/products/low-stock', (req: Request, res: Response): void => {
  * POST /api/admin/products/:id/low-stock-notify
  * Manually triggers/refreshes a real-time low-stock reminder notification for the product's seller
  */
-adminRouter.post('/products/:id/low-stock-notify', (req: Request, res: Response): void => {
+adminRouter.post('/products/:id/low-stock-notify', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canAccessLowStockProducts(req.user)) {
       res.status(403).json({
@@ -2083,7 +2072,7 @@ adminRouter.post('/products/:id/low-stock-notify', (req: Request, res: Response)
       return;
     }
 
-    const result = db.sendManualLowStockNotification(productId, {
+    const result = await db.sendManualLowStockNotification(productId, {
       id: req.user?.id,
       name: req.user?.name || req.user?.email || 'Admin',
     });
@@ -2096,8 +2085,8 @@ adminRouter.post('/products/:id/low-stock-notify', (req: Request, res: Response)
       return;
     }
 
-    const seller = result.product?.seller_id ? db.findUserById(result.product.seller_id) : undefined;
-    db.recordActivityLog({
+    const seller = result.product?.seller_id ? await db.findUserById(result.product.seller_id) : undefined;
+    await db.recordActivityLog({
       action: `Sent Low Stock Notification for "${result.product?.title || productId}"`,
       category: 'inventory_alert',
       actor_id: req.user?.id,
@@ -2124,7 +2113,7 @@ adminRouter.post('/products/:id/low-stock-notify', (req: Request, res: Response)
 /**
  * POST /api/admin/products
  */
-adminRouter.post('/products', (req: Request, res: Response): void => {
+adminRouter.post('/products', async (req: Request, res: Response): Promise<void> => {
   try {
     const {
       seller_id,
@@ -2161,7 +2150,7 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
       return;
     }
 
-    const seller = seller_id ? db.findUserById(seller_id) : null;
+    const seller = seller_id ? await db.findUserById(seller_id) : null;
     const seller_name = seller ? (seller.store_name || seller.name) : 'AR Market BD Direct';
     const resolvedVendorType = vendor_type || 'Retailer';
     const isImporter = String(resolvedVendorType).trim().toLowerCase() === 'importer';
@@ -2196,7 +2185,7 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
       return;
     }
 
-    const newProduct = db.createProduct({
+    const newProduct = await db.createProduct({
       seller_id: seller_id || req.user!.id,
       seller_name,
       title: title.trim(),
@@ -2241,7 +2230,7 @@ adminRouter.post('/products', (req: Request, res: Response): void => {
 /**
  * PUT /api/admin/products/:id
  */
-adminRouter.put('/products/:id', (req: Request, res: Response): void => {
+adminRouter.put('/products/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const existingProduct = db.getAllProducts().find((p) => p.id === id);
@@ -2339,7 +2328,7 @@ adminRouter.put('/products/:id', (req: Request, res: Response): void => {
       Object.assign(payload, impValidation.normalized);
     }
 
-    const updated = db.updateProduct(id, payload);
+    const updated = await db.updateProduct(id, payload);
     if (!updated) {
       res.status(404).json({ error: 'Product not found.' });
       return;
@@ -2357,12 +2346,12 @@ adminRouter.put('/products/:id', (req: Request, res: Response): void => {
 /**
  * PATCH /api/admin/products/:id/courier-status
  */
-adminRouter.patch('/products/:id/courier-status', (req: Request, res: Response): void => {
+adminRouter.patch('/products/:id/courier-status', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { status } = req.body;
 
-    const updated = db.updateProduct(id, {
+    const updated = await db.updateProduct(id, {
       courier_status: status || 'ready_for_delivery',
     });
 
@@ -2384,10 +2373,10 @@ adminRouter.patch('/products/:id/courier-status', (req: Request, res: Response):
 /**
  * DELETE /api/admin/products/:id
  */
-adminRouter.delete('/products/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/products/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const deleted = db.deleteProductAdmin(id);
+    const deleted = await db.deleteProductAdmin(id);
     if (!deleted) {
       res.status(404).json({ error: 'Product not found.' });
       return;
@@ -2526,7 +2515,7 @@ function canManageCommissionSettings(user: Express.Request['user'] | undefined):
  * GET /api/admin/commission-settings
  * Restricted to Super Admin & Authorized Employees
  */
-adminRouter.get('/commission-settings', (req: Request, res: Response): void => {
+adminRouter.get('/commission-settings', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canManageCommissionSettings(req.user)) {
       res.status(403).json({
@@ -2535,8 +2524,8 @@ adminRouter.get('/commission-settings', (req: Request, res: Response): void => {
       });
       return;
     }
-    const settings = db.getCommissionSettings();
-    const auditLogs = db.getActivityLogs({ category: 'commission_settings', limit: 50 });
+    const settings = await db.getCommissionSettings();
+    const auditLogs = await db.getActivityLogs({ category: 'commission_settings', limit: 50 });
     res.json({
       success: true,
       settings,
@@ -2552,7 +2541,7 @@ adminRouter.get('/commission-settings', (req: Request, res: Response): void => {
  * POST /api/admin/commission-settings
  * Update commission settings with input validation & persistent audit logging
  */
-adminRouter.post('/commission-settings', (req: Request, res: Response): void => {
+adminRouter.post('/commission-settings', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canManageCommissionSettings(req.user)) {
       res.status(403).json({
@@ -2626,8 +2615,8 @@ adminRouter.post('/commission-settings', (req: Request, res: Response): void => 
       }
     }
 
-    const previous = db.getCommissionSettings();
-    const updated = db.updateCommissionSettings(sanitizedUpdates);
+    const previous = await db.getCommissionSettings();
+    const updated = await db.updateCommissionSettings(sanitizedUpdates);
 
     const changeParts: string[] = [];
     if (Boolean(previous.new_seller_commission_free_enabled) !== Boolean(updated.new_seller_commission_free_enabled)) {
@@ -2660,7 +2649,7 @@ adminRouter.post('/commission-settings', (req: Request, res: Response): void => 
       );
     }
 
-    db.recordActivityLog({
+    await db.recordActivityLog({
       action: 'Commission Settings Updated',
       category: 'commission_settings',
       actor_id: req.user?.id,
@@ -2684,7 +2673,7 @@ adminRouter.post('/commission-settings', (req: Request, res: Response): void => 
       },
     });
 
-    const auditLogs = db.getActivityLogs({ category: 'commission_settings', limit: 50 });
+    const auditLogs = await db.getActivityLogs({ category: 'commission_settings', limit: 50 });
 
     res.json({
       success: true,
@@ -2744,7 +2733,7 @@ const handleVerifyPaymentRequest = async (req: Request, res: Response): Promise<
           }),
     };
 
-    const updated = db.updateOrder(order.id, {
+    const updated = await db.updateOrder(order.id, {
       payment_status: updatedPaymentStatus,
       status: updatedStatus,
       status_history: updatedHistory,
@@ -2756,7 +2745,7 @@ const handleVerifyPaymentRequest = async (req: Request, res: Response): Promise<
         : order.ivr_notes,
     });
 
-    dispatchOrderEventEmail(updated, isApprove ? 'payment_approved' : 'payment_rejected');
+    await dispatchOrderEventEmail(updated, isApprove ? 'payment_approved' : 'payment_rejected');
 
     // Auto-transfer to Confirmation Calls / IVR Auto-Dialing Queue when advance payment is verified
     let ivrDispatchResult: any = null;
@@ -2812,7 +2801,7 @@ adminRouter.get('/coupons', (_req: Request, res: Response): void => {
  * POST /api/admin/coupons
  * Creates and persists a new coupon in SQLite database
  */
-adminRouter.post('/coupons', (req: Request, res: Response): void => {
+adminRouter.post('/coupons', async (req: Request, res: Response): Promise<void> => {
   try {
     const {
       code,
@@ -2861,7 +2850,7 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
       }
     }
 
-    const newCoupon = db.createCoupon({
+    const newCoupon = await db.createCoupon({
       code: cleanCode,
       discount_type: discountType || 'percentage',
       discountType: discountType || 'percentage',
@@ -2918,7 +2907,7 @@ adminRouter.post('/coupons', (req: Request, res: Response): void => {
  * PUT /api/admin/coupons/:id
  * Updates an existing coupon in SQLite database
  */
-adminRouter.put('/coupons/:id', (req: Request, res: Response): void => {
+adminRouter.put('/coupons/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const existing = db.findCouponById(id);
@@ -2953,7 +2942,7 @@ adminRouter.put('/coupons/:id', (req: Request, res: Response): void => {
         ? Boolean(req.body.promoteBannerPopup)
         : Boolean(existing.promote_banner_popup || existing.promoteBannerPopup);
 
-    const updated = db.updateCoupon(id, {
+    const updated = await db.updateCoupon(id, {
       ...req.body,
       code: req.body.code ? req.body.code.trim().toUpperCase() : existing.code,
       first_order_only: nextFirstOrder,
@@ -2985,10 +2974,10 @@ adminRouter.put('/coupons/:id', (req: Request, res: Response): void => {
  * PATCH /api/admin/coupons/:id/toggle
  * Toggles active / inactive status in SQLite database
  */
-adminRouter.patch('/coupons/:id/toggle', (req: Request, res: Response): void => {
+adminRouter.patch('/coupons/:id/toggle', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const toggled = db.toggleCouponStatus(id);
+    const toggled = await db.toggleCouponStatus(id);
     if (!toggled) {
       res.status(404).json({ success: false, error: 'Coupon not found.' });
       return;
@@ -3013,7 +3002,7 @@ adminRouter.patch('/coupons/:id/toggle', (req: Request, res: Response): void => 
  * DELETE /api/admin/coupons/:id
  * Permanently deletes coupon from SQLite database (Admin manual deletion ONLY)
  */
-adminRouter.delete('/coupons/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/coupons/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const existing = db.findCouponById(id);
@@ -3022,7 +3011,7 @@ adminRouter.delete('/coupons/:id', (req: Request, res: Response): void => {
       return;
     }
 
-    const deleted = db.deleteCoupon(id);
+    const deleted = await db.deleteCoupon(id);
     if (!deleted) {
       res.status(500).json({ success: false, error: 'Failed to delete coupon from database.' });
       return;
@@ -3141,7 +3130,7 @@ adminRouter.get('/reviews', (req: Request, res: Response): void => {
  * PATCH /api/admin/reviews/:id/status
  * Moderation control: Toggles review status between 'published' and 'unpublished' (Hidden)
  */
-adminRouter.patch('/reviews/:id/status', (req: Request, res: Response): void => {
+adminRouter.patch('/reviews/:id/status', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { status } = req.body;
@@ -3154,14 +3143,14 @@ adminRouter.patch('/reviews/:id/status', (req: Request, res: Response): void => 
       return;
     }
 
-    const updated = db.updateReviewStatus(id, status);
+    const updated = await db.updateReviewStatus(id, status);
     if (!updated) {
       res.status(404).json({ success: false, error: 'Review not found.' });
       return;
     }
 
     if (updated.seller_id) {
-      evaluateUserLevel(updated.seller_id);
+      await evaluateUserLevel(updated.seller_id);
     }
 
     res.json({
@@ -3179,7 +3168,7 @@ adminRouter.patch('/reviews/:id/status', (req: Request, res: Response): void => 
  * POST /api/admin/reviews/:id/reply
  * Admin official platform response to a customer review
  */
-adminRouter.post('/reviews/:id/reply', (req: Request, res: Response): void => {
+adminRouter.post('/reviews/:id/reply', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { reply } = req.body;
@@ -3189,7 +3178,7 @@ adminRouter.post('/reviews/:id/reply', (req: Request, res: Response): void => {
       return;
     }
 
-    const result = db.addReviewReply(id, reply.trim(), 'admin');
+    const result = await db.addReviewReply(id, reply.trim(), 'admin');
     if (!result.success) {
       res.status(result.error?.includes('not found') ? 404 : 400).json({
         success: false,
@@ -3200,7 +3189,7 @@ adminRouter.post('/reviews/:id/reply', (req: Request, res: Response): void => {
 
     const review = db.findReviewById(id);
     if (review && review.user_id) {
-      db.addUserNotification(
+      await db.addUserNotification(
         review.user_id,
         `AR Market BD Platform Official replied to your review on "${review.product_title || 'your purchased product'}".`,
         'info',
@@ -3223,7 +3212,7 @@ adminRouter.post('/reviews/:id/reply', (req: Request, res: Response): void => {
  * DELETE /api/admin/reviews/:id
  * Permanent deletion of a review from SQLite and JSON storage
  */
-adminRouter.delete('/reviews/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/reviews/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const existing = db.findReviewById(id);
@@ -3232,7 +3221,7 @@ adminRouter.delete('/reviews/:id', (req: Request, res: Response): void => {
       return;
     }
 
-    const deleted = db.deleteReview(id);
+    const deleted = await db.deleteReview(id);
     if (!deleted) {
       res.status(500).json({ success: false, error: 'Failed to delete review from database.' });
       return;
@@ -3303,7 +3292,7 @@ adminRouter.get('/withdrawals', (req: Request, res: Response): void => {
  * PATCH /api/admin/withdrawals/:id/status
  * Updates seller payment request status across Pending, Ready, Paid (completed), or Rejected
  */
-adminRouter.patch('/withdrawals/:id/status', (req: Request, res: Response): void => {
+adminRouter.patch('/withdrawals/:id/status', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const rawStatus = String(req.body?.status || '').trim().toLowerCase();
@@ -3332,10 +3321,10 @@ adminRouter.patch('/withdrawals/:id/status', (req: Request, res: Response): void
     const targetRow = db.getAllSellerWithdrawals().find((w) => w.id === id);
     let availableNetRevenue: number | undefined;
     if (targetRow && String(targetRow.status).toLowerCase() === 'rejected' && normalizedStatus !== 'rejected') {
-      availableNetRevenue = db.computeSellerFinancialSnapshot(targetRow.seller_id).netRevenue;
+      availableNetRevenue = (await db.computeSellerFinancialSnapshot(targetRow.seller_id)).netRevenue;
     }
 
-    const result = db.updateSellerWithdrawalStatus({
+    const result = await db.updateSellerWithdrawalStatus({
       id,
       status: normalizedStatus,
       adminNote,
@@ -3441,7 +3430,7 @@ adminRouter.get('/posts', (req: Request, res: Response): void => {
  * PATCH /api/admin/posts/:id/status
  * Toggles feed post visibility between 'published' and 'unpublished' (Hidden)
  */
-adminRouter.patch('/posts/:id/status', (req: Request, res: Response): void => {
+adminRouter.patch('/posts/:id/status', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const rawStatus = String(req.body?.status || '').trim().toLowerCase();
@@ -3454,7 +3443,7 @@ adminRouter.patch('/posts/:id/status', (req: Request, res: Response): void => {
       return;
     }
 
-    const updated = db.updatePostModeration(id, { status: rawStatus });
+    const updated = await db.updatePostModeration(id, { status: rawStatus });
     if (!updated) {
       res.status(404).json({ success: false, error: 'Feed post not found.' });
       return;
@@ -3478,7 +3467,7 @@ adminRouter.patch('/posts/:id/status', (req: Request, res: Response): void => {
  * PATCH /api/admin/posts/:id/pin
  * Pins or unpins a feed post to prioritize it on the feed
  */
-adminRouter.patch('/posts/:id/pin', (req: Request, res: Response): void => {
+adminRouter.patch('/posts/:id/pin', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const existing = db.findPostById(id);
@@ -3492,7 +3481,7 @@ adminRouter.patch('/posts/:id/pin', (req: Request, res: Response): void => {
         ? req.body.is_pinned
         : !Boolean(existing.post.is_pinned);
 
-    const updated = db.updatePostModeration(id, { is_pinned: nextPinned });
+    const updated = await db.updatePostModeration(id, { is_pinned: nextPinned });
     if (!updated) {
       res.status(404).json({ success: false, error: 'Feed post not found.' });
       return;
@@ -3515,10 +3504,10 @@ adminRouter.patch('/posts/:id/pin', (req: Request, res: Response): void => {
  * DELETE /api/admin/posts/:id
  * Permanently removes a feed post from storage
  */
-adminRouter.delete('/posts/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/posts/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const deleted = db.deleteFeedPost(id);
+    const deleted = await db.deleteFeedPost(id);
     if (!deleted) {
       res.status(404).json({ success: false, error: 'Feed post not found.' });
       return;
@@ -3538,10 +3527,10 @@ adminRouter.delete('/posts/:id', (req: Request, res: Response): void => {
  * GET /api/admin/image-settings
  * Returns current backend image optimization quality settings and conversion queue statistics
  */
-adminRouter.get('/image-settings', (_req: Request, res: Response): void => {
+adminRouter.get('/image-settings', async (_req: Request, res: Response): Promise<void> => {
   try {
     const settings = getImageSettings();
-    const stats = getImageQueueStats();
+    const stats = await getImageQueueStats();
     res.json({
       success: true,
       settings,
@@ -3553,7 +3542,7 @@ adminRouter.get('/image-settings', (_req: Request, res: Response): void => {
   }
 });
 
-const handleUpdateImageSettings = (req: Request, res: Response): void => {
+const handleUpdateImageSettings = async (req: Request, res: Response): Promise<void> => {
   try {
     const body = req.body || {};
     const updated = updateImageSettings({
@@ -3568,14 +3557,14 @@ const handleUpdateImageSettings = (req: Request, res: Response): void => {
 
     let reprocessResult: { queuedCount: number; qualityVersion: number } | undefined;
     if (body.reprocessExisting === true) {
-      reprocessResult = enqueueReprocessAllAssets();
+      reprocessResult = await enqueueReprocessAllAssets();
     }
 
     res.json({
       success: true,
       settings: updated,
       reprocess: reprocessResult,
-      stats: getImageQueueStats(),
+      stats: await getImageQueueStats(),
     });
   } catch (error) {
     console.error('Error updating image optimization settings:', error);
@@ -3590,13 +3579,13 @@ adminRouter.post('/image-settings', handleUpdateImageSettings);
  * POST /api/admin/image-settings/reprocess
  * Re-queues existing non-KYC raster assets for conversion from preserved originals using current quality settings
  */
-adminRouter.post('/image-settings/reprocess', (_req: Request, res: Response): void => {
+adminRouter.post('/image-settings/reprocess', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const result = enqueueReprocessAllAssets();
+    const result = await enqueueReprocessAllAssets();
     res.json({
       success: true,
       ...result,
-      stats: getImageQueueStats(),
+      stats: await getImageQueueStats(),
     });
   } catch (error) {
     console.error('Error triggering image reprocessing:', error);
@@ -3608,12 +3597,12 @@ adminRouter.post('/image-settings/reprocess', (_req: Request, res: Response): vo
 // BLOG MANAGEMENT ENDPOINTS (ADMIN ONLY)
 // ==========================================
 
-adminRouter.get('/blogs', (req: Request, res: Response): void => {
+adminRouter.get('/blogs', async (req: Request, res: Response): Promise<void> => {
   try {
     const status = typeof req.query.status === 'string' ? req.query.status : undefined;
     const search = typeof req.query.search === 'string' ? req.query.search : undefined;
-    const blogs = blogService.listAdminBlogs({ status, search });
-    const categories = blogService.listCategories(false);
+    const blogs = await blogService.listAdminBlogs({ status, search });
+    const categories = await blogService.listCategories(false);
     const pq = parsePaginationQuery(req);
     const pagedBlogs = pq.isPaginated ? paginateArray(blogs, pq) : null;
     res.json({
@@ -3628,9 +3617,9 @@ adminRouter.get('/blogs', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.get('/blogs/:id', (req: Request, res: Response): void => {
+adminRouter.get('/blogs/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const blog = blogService.getAdminBlogById(req.params.id);
+    const blog = await blogService.getAdminBlogById(req.params.id);
     if (!blog) {
       res.status(404).json({ success: false, error: 'Blog post not found.' });
       return;
@@ -3642,10 +3631,10 @@ adminRouter.get('/blogs/:id', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.post('/blogs', (req: Request, res: Response): void => {
+adminRouter.post('/blogs', async (req: Request, res: Response): Promise<void> => {
   try {
     const body = req.body || {};
-    const blog = blogService.createBlog({
+    const blog = await blogService.createBlog({
       title: body.title,
       slug: body.slug,
       short_description: body.short_description,
@@ -3662,7 +3651,7 @@ adminRouter.post('/blogs', (req: Request, res: Response): void => {
     res.status(201).json({
       success: true,
       blog,
-      categories: blogService.listCategories(false),
+      categories: await blogService.listCategories(false),
     });
   } catch (error: any) {
     const message = error?.message || 'Failed to create blog post.';
@@ -3671,10 +3660,10 @@ adminRouter.post('/blogs', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.put('/blogs/:id', (req: Request, res: Response): void => {
+adminRouter.put('/blogs/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const body = req.body || {};
-    const blog = blogService.updateBlog(req.params.id, {
+    const blog = await blogService.updateBlog(req.params.id, {
       title: body.title,
       slug: body.slug,
       short_description: body.short_description,
@@ -3691,7 +3680,7 @@ adminRouter.put('/blogs/:id', (req: Request, res: Response): void => {
     res.json({
       success: true,
       blog,
-      categories: blogService.listCategories(false),
+      categories: await blogService.listCategories(false),
     });
   } catch (error: any) {
     const message = error?.message || 'Failed to update blog post.';
@@ -3704,10 +3693,10 @@ adminRouter.put('/blogs/:id', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.patch('/blogs/:id/status', (req: Request, res: Response): void => {
+adminRouter.patch('/blogs/:id/status', async (req: Request, res: Response): Promise<void> => {
   try {
     const requestedStatus = req.body?.status === 'published' ? 'published' : 'unpublished';
-    const blog = blogService.updateBlogStatus(req.params.id, requestedStatus);
+    const blog = await blogService.updateBlogStatus(req.params.id, requestedStatus);
     res.json({ success: true, blog });
   } catch (error: any) {
     const message = error?.message || 'Failed to update blog publish status.';
@@ -3716,9 +3705,9 @@ adminRouter.patch('/blogs/:id/status', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.delete('/blogs/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/blogs/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const deleted = blogService.deleteBlog(req.params.id);
+    const deleted = await blogService.deleteBlog(req.params.id);
     if (!deleted) {
       res.status(404).json({ success: false, error: 'Blog post not found.' });
       return;
@@ -3730,9 +3719,9 @@ adminRouter.delete('/blogs/:id', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.get('/blog-categories', (_req: Request, res: Response): void => {
+adminRouter.get('/blog-categories', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const categories = blogService.listCategories(false);
+    const categories = await blogService.listCategories(false);
     res.json({ success: true, categories });
   } catch (error) {
     console.error('Error listing blog categories:', error);
@@ -3740,15 +3729,15 @@ adminRouter.get('/blog-categories', (_req: Request, res: Response): void => {
   }
 });
 
-adminRouter.post('/blog-categories', (req: Request, res: Response): void => {
+adminRouter.post('/blog-categories', async (req: Request, res: Response): Promise<void> => {
   try {
     const name = String(req.body?.name || '');
-    const result = blogService.createCategory(name);
+    const result = await blogService.createCategory(name);
     res.status(result.created ? 201 : 200).json({
       success: true,
       category: result.category,
       created: result.created,
-      categories: blogService.listCategories(false),
+      categories: await blogService.listCategories(false),
     });
   } catch (error: any) {
     const message = error?.message || 'Failed to create blog category.';
@@ -3776,7 +3765,7 @@ adminRouter.get('/market-feed-reports/stream', (req: Request, res: Response): vo
  * GET /api/admin/market-feed-reports
  * Lists all post and comment reports with filtering and aggregate counts
  */
-adminRouter.get('/market-feed-reports', (req: Request, res: Response): void => {
+adminRouter.get('/market-feed-reports', async (req: Request, res: Response): Promise<void> => {
   try {
     const rawType = String(req.query.report_type || 'all').trim().toLowerCase();
     const rawStatus = String(req.query.status || 'all').trim().toLowerCase();
@@ -3792,7 +3781,7 @@ adminRouter.get('/market-feed-reports', (req: Request, res: Response): void => {
         ? rawStatus
         : 'all';
 
-    const result = marketFeedReportService.listReports({
+    const result = await marketFeedReportService.listReports({
       reportType,
       status,
       search,
@@ -3817,9 +3806,9 @@ adminRouter.get('/market-feed-reports', (req: Request, res: Response): void => {
  * GET /api/admin/market-feed-reports/:id
  * Fetches a single report with live content and reported user moderation state
  */
-adminRouter.get('/market-feed-reports/:id', (req: Request, res: Response): void => {
+adminRouter.get('/market-feed-reports/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const report = marketFeedReportService.getReportById(req.params.id);
+    const report = await marketFeedReportService.getReportById(req.params.id);
     if (!report) {
       res.status(404).json({ success: false, error: 'Report not found.' });
       return;
@@ -3835,7 +3824,7 @@ adminRouter.get('/market-feed-reports/:id', (req: Request, res: Response): void 
  * POST /api/admin/market-feed-reports/:id/action
  * Executes one of the 12 admin moderation actions on a post or comment report
  */
-adminRouter.post('/market-feed-reports/:id/action', (req: Request, res: Response): void => {
+adminRouter.post('/market-feed-reports/:id/action', async (req: Request, res: Response): Promise<void> => {
   try {
     const action = String(req.body?.action || '').trim() as ModerationActionName;
     const validActions: ModerationActionName[] = [
@@ -3860,7 +3849,7 @@ adminRouter.post('/market-feed-reports/:id/action', (req: Request, res: Response
       return;
     }
 
-    const result = marketFeedReportService.executeAction({
+    const result = await marketFeedReportService.executeAction({
       reportId: req.params.id,
       action,
       adminUser: req.user!,
@@ -3900,7 +3889,7 @@ const VALID_ANALYTICS_MODULES: AnalyticsModuleKey[] = [
   'marketing-traffic',
 ];
 
-adminRouter.get('/analytics/overview', (req: Request, res: Response): void => {
+adminRouter.get('/analytics/overview', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasAnalyticsPermission(req.user)) {
       res.status(403).json({
@@ -3912,7 +3901,7 @@ adminRouter.get('/analytics/overview', (req: Request, res: Response): void => {
     }
 
     const q = req.query as Record<string, string | undefined>;
-    const payload = getAnalyticsOverview(
+    const payload = await getAnalyticsOverview(
       {
         preset: q.preset,
         startDate: q.startDate,
@@ -3930,7 +3919,7 @@ adminRouter.get('/analytics/overview', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.get('/analytics/module/:moduleKey', (req: Request, res: Response): void => {
+adminRouter.get('/analytics/module/:moduleKey', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasAnalyticsPermission(req.user)) {
       res.status(403).json({
@@ -3951,7 +3940,7 @@ adminRouter.get('/analytics/module/:moduleKey', (req: Request, res: Response): v
     }
 
     const q = req.query as Record<string, string | undefined>;
-    const payload = getAnalyticsModuleData(
+    const payload = await getAnalyticsModuleData(
       moduleKey,
       {
         preset: q.preset,
@@ -3986,7 +3975,7 @@ adminRouter.get('/analytics/module/:moduleKey', (req: Request, res: Response): v
   }
 });
 
-adminRouter.get('/analytics/expenses', (req: Request, res: Response): void => {
+adminRouter.get('/analytics/expenses', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasFinancialAnalyticsPermission(req.user)) {
       res.status(403).json({
@@ -3996,7 +3985,7 @@ adminRouter.get('/analytics/expenses', (req: Request, res: Response): void => {
       });
       return;
     }
-    const expenses = db.getPlatformExpenses();
+    const expenses = await db.getPlatformExpenses();
     res.json({ success: true, expenses });
   } catch (error) {
     console.error('Error fetching expenses:', error);
@@ -4004,7 +3993,7 @@ adminRouter.get('/analytics/expenses', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.post('/analytics/expenses', (req: Request, res: Response): void => {
+adminRouter.post('/analytics/expenses', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasFinancialAnalyticsPermission(req.user)) {
       res.status(403).json({
@@ -4037,7 +4026,7 @@ adminRouter.post('/analytics/expenses', (req: Request, res: Response): void => {
       return;
     }
 
-    const expense = db.createPlatformExpense({
+    const expense = await db.createPlatformExpense({
       category: category as 'operational' | 'marketing' | 'refund' | 'other',
       title,
       amount,
@@ -4053,7 +4042,7 @@ adminRouter.post('/analytics/expenses', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.delete('/analytics/expenses/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/analytics/expenses/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasFinancialAnalyticsPermission(req.user)) {
       res.status(403).json({
@@ -4063,7 +4052,7 @@ adminRouter.delete('/analytics/expenses/:id', (req: Request, res: Response): voi
       });
       return;
     }
-    const deleted = db.deletePlatformExpense(String(req.params.id || ''));
+    const deleted = await db.deletePlatformExpense(String(req.params.id || ''));
     if (!deleted) {
       res.status(404).json({ success: false, error: 'Expense entry not found.' });
       return;
@@ -4107,13 +4096,13 @@ adminRouter.get('/levels/permissions', (req: Request, res: Response): void => {
   });
 });
 
-adminRouter.get('/levels/overview', (req: Request, res: Response): void => {
+adminRouter.get('/levels/overview', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasLevelPermission(req.user, 'level:view_dashboard') && !hasLevelPermission(req.user, 'level:view_reports')) {
       sendLevelForbidden(res, 'level:view_dashboard');
       return;
     }
-    const data = getLevelOverviewData();
+    const data = await getLevelOverviewData();
     res.json({
       success: true,
       ...data,
@@ -4125,7 +4114,7 @@ adminRouter.get('/levels/overview', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.get('/levels/seller', (req: Request, res: Response): void => {
+adminRouter.get('/levels/seller', async (req: Request, res: Response): Promise<void> => {
   try {
     const allowed =
       hasLevelPermission(req.user, 'level:view_seller') ||
@@ -4138,7 +4127,7 @@ adminRouter.get('/levels/seller', (req: Request, res: Response): void => {
       sendLevelForbidden(res, 'level:view_seller');
       return;
     }
-    const data = getSellerLevelAdminData();
+    const data = await getSellerLevelAdminData();
     res.json({
       success: true,
       ...data,
@@ -4150,7 +4139,7 @@ adminRouter.get('/levels/seller', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.get('/levels/customer', (req: Request, res: Response): void => {
+adminRouter.get('/levels/customer', async (req: Request, res: Response): Promise<void> => {
   try {
     const allowed =
       hasLevelPermission(req.user, 'level:view_dashboard') ||
@@ -4162,7 +4151,7 @@ adminRouter.get('/levels/customer', (req: Request, res: Response): void => {
       sendLevelForbidden(res, 'level:view_dashboard');
       return;
     }
-    const data = getCustomerLevelAdminData();
+    const data = await getCustomerLevelAdminData();
     res.json({
       success: true,
       ...data,
@@ -4174,7 +4163,7 @@ adminRouter.get('/levels/customer', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.get('/levels/settings', (req: Request, res: Response): void => {
+adminRouter.get('/levels/settings', async (req: Request, res: Response): Promise<void> => {
   try {
     const allowed =
       hasLevelPermission(req.user, 'level:manage_seller_requirements') ||
@@ -4186,7 +4175,7 @@ adminRouter.get('/levels/settings', (req: Request, res: Response): void => {
       sendLevelForbidden(res, 'level:manage_seller_requirements');
       return;
     }
-    const configs = getLevelConfigs();
+    const configs = await getLevelConfigs();
     res.json({
       success: true,
       sellerConfig: configs.seller,
@@ -4199,14 +4188,14 @@ adminRouter.get('/levels/settings', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.put('/levels/seller/requirements', (req: Request, res: Response): void => {
+adminRouter.put('/levels/seller/requirements', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasLevelPermission(req.user, 'level:manage_seller_requirements')) {
       sendLevelForbidden(res, 'level:manage_seller_requirements');
       return;
     }
     const { bronze, silver, gold } = req.body || {};
-    const config = updateSellerLevelRequirements(
+    const config = await updateSellerLevelRequirements(
       { bronze, silver, gold },
       req.user?.name || req.user?.email || req.user?.id
     );
@@ -4217,14 +4206,14 @@ adminRouter.put('/levels/seller/requirements', (req: Request, res: Response): vo
   }
 });
 
-adminRouter.put('/levels/customer/requirements', (req: Request, res: Response): void => {
+adminRouter.put('/levels/customer/requirements', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasLevelPermission(req.user, 'level:manage_customer_requirements')) {
       sendLevelForbidden(res, 'level:manage_customer_requirements');
       return;
     }
     const { bronze, silver, gold } = req.body || {};
-    const config = updateCustomerLevelRequirements(
+    const config = await updateCustomerLevelRequirements(
       { bronze, silver, gold },
       req.user?.name || req.user?.email || req.user?.id
     );
@@ -4235,7 +4224,7 @@ adminRouter.put('/levels/customer/requirements', (req: Request, res: Response): 
   }
 });
 
-adminRouter.put('/levels/grace-period', (req: Request, res: Response): void => {
+adminRouter.put('/levels/grace-period', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasLevelPermission(req.user, 'level:manage_grace_period')) {
       sendLevelForbidden(res, 'level:manage_grace_period');
@@ -4248,7 +4237,7 @@ adminRouter.put('/levels/grace-period', (req: Request, res: Response): void => {
       res.status(400).json({ success: false, error: 'Grace period must be between 1 and 365 days.' });
       return;
     }
-    const savedDays = updateGracePeriodConfig(
+    const savedDays = await updateGracePeriodConfig(
       roleScope,
       days,
       req.user?.name || req.user?.email || req.user?.id
@@ -4314,7 +4303,7 @@ adminRouter.post(
       fs.writeFileSync(targetPath, req.file.buffer);
 
       const badgeUrl = `/uploads/badges/${fileName}`;
-      const config = updateSellerBadgeAsset(
+      const config = await updateSellerBadgeAsset(
         tier,
         badgeUrl,
         req.user?.name || req.user?.email || req.user?.id
@@ -4337,7 +4326,7 @@ adminRouter.post(
   }
 );
 
-adminRouter.put('/levels/badges', (req: Request, res: Response): void => {
+adminRouter.put('/levels/badges', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasLevelPermission(req.user, 'level:manage_badges')) {
       sendLevelForbidden(res, 'level:manage_badges');
@@ -4358,7 +4347,7 @@ adminRouter.put('/levels/badges', (req: Request, res: Response): void => {
       res.status(400).json({ success: false, error: 'Invalid badge asset path.' });
       return;
     }
-    const config = updateSellerBadgeAsset(
+    const config = await updateSellerBadgeAsset(
       cleanTier,
       cleanUrl,
       req.user?.name || req.user?.email || req.user?.id
@@ -4369,7 +4358,7 @@ adminRouter.put('/levels/badges', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.post('/levels/manual-change', (req: Request, res: Response): void => {
+adminRouter.post('/levels/manual-change', async (req: Request, res: Response): Promise<void> => {
   try {
     const roleScopeRaw = String(req.body?.roleScope || '').trim().toLowerCase();
     const roleScope: LevelRoleScope = roleScopeRaw === 'customer' ? 'customer' : 'seller';
@@ -4390,7 +4379,7 @@ adminRouter.post('/levels/manual-change', (req: Request, res: Response): void =>
       return;
     }
 
-    const state = manualChangeUserLevel({
+    const state = await manualChangeUserLevel({
       userId,
       roleScope,
       newLevel,
@@ -4412,7 +4401,7 @@ adminRouter.post('/levels/manual-change', (req: Request, res: Response): void =>
   }
 });
 
-adminRouter.get('/levels/history', (req: Request, res: Response): void => {
+adminRouter.get('/levels/history', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!hasLevelPermission(req.user, 'level:view_history')) {
       sendLevelForbidden(res, 'level:view_history');
@@ -4426,7 +4415,7 @@ adminRouter.get('/levels/history', (req: Request, res: Response): void => {
       ? req.query.search
       : undefined;
     const pq = parsePaginationQuery(req, 25);
-    const { history, pagination } = getLevelHistoryPaginated({
+    const { history, pagination } = await getLevelHistoryPaginated({
       roleScope,
       changeType,
       search,
@@ -4439,7 +4428,7 @@ adminRouter.get('/levels/history', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.post('/levels/recalculate', (req: Request, res: Response): void => {
+adminRouter.post('/levels/recalculate', async (req: Request, res: Response): Promise<void> => {
   try {
     const allowed =
       hasLevelPermission(req.user, 'level:view_dashboard') ||
@@ -4449,7 +4438,7 @@ adminRouter.post('/levels/recalculate', (req: Request, res: Response): void => {
       sendLevelForbidden(res, 'level:view_dashboard');
       return;
     }
-    const result = evaluateAllLevels();
+    const result = await evaluateAllLevels();
     res.json({
       success: true,
       ...result,
@@ -4482,9 +4471,9 @@ const CORE_ADMIN_PERMISSIONS = [
   { key: 'chat-settings', label: 'Chat Settings & FAQ', group: 'Support & Chat' },
 ];
 
-adminRouter.get('/employees', (req: Request, res: Response): void => {
+adminRouter.get('/employees', async (req: Request, res: Response): Promise<void> => {
   try {
-    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    const actor = await hydrateUserEffectiveAccess(req.user) || req.user;
     if (!hasModuleActionPermission(actor, 'admin-management', 'view')) {
       res.status(403).json({
         success: false,
@@ -4493,7 +4482,7 @@ adminRouter.get('/employees', (req: Request, res: Response): void => {
       return;
     }
 
-    const admins = listAllStaffMembers().map((s) => ({
+    const admins = (await listAllStaffMembers()).map((s) => ({
       id: s.id,
       employee_id: s.employee_id,
       name: s.name,
@@ -4536,7 +4525,7 @@ adminRouter.get('/employees', (req: Request, res: Response): void => {
 
 adminRouter.post('/employees', async (req: Request, res: Response): Promise<void> => {
   try {
-    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    const actor = await hydrateUserEffectiveAccess(req.user) || req.user;
     if (!actor || !hasModuleActionPermission(actor, 'admin-management', 'create')) {
       res.status(403).json({
         success: false,
@@ -4587,7 +4576,7 @@ adminRouter.post('/employees', async (req: Request, res: Response): Promise<void
 
 adminRouter.put('/employees/:id/permissions', async (req: Request, res: Response): Promise<void> => {
   try {
-    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    const actor = await hydrateUserEffectiveAccess(req.user) || req.user;
     if (!actor || !hasModuleActionPermission(actor, 'admin-management', 'edit')) {
       res.status(403).json({
         success: false,
@@ -4631,9 +4620,9 @@ adminRouter.put('/employees/:id/permissions', async (req: Request, res: Response
   }
 });
 
-adminRouter.delete('/employees/:id', (req: Request, res: Response): void => {
+adminRouter.delete('/employees/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    const actor = await hydrateUserEffectiveAccess(req.user) || req.user;
     if (!actor || !hasModuleActionPermission(actor, 'admin-management', 'delete')) {
       res.status(403).json({
         success: false,
@@ -4641,7 +4630,7 @@ adminRouter.delete('/employees/:id', (req: Request, res: Response): void => {
       });
       return;
     }
-    permanentlyDeleteEmployeeAccount({
+    await permanentlyDeleteEmployeeAccount({
       targetUserId: req.params.id,
       actor,
       ipAddress: req.ip || '127.0.0.1',
@@ -4678,7 +4667,7 @@ const brandingUploadMiddleware = multer({
   },
 });
 
-adminRouter.get('/marketplace-branding', (req: Request, res: Response): void => {
+adminRouter.get('/marketplace-branding', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canManageMarketplaceSettings(req.user, 'view')) {
       res.status(403).json({
@@ -4687,7 +4676,7 @@ adminRouter.get('/marketplace-branding', (req: Request, res: Response): void => 
       });
       return;
     }
-    const state = getMarketplaceAdminState();
+    const state = await getMarketplaceAdminState();
     res.json({
       success: true,
       branding: state.branding,
@@ -4785,7 +4774,7 @@ adminRouter.post(
   }
 );
 
-adminRouter.delete('/marketplace-branding/:slot', (req: Request, res: Response): void => {
+adminRouter.delete('/marketplace-branding/:slot', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canManageMarketplaceSettings(req.user)) {
       res.status(403).json({
@@ -4804,7 +4793,7 @@ adminRouter.delete('/marketplace-branding/:slot', (req: Request, res: Response):
       return;
     }
 
-    const branding = resetBrandingLogo({
+    const branding = await resetBrandingLogo({
       slot: slotRaw,
       actor: {
         id: req.user?.id,
@@ -4830,7 +4819,7 @@ adminRouter.delete('/marketplace-branding/:slot', (req: Request, res: Response):
   }
 });
 
-adminRouter.post('/marketplace-settings', (req: Request, res: Response): void => {
+adminRouter.post('/marketplace-settings', async (req: Request, res: Response): Promise<void> => {
   try {
     if (!canManageMarketplaceSettings(req.user)) {
       res.status(403).json({
@@ -4840,7 +4829,7 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
       return;
     }
 
-    const currentState = getMarketplaceAdminState();
+    const currentState = await getMarketplaceAdminState();
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const isActive =
       typeof body.isActive === 'boolean' ? body.isActive : currentState.governance.isActive;
@@ -4862,7 +4851,7 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
     const hasFooterContactHours = Object.prototype.hasOwnProperty.call(body, 'footerContactHours');
     const hasFooterSocialLinks = Object.prototype.hasOwnProperty.call(body, 'footerSocialLinks');
 
-    const state = saveMarketplaceGovernanceSettings({
+    const state = await saveMarketplaceGovernanceSettings({
       isActive,
       primaryValue: primaryValue || 'Marketplace Commission & Vendor Terms Active',
       auditNotes,
@@ -4926,12 +4915,12 @@ adminRouter.post('/marketplace-settings', (req: Request, res: Response): void =>
 // CENTRALIZED COMMUNICATION SETTINGS & LOGS
 // ==========================================
 
-adminRouter.get('/communication/settings', (_req: Request, res: Response): void => {
+adminRouter.get('/communication/settings', async (_req: Request, res: Response): Promise<void> => {
   try {
     res.json({
       success: true,
-      settings: getCommunicationSettingsMasked(),
-      queueStats: notificationQueueService.getJobStats(),
+      settings: await getCommunicationSettingsMasked(),
+      queueStats: await notificationQueueService.getJobStats(),
     });
   } catch (error: any) {
     console.error('Error retrieving communication settings:', error);
@@ -4943,12 +4932,12 @@ adminRouter.get('/communication/settings', (_req: Request, res: Response): void 
 });
 
 /** Homepage sliders and banners, shared by every visitor. */
-const handleHomepageBanners = (action: string | null, run: (req: Request) => Record<string, unknown>) => {
-  return (req: Request, res: Response): void => {
+const handleHomepageBanners = (action: string | null, run: (req: Request) => Promise<Record<string, unknown>>) => {
+  return async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = run(req);
+      const result = await run(req);
       if (action) {
-        db.recordActivityLog({
+        await db.recordActivityLog({
           action,
           category: 'system',
           actor_id: req.user?.id,
@@ -4970,27 +4959,27 @@ const handleHomepageBanners = (action: string | null, run: (req: Request) => Rec
     }
   };
 };
-adminRouter.get('/homepage-banners', handleHomepageBanners(null, () => ({ banners: homepageBannerService.list() })));
+adminRouter.get('/homepage-banners', handleHomepageBanners(null, async () => ({ banners: await homepageBannerService.list() })));
 adminRouter.post(
   '/homepage-banners/:kind',
-  handleHomepageBanners('Added homepage banner', (req) => ({
-    banner: homepageBannerService.create(req.params.kind, req.body || {}),
+  handleHomepageBanners('Added homepage banner', async (req) => ({
+    banner: await homepageBannerService.create(req.params.kind, req.body || {}),
   }))
 );
 adminRouter.patch(
   '/homepage-banners/:id',
-  handleHomepageBanners('Updated homepage banner', (req) => ({
-    banner: homepageBannerService.update(req.params.id, req.body || {}),
+  handleHomepageBanners('Updated homepage banner', async (req) => ({
+    banner: await homepageBannerService.update(req.params.id, req.body || {}),
   }))
 );
 adminRouter.delete(
   '/homepage-banners/:id',
-  handleHomepageBanners('Deleted homepage banner', (req) => ({ banner: homepageBannerService.delete(req.params.id) }))
+  handleHomepageBanners('Deleted homepage banner', async (req) => ({ banner: await homepageBannerService.delete(req.params.id) }))
 );
 
-adminRouter.put('/communication/sms', (req: Request, res: Response): void => {
+adminRouter.put('/communication/sms', async (req: Request, res: Response): Promise<void> => {
   try {
-    const settings = saveSmsGatewaySettings(req.body || {}, {
+    const settings = await saveSmsGatewaySettings(req.body || {}, {
       id: req.user?.id,
       name: req.user?.name,
       email: req.user?.email,
@@ -5010,9 +4999,9 @@ adminRouter.put('/communication/sms', (req: Request, res: Response): void => {
   }
 });
 
-adminRouter.put('/communication/email', (req: Request, res: Response): void => {
+adminRouter.put('/communication/email', async (req: Request, res: Response): Promise<void> => {
   try {
-    const settings = saveEmailGatewaySettings(req.body || {}, {
+    const settings = await saveEmailGatewaySettings(req.body || {}, {
       id: req.user?.id,
       name: req.user?.name,
       email: req.user?.email,
@@ -5051,14 +5040,14 @@ adminRouter.post('/communication/sms/test', async (req: Request, res: Response):
       provider: result.provider,
       message: result.message,
       error: result.error,
-      settings: getCommunicationSettingsMasked(),
+      settings: await getCommunicationSettingsMasked(),
     });
   } catch (error: any) {
     res.status(500).json({
       success: false,
       status: 'error',
       error: error?.message || 'Failed to run SMS connection test.',
-      settings: getCommunicationSettingsMasked(),
+      settings: await getCommunicationSettingsMasked(),
     });
   }
 });
@@ -5066,7 +5055,7 @@ adminRouter.post('/communication/sms/test', async (req: Request, res: Response):
 adminRouter.post('/communication/sms/balance', async (_req: Request, res: Response): Promise<void> => {
   try {
     await refreshSmsBalance();
-    res.json({ success: true, settings: getCommunicationSettingsMasked() });
+    res.json({ success: true, settings: await getCommunicationSettingsMasked() });
   } catch (error: any) {
     res.status(502).json({ success: false, error: error?.message || 'Failed to check the SMS balance.' });
   }
@@ -5091,19 +5080,19 @@ adminRouter.post('/communication/email/test', async (req: Request, res: Response
       provider: result.provider,
       message: result.message,
       error: result.error,
-      settings: getCommunicationSettingsMasked(),
+      settings: await getCommunicationSettingsMasked(),
     });
   } catch (error: any) {
     res.status(500).json({
       success: false,
       status: 'error',
       error: error?.message || 'Failed to run Email connection test.',
-      settings: getCommunicationSettingsMasked(),
+      settings: await getCommunicationSettingsMasked(),
     });
   }
 });
 
-adminRouter.get('/communication/logs', (req: Request, res: Response): void => {
+adminRouter.get('/communication/logs', async (req: Request, res: Response): Promise<void> => {
   try {
     const channel = typeof req.query?.channel === 'string' ? req.query.channel : undefined;
     const category = typeof req.query?.category === 'string' ? req.query.category : undefined;
@@ -5112,7 +5101,7 @@ adminRouter.get('/communication/logs', (req: Request, res: Response): void => {
     const limit = req.query?.limit ? Number(req.query.limit) : 50;
     const offset = req.query?.offset ? Number(req.query.offset) : 0;
 
-    const { logs, total } = listCommunicationLogs({
+    const { logs, total } = await listCommunicationLogs({
       channel,
       category,
       status,
@@ -5125,7 +5114,7 @@ adminRouter.get('/communication/logs', (req: Request, res: Response): void => {
       success: true,
       logs,
       total,
-      queueStats: notificationQueueService.getJobStats(),
+      queueStats: await notificationQueueService.getJobStats(),
     });
   } catch (error: any) {
     console.error('Error listing communication logs:', error);
@@ -5142,7 +5131,7 @@ adminRouter.post('/communication/queue/flush', async (_req: Request, res: Respon
     res.json({
       success: true,
       ...result,
-      queueStats: notificationQueueService.getJobStats(),
+      queueStats: await notificationQueueService.getJobStats(),
     });
   } catch (error: any) {
     res.status(500).json({

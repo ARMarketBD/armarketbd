@@ -1,6 +1,7 @@
+import { mapAsync } from '../Support/asyncCollections';
 import crypto from 'crypto';
 import type { Response } from 'express';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, User } from '../Repositories/db';
 import {
   validateFeedPostText,
@@ -167,7 +168,7 @@ function buildUserStatusPayload(user: User) {
   };
 }
 
-export function subscribeUserStatusSseClient(userId: string, res: Response): () => void {
+export async function subscribeUserStatusSseClient(userId: string, res: Response): Promise<() => void> {
   const clientId = `usst_${crypto.randomUUID()}`;
   const client: SseClient = { id: clientId, res };
 
@@ -187,7 +188,7 @@ export function subscribeUserStatusSseClient(userId: string, res: Response): () 
   clients.add(client);
   ensureHeartbeatRunning();
 
-  const currentUser = db.findUserById(userId);
+  const currentUser = await db.findUserById(userId);
   try {
     res.write(
       `event: connected\ndata: ${JSON.stringify({
@@ -215,10 +216,10 @@ export function subscribeUserStatusSseClient(userId: string, res: Response): () 
   };
 }
 
-export function broadcastUserStatus(userId: string): void {
+export async function broadcastUserStatus(userId: string): Promise<void> {
   const clients = userStatusSseClients.get(userId);
   if (!clients || clients.size === 0) return;
-  const user = db.findUserById(userId);
+  const user = await db.findUserById(userId);
   if (!user) return;
   const serialized = `event: user:status\ndata: ${JSON.stringify(buildUserStatusPayload(user))}\n\n`;
   for (const client of Array.from(clients)) {
@@ -233,13 +234,13 @@ export function broadcastUserStatus(userId: string): void {
   }
 }
 
-export function publishUserStatusEvent(
+export async function publishUserStatusEvent(
   userId: string,
   extraPayload?: Record<string, any>
-): void {
+): Promise<void> {
   const clients = userStatusSseClients.get(userId);
   if (!clients || clients.size === 0) return;
-  const user = db.findUserById(userId);
+  const user = await db.findUserById(userId);
   const basePayload = user
     ? buildUserStatusPayload(user)
     : { user_id: userId, is_banned: true, is_suspended: false };
@@ -315,13 +316,13 @@ function safeJsonParse<T>(raw: any, fallback: T): T {
   }
 }
 
-function resolveUserByIdOrSnapshot(
+async function resolveUserByIdOrSnapshot(
   userId?: string | null,
   email?: string | null,
   name?: string | null
-): User | undefined {
+): Promise<User | undefined> {
   if (userId) {
-    const byId = db.findUserById(String(userId));
+    const byId = await db.findUserById(String(userId));
     if (byId) return byId;
   }
   const allUsers = db.getAllUsers();
@@ -338,9 +339,9 @@ function resolveUserByIdOrSnapshot(
   return undefined;
 }
 
-function getTargetOverride(targetType: ReportType, targetId: string): ContentModerationStatus | null {
+async function getTargetOverride(targetType: ReportType, targetId: string): Promise<ContentModerationStatus | null> {
   const key = `${targetType}:${targetId}`;
-  const row = sqlite
+  const row = await database
     .prepare('SELECT status FROM feed_content_overrides WHERE target_key = ?')
     .get(key) as { status?: string } | undefined;
   if (!row?.status) return null;
@@ -355,16 +356,16 @@ function getTargetOverride(targetType: ReportType, targetId: string): ContentMod
   return null;
 }
 
-function setTargetOverride(
+async function setTargetOverride(
   targetType: ReportType,
   targetId: string,
   status: ContentModerationStatus,
   moderatedBy: string,
   reason?: string
-): void {
+): Promise<void> {
   const key = `${targetType}:${targetId}`;
   const now = new Date().toISOString();
-  sqlite
+  await database
     .prepare(
       `INSERT INTO feed_content_overrides (target_key, target_type, target_id, status, moderated_by, reason, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -377,9 +378,9 @@ function setTargetOverride(
     .run(key, targetType, targetId, status, moderatedBy, reason || null, now);
 }
 
-function parseReportRow(row: any): FeedReportRecord {
+async function parseReportRow(row: any): Promise<FeedReportRecord> {
   const targetId = row.report_type === 'comment' ? String(row.comment_id || '') : String(row.post_id || '');
-  const overrideStatus = targetId ? getTargetOverride(row.report_type as ReportType, targetId) : null;
+  const overrideStatus = targetId ? await getTargetOverride(row.report_type as ReportType, targetId) : null;
 
   let liveContentStatus: ContentModerationStatus =
     (row.content_status as ContentModerationStatus) || 'published';
@@ -397,7 +398,7 @@ function parseReportRow(row: any): FeedReportRecord {
       liveContentStatus = overrideStatus;
     }
   } else if (row.comment_id) {
-    const commentRow = sqlite
+    const commentRow = await database
       .prepare('SELECT status FROM feed_comments WHERE id = ?')
       .get(String(row.comment_id)) as { status?: string } | undefined;
     if (overrideStatus === 'deleted') {
@@ -414,7 +415,7 @@ function parseReportRow(row: any): FeedReportRecord {
     }
   }
 
-  const reportedUser = resolveUserByIdOrSnapshot(
+  const reportedUser = await resolveUserByIdOrSnapshot(
     row.reported_user_id,
     row.reported_email,
     row.reported_name
@@ -487,128 +488,130 @@ export const marketFeedReportService = {
   // ==========================================
   // COMMENT PERSISTENCE & PUBLIC MODERATION STATE
   // ==========================================
-  createComment(params: {
+  async createComment(params: {
     postId: string;
     user: User;
     content: string;
     linkContext?: FeedLinkValidationContext;
-  }): FeedCommentRecord {
-    const cleanPostId = String(params.postId || '').trim();
-    const cleanContent = String(params.content || '').trim();
+  }): Promise<FeedCommentRecord> {
+    return database.transaction(async () => {
+      const cleanPostId = String(params.postId || '').trim();
+      const cleanContent = String(params.content || '').trim();
 
-    if (!cleanPostId) {
-      throw new Error('Post ID is required.');
-    }
-    if (!cleanContent) {
-      throw new Error('Comment cannot be empty.');
-    }
-    if (cleanContent.length > 2000) {
-      throw new Error('Comment must be 2000 characters or fewer.');
-    }
+      if (!cleanPostId) {
+        throw new Error('Post ID is required.');
+      }
+      if (!cleanContent) {
+        throw new Error('Comment cannot be empty.');
+      }
+      if (cleanContent.length > 2000) {
+        throw new Error('Comment must be 2000 characters or fewer.');
+      }
 
-    const contentCheck = validateFeedPostText(cleanContent, params.linkContext);
-    if (!contentCheck.valid) {
-      const err: any = new Error(contentCheck.error || POST_RESTRICTION_ERROR);
-      err.statusCode = 400;
-      err.code = 'CONTENT_POLICY_VIOLATION';
-      err.reason = contentCheck.reason;
-      throw err;
-    }
+      const contentCheck = validateFeedPostText(cleanContent, params.linkContext);
+      if (!contentCheck.valid) {
+        const err: any = new Error(contentCheck.error || POST_RESTRICTION_ERROR);
+        err.statusCode = 400;
+        err.code = 'CONTENT_POLICY_VIOLATION';
+        err.reason = contentCheck.reason;
+        throw err;
+      }
 
-    if (params.user.is_banned) {
-      const err: any = new Error('Your account has been permanently banned.');
-      err.statusCode = 403;
-      err.code = 'ACCOUNT_BANNED';
-      throw err;
-    }
-    if (params.user.is_suspended) {
-      const err: any = new Error(
-        params.user.suspension_reason
-          ? `Your Market Feed access is suspended: ${params.user.suspension_reason}`
-          : 'Your account is temporarily suspended from creating Market Feed posts and comments.'
-      );
-      err.statusCode = 403;
-      err.code = 'ACCOUNT_SUSPENDED';
-      throw err;
-    }
-    if (params.user.feed_restricted) {
-      const err: any = new Error(
-        params.user.feed_restriction_reason
-          ? `Your account is restricted from creating Market Feed posts and comments: ${params.user.feed_restriction_reason}`
-          : 'Your account is restricted from creating Market Feed posts and comments.'
-      );
-      err.statusCode = 403;
-      err.code = 'FEED_RESTRICTED';
-      throw err;
-    }
+      if (params.user.is_banned) {
+        const err: any = new Error('Your account has been permanently banned.');
+        err.statusCode = 403;
+        err.code = 'ACCOUNT_BANNED';
+        throw err;
+      }
+      if (params.user.is_suspended) {
+        const err: any = new Error(
+          params.user.suspension_reason
+            ? `Your Market Feed access is suspended: ${params.user.suspension_reason}`
+            : 'Your account is temporarily suspended from creating Market Feed posts and comments.'
+        );
+        err.statusCode = 403;
+        err.code = 'ACCOUNT_SUSPENDED';
+        throw err;
+      }
+      if (params.user.feed_restricted) {
+        const err: any = new Error(
+          params.user.feed_restriction_reason
+            ? `Your account is restricted from creating Market Feed posts and comments: ${params.user.feed_restriction_reason}`
+            : 'Your account is restricted from creating Market Feed posts and comments.'
+        );
+        err.statusCode = 403;
+        err.code = 'FEED_RESTRICTED';
+        throw err;
+      }
 
-    const now = new Date().toISOString();
-    const id = `fc_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-    const roleLabel =
-      params.user.store_name
-        ? `${params.user.store_name} · ${params.user.business_type || 'Verified Merchant'}`
-        : params.user.role === 'admin'
-        ? 'Super Admin · AR Market BD'
-        : params.user.role === 'seller'
-        ? `${params.user.business_type || 'Seller'} · AR Market BD`
-        : 'AR Market Bd · Community Member';
+      const now = new Date().toISOString();
+      const id = `fc_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const roleLabel =
+        params.user.store_name
+          ? `${params.user.store_name} · ${params.user.business_type || 'Verified Merchant'}`
+          : params.user.role === 'admin'
+          ? 'Super Admin · AR Market BD'
+          : params.user.role === 'seller'
+          ? `${params.user.business_type || 'Seller'} · AR Market BD`
+          : 'AR Market Bd · Community Member';
 
-    sqlite
-      .prepare(
-        `INSERT INTO feed_comments (
+      await database
+        .prepare(
+          `INSERT INTO feed_comments (
           id, post_id, user_id, author_name, author_role, author_avatar, author_phone, author_email,
           content, status, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?)`
-      )
-      .run(
-        id,
-        cleanPostId,
-        params.user.id,
-        params.user.name,
-        roleLabel,
-        params.user.avatar || '',
-        params.user.phone || '',
-        params.user.email || '',
-        cleanContent,
-        now,
-        now
-      );
+        )
+        .run(
+          id,
+          cleanPostId,
+          params.user.id,
+          params.user.name,
+          roleLabel,
+          params.user.avatar || '',
+          params.user.phone || '',
+          params.user.email || '',
+          cleanContent,
+          now,
+          now
+        );
 
-    updatePostEngagementCounters(cleanPostId);
-    const postOwner = db.findPostById(cleanPostId);
-    recordUserInterestSignal(params.user.id, 'interaction', 'comment', 1.5);
-    if (postOwner?.post?.tag) {
-      recordUserInterestSignal(params.user.id, 'tag', String(postOwner.post.tag), 1.4);
-    }
-    if (postOwner?.user?.id) {
-      recordUserInterestSignal(params.user.id, 'seller', `seller:${postOwner.user.id}`, 1.2);
-    }
-    invalidateFeedRankingCache(params.user.id);
+      await updatePostEngagementCounters(cleanPostId);
+      const postOwner = db.findPostById(cleanPostId);
+      await recordUserInterestSignal(params.user.id, 'interaction', 'comment', 1.5);
+      if (postOwner?.post?.tag) {
+        await recordUserInterestSignal(params.user.id, 'tag', String(postOwner.post.tag), 1.4);
+      }
+      if (postOwner?.user?.id) {
+        await recordUserInterestSignal(params.user.id, 'seller', `seller:${postOwner.user.id}`, 1.2);
+      }
+      invalidateFeedRankingCache(params.user.id);
 
-    if (postOwner?.user && postOwner.user.id !== params.user.id) {
-      const actorDisplay =
-        params.user.role === 'seller' ? params.user.store_name || params.user.name : params.user.name;
-      const isGroupPost = Boolean(postOwner.post.group && String(postOwner.post.group).trim() !== 'General Discussion');
-      createFeedNotification({
-        userId: postOwner.user.id,
-        actorId: params.user.id,
-        actorName: actorDisplay,
-        actorAvatar: params.user.avatar || null,
-        eventType: isGroupPost ? 'group_post_interaction' : 'comment',
-        title: isGroupPost ? 'New Comment on Group Post' : 'New Comment on Your Post',
-        body: `${actorDisplay} commented: "${cleanContent.slice(0, 90)}"`,
-        targetType: 'post',
-        targetId: cleanPostId,
-        targetUrl: `/market-feed#post-${encodeURIComponent(cleanPostId)}`,
-        postId: cleanPostId,
-      });
-    }
+      if (postOwner?.user && postOwner.user.id !== params.user.id) {
+        const actorDisplay =
+          params.user.role === 'seller' ? params.user.store_name || params.user.name : params.user.name;
+        const isGroupPost = Boolean(postOwner.post.group && String(postOwner.post.group).trim() !== 'General Discussion');
+        await createFeedNotification({
+          userId: postOwner.user.id,
+          actorId: params.user.id,
+          actorName: actorDisplay,
+          actorAvatar: params.user.avatar || null,
+          eventType: isGroupPost ? 'group_post_interaction' : 'comment',
+          title: isGroupPost ? 'New Comment on Group Post' : 'New Comment on Your Post',
+          body: `${actorDisplay} commented: "${cleanContent.slice(0, 90)}"`,
+          targetType: 'post',
+          targetId: cleanPostId,
+          targetUrl: `/market-feed#post-${encodeURIComponent(cleanPostId)}`,
+          postId: cleanPostId,
+        });
+      }
 
-    return this.getCommentById(id)!;
+      return (await this.getCommentById(id))!;
+    });
   },
 
-  getCommentById(commentId: string): FeedCommentRecord | null {
-    const row = sqlite
+  async getCommentById(commentId: string): Promise<FeedCommentRecord | null> {
+    const row = await database
       .prepare('SELECT * FROM feed_comments WHERE id = ?')
       .get(String(commentId)) as any;
     if (!row) return null;
@@ -618,8 +621,8 @@ export const marketFeedReportService = {
     };
   },
 
-  getPublishedCommentsMap(): Record<string, FeedCommentRecord[]> {
-    const rows = sqlite
+  async getPublishedCommentsMap(): Promise<Record<string, FeedCommentRecord[]>> {
+    const rows = await database
       .prepare(
         `SELECT * FROM feed_comments WHERE status = 'published' ORDER BY created_at ASC`
       )
@@ -633,31 +636,31 @@ export const marketFeedReportService = {
     return grouped;
   },
 
-  deleteOwnComment(commentId: string, requester: User): boolean {
-    const existing = this.getCommentById(commentId);
+  async deleteOwnComment(commentId: string, requester: User): Promise<boolean> {
+    const existing = await this.getCommentById(commentId);
     if (!existing) return false;
     if (existing.user_id !== requester.id && requester.role !== 'admin') {
       const err: any = new Error('Forbidden: You can only delete your own comments.');
       err.statusCode = 403;
       throw err;
     }
-    const result = sqlite
+    const result = await database
       .prepare('DELETE FROM feed_comments WHERE id = ?')
       .run(String(commentId));
     if ((result?.changes || 0) > 0) {
-      updatePostEngagementCounters(existing.post_id);
+      await updatePostEngagementCounters(existing.post_id);
       invalidateFeedRankingCache();
       return true;
     }
     return false;
   },
 
-  getPublicModerationState(): {
+  async getPublicModerationState(): Promise<{
     hiddenPostIds: string[];
     hiddenCommentIds: string[];
     commentsByPost: Record<string, FeedCommentRecord[]>;
-  } {
-    const overrides = sqlite
+  }> {
+    const overrides = await database
       .prepare('SELECT target_type, target_id, status FROM feed_content_overrides')
       .all() as Array<{ target_type: string; target_id: string; status: string }>;
 
@@ -674,7 +677,7 @@ export const marketFeedReportService = {
       }
     }
 
-    const dbHiddenComments = sqlite
+    const dbHiddenComments = await database
       .prepare(
         `SELECT id FROM feed_comments WHERE status IN ('removed', 'suspended')`
       )
@@ -688,14 +691,14 @@ export const marketFeedReportService = {
     return {
       hiddenPostIds,
       hiddenCommentIds,
-      commentsByPost: this.getPublishedCommentsMap(),
+      commentsByPost: await this.getPublishedCommentsMap(),
     };
   },
 
   // ==========================================
   // REPORT SUBMISSION
   // ==========================================
-  submitReport(params: {
+  async submitReport(params: {
     reporterUser: User;
     reportType: ReportType;
     postId: string;
@@ -711,124 +714,125 @@ export const marketFeedReportService = {
       content_snapshot?: string;
       content_media?: string[];
     };
-  }): FeedReportRecord {
-    const reportType: ReportType = params.reportType === 'comment' ? 'comment' : 'post';
-    const cleanPostId = String(params.postId || '').trim();
-    const cleanCommentId = params.commentId ? String(params.commentId).trim() : null;
-    const cleanReason = String(params.reason || '').trim();
-    const cleanDetails = String(params.details || '').trim();
+  }): Promise<FeedReportRecord> {
+    return database.transaction(async () => {
+      const reportType: ReportType = params.reportType === 'comment' ? 'comment' : 'post';
+      const cleanPostId = String(params.postId || '').trim();
+      const cleanCommentId = params.commentId ? String(params.commentId).trim() : null;
+      const cleanReason = String(params.reason || '').trim();
+      const cleanDetails = String(params.details || '').trim();
 
-    if (!cleanPostId) {
-      const err: any = new Error('Post ID is required to submit a report.');
-      err.statusCode = 400;
-      throw err;
-    }
-    if (reportType === 'comment' && !cleanCommentId) {
-      const err: any = new Error('Comment ID is required for comment reports.');
-      err.statusCode = 400;
-      throw err;
-    }
-    if (!cleanReason) {
-      const err: any = new Error('Please select a report reason.');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    // Resolve target metadata from DB first, falling back to snapshot for seeded feed items
-    let reportedUserId: string | null = params.targetSnapshot?.reported_user_id || null;
-    let reportedName = params.targetSnapshot?.reported_name || 'Community Member';
-    let reportedPhone = params.targetSnapshot?.reported_phone || '';
-    let reportedEmail = params.targetSnapshot?.reported_email || '';
-    let contentTitle = params.targetSnapshot?.content_title || '';
-    let contentSnapshot = params.targetSnapshot?.content_snapshot || '';
-    let contentMedia: string[] = Array.isArray(params.targetSnapshot?.content_media)
-      ? params.targetSnapshot!.content_media.filter((u) => typeof u === 'string' && u.trim())
-      : [];
-    let contentStatus: ContentModerationStatus = 'published';
-
-    if (reportType === 'post') {
-      const postFound = db.findPostById(cleanPostId);
-      if (postFound) {
-        const p = postFound.post as any;
-        reportedUserId = postFound.user.id;
-        reportedName = postFound.user.name || reportedName;
-        reportedPhone = postFound.user.phone || '';
-        reportedEmail = postFound.user.email || '';
-        contentTitle = p.article_title || contentTitle;
-        contentSnapshot = p.content || contentSnapshot || '[Media Post]';
-        const imgs = Array.isArray(p.image_urls)
-          ? p.image_urls
-          : p.image_url
-          ? [p.image_url]
-          : [];
-        if (imgs.length > 0) contentMedia = imgs;
-        contentStatus =
-          p.moderation_status === 'suspended'
-            ? 'suspended'
-            : p.status === 'unpublished' || p.is_hidden
-            ? 'removed'
-            : 'published';
-      } else {
-        const override = getTargetOverride('post', cleanPostId);
-        if (override) contentStatus = override;
+      if (!cleanPostId) {
+        const err: any = new Error('Post ID is required to submit a report.');
+        err.statusCode = 400;
+        throw err;
       }
-    } else if (cleanCommentId) {
-      const commentRecord = this.getCommentById(cleanCommentId);
-      if (commentRecord) {
-        reportedUserId = commentRecord.user_id || reportedUserId;
-        reportedName = commentRecord.author_name || reportedName;
-        reportedPhone = commentRecord.author_phone || '';
-        reportedEmail = commentRecord.author_email || '';
-        contentSnapshot = commentRecord.content || contentSnapshot;
-        contentStatus =
-          commentRecord.status === 'suspended'
-            ? 'suspended'
-            : commentRecord.status === 'removed'
-            ? 'removed'
-            : 'published';
-      } else {
-        const override = getTargetOverride('comment', cleanCommentId);
-        if (override) contentStatus = override;
+      if (reportType === 'comment' && !cleanCommentId) {
+        const err: any = new Error('Comment ID is required for comment reports.');
+        err.statusCode = 400;
+        throw err;
       }
-    }
+      if (!cleanReason) {
+        const err: any = new Error('Please select a report reason.');
+        err.statusCode = 400;
+        throw err;
+      }
 
-    // Enrich reported user info from users table if available
-    const matchedReportedUser = resolveUserByIdOrSnapshot(
-      reportedUserId,
-      reportedEmail,
-      reportedName
-    );
-    if (matchedReportedUser) {
-      reportedUserId = matchedReportedUser.id;
-      reportedName = matchedReportedUser.name || reportedName;
-      reportedPhone = matchedReportedUser.phone || reportedPhone;
-      reportedEmail = matchedReportedUser.email || reportedEmail;
-    }
+      // Resolve target metadata from DB first, falling back to snapshot for seeded feed items
+      let reportedUserId: string | null = params.targetSnapshot?.reported_user_id || null;
+      let reportedName = params.targetSnapshot?.reported_name || 'Community Member';
+      let reportedPhone = params.targetSnapshot?.reported_phone || '';
+      let reportedEmail = params.targetSnapshot?.reported_email || '';
+      let contentTitle = params.targetSnapshot?.content_title || '';
+      let contentSnapshot = params.targetSnapshot?.content_snapshot || '';
+      let contentMedia: string[] = Array.isArray(params.targetSnapshot?.content_media)
+        ? params.targetSnapshot!.content_media.filter((u) => typeof u === 'string' && u.trim())
+        : [];
+      let contentStatus: ContentModerationStatus = 'published';
 
-    if (!contentSnapshot.trim()) {
-      contentSnapshot =
-        reportType === 'comment'
-          ? 'Reported comment content'
-          : contentTitle || 'Reported Market Feed post';
-    }
+      if (reportType === 'post') {
+        const postFound = db.findPostById(cleanPostId);
+        if (postFound) {
+          const p = postFound.post as any;
+          reportedUserId = postFound.user.id;
+          reportedName = postFound.user.name || reportedName;
+          reportedPhone = postFound.user.phone || '';
+          reportedEmail = postFound.user.email || '';
+          contentTitle = p.article_title || contentTitle;
+          contentSnapshot = p.content || contentSnapshot || '[Media Post]';
+          const imgs = Array.isArray(p.image_urls)
+            ? p.image_urls
+            : p.image_url
+            ? [p.image_url]
+            : [];
+          if (imgs.length > 0) contentMedia = imgs;
+          contentStatus =
+            p.moderation_status === 'suspended'
+              ? 'suspended'
+              : p.status === 'unpublished' || p.is_hidden
+              ? 'removed'
+              : 'published';
+        } else {
+          const override = await getTargetOverride('post', cleanPostId);
+          if (override) contentStatus = override;
+        }
+      } else if (cleanCommentId) {
+        const commentRecord = await this.getCommentById(cleanCommentId);
+        if (commentRecord) {
+          reportedUserId = commentRecord.user_id || reportedUserId;
+          reportedName = commentRecord.author_name || reportedName;
+          reportedPhone = commentRecord.author_phone || '';
+          reportedEmail = commentRecord.author_email || '';
+          contentSnapshot = commentRecord.content || contentSnapshot;
+          contentStatus =
+            commentRecord.status === 'suspended'
+              ? 'suspended'
+              : commentRecord.status === 'removed'
+              ? 'removed'
+              : 'published';
+        } else {
+          const override = await getTargetOverride('comment', cleanCommentId);
+          if (override) contentStatus = override;
+        }
+      }
 
-    const now = new Date().toISOString();
-    const id = `mfr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-    const initialHistory: ActionHistoryEntry[] = [
-      {
-        id: `act_${crypto.randomUUID().slice(0, 8)}`,
-        action: 'report_submitted',
-        label: 'Report Submitted',
-        note: cleanDetails || cleanReason,
-        admin_id: params.reporterUser.id,
-        admin_name: params.reporterUser.name,
-        created_at: now,
-      },
-    ];
+      // Enrich reported user info from users table if available
+      const matchedReportedUser = await resolveUserByIdOrSnapshot(
+        reportedUserId,
+        reportedEmail,
+        reportedName
+      );
+      if (matchedReportedUser) {
+        reportedUserId = matchedReportedUser.id;
+        reportedName = matchedReportedUser.name || reportedName;
+        reportedPhone = matchedReportedUser.phone || reportedPhone;
+        reportedEmail = matchedReportedUser.email || reportedEmail;
+      }
 
-    sqlite
-      .prepare(
-        `INSERT INTO feed_reports (
+      if (!contentSnapshot.trim()) {
+        contentSnapshot =
+          reportType === 'comment'
+            ? 'Reported comment content'
+            : contentTitle || 'Reported Market Feed post';
+      }
+
+      const now = new Date().toISOString();
+      const id = `mfr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const initialHistory: ActionHistoryEntry[] = [
+        {
+          id: `act_${crypto.randomUUID().slice(0, 8)}`,
+          action: 'report_submitted',
+          label: 'Report Submitted',
+          note: cleanDetails || cleanReason,
+          admin_id: params.reporterUser.id,
+          admin_name: params.reporterUser.name,
+          created_at: now,
+        },
+      ];
+
+      await database
+        .prepare(
+          `INSERT INTO feed_reports (
           id, report_type, reason, details, status,
           reporter_user_id, reporter_name, reporter_phone, reporter_email,
           reported_user_id, reported_name, reported_phone, reported_email,
@@ -843,44 +847,45 @@ export const marketFeedReportService = {
           NULL, '', '', NULL, NULL, ?,
           ?, ?
         )`
-      )
-      .run(
-        id,
-        reportType,
-        cleanReason,
-        cleanDetails,
-        params.reporterUser.id,
-        params.reporterUser.name || 'Member',
-        params.reporterUser.phone || '',
-        params.reporterUser.email || '',
-        reportedUserId,
-        reportedName,
-        reportedPhone,
-        reportedEmail,
-        cleanPostId,
-        cleanCommentId,
-        contentTitle,
-        contentSnapshot,
-        JSON.stringify(contentMedia),
-        contentStatus,
-        JSON.stringify(initialHistory),
-        now,
-        now
-      );
+        )
+        .run(
+          id,
+          reportType,
+          cleanReason,
+          cleanDetails,
+          params.reporterUser.id,
+          params.reporterUser.name || 'Member',
+          params.reporterUser.phone || '',
+          params.reporterUser.email || '',
+          reportedUserId,
+          reportedName,
+          reportedPhone,
+          reportedEmail,
+          cleanPostId,
+          cleanCommentId,
+          contentTitle,
+          contentSnapshot,
+          JSON.stringify(contentMedia),
+          contentStatus,
+          JSON.stringify(initialHistory),
+          now,
+          now
+        );
 
-    const created = this.getReportById(id)!;
-    broadcastReportSseEvent('report:created', { report: created });
-    return created;
+      const created = (await this.getReportById(id))!;
+      broadcastReportSseEvent('report:created', { report: created });
+      return created;
+    });
   },
 
   // ==========================================
   // ADMIN QUERIES
   // ==========================================
-  listReports(filters?: {
+  async listReports(filters?: {
     reportType?: 'all' | ReportType;
     status?: 'all' | ReportStatus;
     search?: string;
-  }): {
+  }): Promise<{
     reports: FeedReportRecord[];
     counts: {
       total: number;
@@ -892,12 +897,12 @@ export const marketFeedReportService = {
       resolved: number;
       dismissed: number;
     };
-  } {
-    const allRows = sqlite
+  }> {
+    const allRows = await database
       .prepare('SELECT * FROM feed_reports ORDER BY created_at DESC')
       .all() as any[];
 
-    const parsedAll = allRows.map(parseReportRow);
+    const parsedAll = await mapAsync(allRows, parseReportRow);
 
     const counts = {
       total: parsedAll.length,
@@ -945,427 +950,428 @@ export const marketFeedReportService = {
     return { reports: filtered, counts };
   },
 
-  getReportById(id: string): FeedReportRecord | null {
-    const row = sqlite
+  async getReportById(id: string): Promise<FeedReportRecord | null> {
+    const row = await database
       .prepare('SELECT * FROM feed_reports WHERE id = ?')
       .get(String(id)) as any;
     if (!row) return null;
-    return parseReportRow(row);
+    return await parseReportRow(row);
   },
 
   // ==========================================
   // ALL 12 ADMIN MODERATION ACTIONS
   // ==========================================
-  executeAction(params: {
+  async executeAction(params: {
     reportId: string;
     action: ModerationActionName;
     adminUser: User;
     note?: string;
     warningMessage?: string;
-  }): {
+  }): Promise<{
     report: FeedReportRecord;
     message: string;
     targetContent?: any;
-  } {
-    const report = this.getReportById(params.reportId);
-    if (!report) {
-      const err: any = new Error('Report not found.');
-      err.statusCode = 404;
-      throw err;
-    }
-
-    const now = new Date().toISOString();
-    const note = String(params.note || '').trim();
-    const adminName = params.adminUser.name || 'Super Admin';
-    const adminId = params.adminUser.id;
-
-    const targetType = report.report_type;
-    const targetId = targetType === 'comment' ? String(report.comment_id || '') : String(report.post_id);
-
-    const reportedUser = resolveUserByIdOrSnapshot(
-      report.reported_user_id,
-      report.reported_email,
-      report.reported_name
-    );
-
-    let nextStatus: ReportStatus = report.status;
-    let nextContentStatus: ContentModerationStatus = report.content_status;
-    let nextAdminNotes = report.admin_notes;
-    let nextEscalationNote = report.escalation_note;
-    let actionLabel = '';
-    let resultMessage = '';
-    let targetContent: any = null;
-
-    if (note) {
-      nextAdminNotes = note;
-    }
-
-    const syncMatchingTargetReportsContentStatus = (newContentStatus: ContentModerationStatus) => {
-      if (targetType === 'post') {
-        sqlite
-          .prepare(
-            `UPDATE feed_reports SET content_status = ?, updated_at = ? WHERE report_type = 'post' AND post_id = ?`
-          )
-          .run(newContentStatus, now, report.post_id);
-      } else if (report.comment_id) {
-        sqlite
-          .prepare(
-            `UPDATE feed_reports SET content_status = ?, updated_at = ? WHERE report_type = 'comment' AND comment_id = ?`
-          )
-          .run(newContentStatus, now, report.comment_id);
-      }
-    };
-
-    switch (params.action) {
-      case 'view_content': {
-        actionLabel = 'Viewed Content';
-        resultMessage = 'Loaded reported content details.';
-        if (targetType === 'post') {
-          targetContent = db.findPostById(report.post_id)?.post || null;
-        } else if (report.comment_id) {
-          targetContent = this.getCommentById(report.comment_id);
-        }
-        return { report, message: resultMessage, targetContent };
-      }
-
-      case 'remove_content': {
-        if (report.content_status === 'deleted') {
-          const err: any = new Error('Content was permanently deleted and cannot be modified.');
-          err.statusCode = 400;
-          throw err;
-        }
-        if (targetType === 'post') {
-          db.updatePostModeration(report.post_id, {
-            status: 'unpublished',
-            moderation_status: 'removed',
-          });
-          setTargetOverride('post', report.post_id, 'removed', adminId, note || report.reason);
-          sqlite
-            .prepare("UPDATE feed_posts SET status = 'unpublished', moderation_status = 'removed', updated_at = ? WHERE id = ?")
-            .run(now, report.post_id);
-        } else if (targetId) {
-          sqlite
-            .prepare(
-              `UPDATE feed_comments SET status = 'removed', moderated_at = ?, moderated_by = ?, moderation_reason = ?, updated_at = ? WHERE id = ?`
-            )
-            .run(now, adminId, note || report.reason, now, targetId);
-          setTargetOverride('comment', targetId, 'removed', adminId, note || report.reason);
-          updatePostEngagementCounters(report.post_id);
-        }
-        invalidateFeedRankingCache();
-        nextContentStatus = 'removed';
-        syncMatchingTargetReportsContentStatus('removed');
-        actionLabel = 'Removed Content';
-        resultMessage =
-          targetType === 'post'
-            ? 'Post removed from public Market Feed (recoverable via Restore Content).'
-            : 'Comment removed from public view (recoverable via Restore Content).';
-        break;
-      }
-
-      case 'suspend_content': {
-        if (report.content_status === 'deleted') {
-          const err: any = new Error('Content was permanently deleted and cannot be suspended.');
-          err.statusCode = 400;
-          throw err;
-        }
-        if (targetType === 'post') {
-          db.updatePostModeration(report.post_id, {
-            status: 'unpublished',
-            moderation_status: 'suspended',
-          });
-          setTargetOverride('post', report.post_id, 'suspended', adminId, note || report.reason);
-          sqlite
-            .prepare("UPDATE feed_posts SET status = 'unpublished', moderation_status = 'suspended', updated_at = ? WHERE id = ?")
-            .run(now, report.post_id);
-        } else if (targetId) {
-          sqlite
-            .prepare(
-              `UPDATE feed_comments SET status = 'suspended', moderated_at = ?, moderated_by = ?, moderation_reason = ?, updated_at = ? WHERE id = ?`
-            )
-            .run(now, adminId, note || report.reason, now, targetId);
-          setTargetOverride('comment', targetId, 'suspended', adminId, note || report.reason);
-          updatePostEngagementCounters(report.post_id);
-        }
-        invalidateFeedRankingCache();
-        nextContentStatus = 'suspended';
-        syncMatchingTargetReportsContentStatus('suspended');
-        actionLabel = 'Suspended Content';
-        resultMessage =
-          targetType === 'post'
-            ? 'Post temporarily suspended and hidden from public Market Feed.'
-            : 'Comment temporarily suspended and hidden from public view.';
-        break;
-      }
-
-      case 'restore_content': {
-        if (report.content_status === 'deleted') {
-          const err: any = new Error('Permanently deleted content cannot be restored.');
-          err.statusCode = 400;
-          throw err;
-        }
-        if (targetType === 'post') {
-          db.updatePostModeration(report.post_id, {
-            status: 'published',
-            moderation_status: 'published',
-          });
-          setTargetOverride('post', report.post_id, 'published', adminId, note || 'Restored by Admin');
-          sqlite
-            .prepare("UPDATE feed_posts SET status = 'published', moderation_status = 'published', updated_at = ? WHERE id = ?")
-            .run(now, report.post_id);
-        } else if (targetId) {
-          sqlite
-            .prepare(
-              `UPDATE feed_comments SET status = 'published', moderated_at = ?, moderated_by = ?, moderation_reason = NULL, updated_at = ? WHERE id = ?`
-            )
-            .run(now, adminId, now, targetId);
-          setTargetOverride('comment', targetId, 'published', adminId, note || 'Restored by Admin');
-          updatePostEngagementCounters(report.post_id);
-        }
-        invalidateFeedRankingCache();
-        nextContentStatus = 'published';
-        syncMatchingTargetReportsContentStatus('published');
-        actionLabel = 'Restored Content';
-        resultMessage =
-          targetType === 'post'
-            ? 'Post restored to public Market Feed.'
-            : 'Comment restored to public view.';
-        break;
-      }
-
-      case 'delete_permanently': {
-        if (targetType === 'post') {
-          db.deleteFeedPost(report.post_id);
-          sqlite.prepare('DELETE FROM feed_comments WHERE post_id = ?').run(report.post_id);
-          deleteFeedPostRecord(report.post_id);
-          setTargetOverride('post', report.post_id, 'deleted', adminId, note || report.reason);
-        } else if (targetId) {
-          sqlite.prepare('DELETE FROM feed_comments WHERE id = ?').run(targetId);
-          setTargetOverride('comment', targetId, 'deleted', adminId, note || report.reason);
-          updatePostEngagementCounters(report.post_id);
-        }
-        invalidateFeedRankingCache();
-        nextContentStatus = 'deleted';
-        syncMatchingTargetReportsContentStatus('deleted');
-        actionLabel = 'Deleted Permanently';
-        resultMessage =
-          targetType === 'post'
-            ? 'Post permanently deleted from the database.'
-            : 'Comment permanently deleted from the database.';
-        break;
-      }
-
-      case 'send_warning': {
-        const warnMsg =
-          String(params.warningMessage || note || '').trim() ||
-          `Your ${targetType} was reported for "${report.reason}". Please follow AR Market BD Community Guidelines.`;
-        if (reportedUser) {
-          const existingWarnings = Array.isArray(reportedUser.moderation_warnings)
-            ? reportedUser.moderation_warnings
-            : [];
-          const nextWarnings = [
-            {
-              id: `warn_${crypto.randomUUID().slice(0, 8)}`,
-              reason: report.reason,
-              message: warnMsg,
-              report_id: report.id,
-              admin_id: adminId,
-              created_at: now,
-            },
-            ...existingWarnings,
-          ];
-          db.updateUser(reportedUser.id, { moderation_warnings: nextWarnings });
-          db.addUserNotification(
-            reportedUser.id,
-            warnMsg,
-            'warning',
-            'Community Guidelines Warning'
-          );
-          resultMessage = `Official warning sent to ${reportedUser.name}.`;
-        } else {
-          resultMessage = `Warning recorded for ${report.reported_name} (external/sample profile).`;
-        }
-        actionLabel = 'Sent Warning';
-        break;
-      }
-
-      case 'restrict_user': {
-        if (!reportedUser) {
-          const err: any = new Error('Target user account record could not be found to apply restriction.');
-          err.statusCode = 404;
-          throw err;
-        }
-        if (reportedUser.role === 'admin') {
-          const err: any = new Error('Admin accounts cannot be restricted.');
-          err.statusCode = 400;
-          throw err;
-        }
-        const reasonText = note || `Restricted due to Market Feed report: ${report.reason}`;
-        db.updateUser(reportedUser.id, {
-          feed_restricted: true,
-          feed_restriction_reason: reasonText,
-        });
-        db.addUserNotification(
-          reportedUser.id,
-          `Your account has been restricted from creating Market Feed posts and comments. Reason: ${reasonText}`,
-          'warning',
-          'Market Feed Posting Restricted'
-        );
-        broadcastUserStatus(reportedUser.id);
-        actionLabel = 'Restricted User (Feed Only)';
-        resultMessage = `${reportedUser.name} is now restricted from creating Market Feed posts and comments.`;
-        break;
-      }
-
-      case 'suspend_user': {
-        if (!reportedUser) {
-          const err: any = new Error('Target user account record could not be found to suspend.');
-          err.statusCode = 404;
-          throw err;
-        }
-        if (reportedUser.role === 'admin') {
-          const err: any = new Error('Admin accounts cannot be suspended.');
-          err.statusCode = 400;
-          throw err;
-        }
-        const reasonText =
-          note || `Market Feed posting and commenting suspended due to report: ${report.reason}`;
-        db.updateUser(reportedUser.id, {
-          is_suspended: true,
-          suspension_reason: reasonText,
-        });
-        db.addUserNotification(
-          reportedUser.id,
-          `Your Market Feed access has been suspended. You cannot create new posts or comments, while login, shopping, orders, and dashboard access remain active. Reason: ${reasonText}`,
-          'warning',
-          'Market Feed Suspended'
-        );
-        broadcastUserStatus(reportedUser.id);
-        actionLabel = 'Suspended User (Feed Only)';
-        resultMessage = `${reportedUser.name} is now suspended from creating Market Feed posts and comments.`;
-        break;
-      }
-
-      case 'unsuspend_user': {
-        if (!reportedUser) {
-          const err: any = new Error('Target user account record could not be found to unsuspend.');
-          err.statusCode = 404;
-          throw err;
-        }
-        db.updateUser(reportedUser.id, {
-          is_suspended: false,
-          suspension_reason: '',
-        });
-        db.addUserNotification(
-          reportedUser.id,
-          'Your Market Feed suspension has been lifted by Admin. You can now create posts and comments again.',
-          'success',
-          'Market Feed Unsuspended'
-        );
-        broadcastUserStatus(reportedUser.id);
-        actionLabel = 'Unsuspended User';
-        resultMessage = `${reportedUser.name}'s Market Feed access has been restored.`;
-        break;
-      }
-
-      case 'ban_user': {
-        if (!reportedUser) {
-          const err: any = new Error('Target user account record could not be found to ban.');
-          err.statusCode = 404;
-          throw err;
-        }
-        if (reportedUser.role === 'admin') {
-          const err: any = new Error('Admin accounts cannot be banned.');
-          err.statusCode = 400;
-          throw err;
-        }
-        const reasonText = note || `Account banned due to severe policy violation: ${report.reason}`;
-        db.updateUser(reportedUser.id, {
-          is_banned: true,
-          ban_reason: reasonText,
-          is_locked: true,
-          lock_reason: reasonText,
-        });
-        db.addUserNotification(
-          reportedUser.id,
-          `Your account has been banned by Admin and your dashboard is locked. Reason: ${reasonText}`,
-          'error',
-          'Account Banned'
-        );
-        broadcastUserStatus(reportedUser.id);
-        actionLabel = 'Banned User';
-        resultMessage = `${reportedUser.name}'s account has been banned and dashboard locked.`;
-        break;
-      }
-
-      case 'unban_user': {
-        if (!reportedUser) {
-          const err: any = new Error('Target user account record could not be found to unban.');
-          err.statusCode = 404;
-          throw err;
-        }
-        db.updateUser(reportedUser.id, {
-          is_banned: false,
-          ban_reason: '',
-          is_locked: false,
-          lock_reason: '',
-          is_suspended: false,
-          suspension_reason: '',
-          feed_restricted: false,
-          feed_restriction_reason: '',
-        });
-        db.addUserNotification(
-          reportedUser.id,
-          'Your account has been unbanned by Admin. Full dashboard and marketplace access is now restored.',
-          'success',
-          'Account Unbanned'
-        );
-        broadcastUserStatus(reportedUser.id);
-        actionLabel = 'Unbanned User';
-        resultMessage = `${reportedUser.name}'s account has been unbanned and access restored.`;
-        break;
-      }
-
-      case 'dismiss_report': {
-        nextStatus = 'dismissed';
-        actionLabel = 'Dismissed Report';
-        resultMessage = 'Report dismissed.';
-        break;
-      }
-
-      case 'mark_resolved': {
-        nextStatus = 'resolved';
-        actionLabel = 'Marked as Resolved';
-        resultMessage = 'Report marked as resolved.';
-        break;
-      }
-
-      case 'escalate_report': {
-        nextStatus = 'escalated';
-        nextEscalationNote = note || 'Escalated to Higher Admin for review.';
-        actionLabel = 'Escalated Report';
-        resultMessage = 'Report escalated to Higher Admin.';
-        break;
-      }
-
-      default: {
-        const err: any = new Error('Unsupported moderation action.');
-        err.statusCode = 400;
+  }> {
+    return database.transaction(async () => {
+      const report = await this.getReportById(params.reportId);
+      if (!report) {
+        const err: any = new Error('Report not found.');
+        err.statusCode = 404;
         throw err;
       }
-    }
 
-    const updatedHistory = appendHistory(report.action_history, {
-      action: params.action,
-      label: actionLabel,
-      note: note || params.warningMessage || undefined,
-      admin_id: adminId,
-      admin_name: adminName,
-    });
+      const now = new Date().toISOString();
+      const note = String(params.note || '').trim();
+      const adminName = params.adminUser.name || 'Super Admin';
+      const adminId = params.adminUser.id;
 
-    sqlite
-      .prepare(
-        `UPDATE feed_reports
+      const targetType = report.report_type;
+      const targetId = targetType === 'comment' ? String(report.comment_id || '') : String(report.post_id);
+
+      const reportedUser = await resolveUserByIdOrSnapshot(
+        report.reported_user_id,
+        report.reported_email,
+        report.reported_name
+      );
+
+      let nextStatus: ReportStatus = report.status;
+      let nextContentStatus: ContentModerationStatus = report.content_status;
+      let nextAdminNotes = report.admin_notes;
+      let nextEscalationNote = report.escalation_note;
+      let actionLabel = '';
+      let resultMessage = '';
+      let targetContent: any = null;
+
+      if (note) {
+        nextAdminNotes = note;
+      }
+
+      const syncMatchingTargetReportsContentStatus = async (newContentStatus: ContentModerationStatus) => {
+        if (targetType === 'post') {
+          await database
+            .prepare(
+              `UPDATE feed_reports SET content_status = ?, updated_at = ? WHERE report_type = 'post' AND post_id = ?`
+            )
+            .run(newContentStatus, now, report.post_id);
+        } else if (report.comment_id) {
+          await database
+            .prepare(
+              `UPDATE feed_reports SET content_status = ?, updated_at = ? WHERE report_type = 'comment' AND comment_id = ?`
+            )
+            .run(newContentStatus, now, report.comment_id);
+        }
+      };
+
+      switch (params.action) {
+        case 'view_content': {
+          actionLabel = 'Viewed Content';
+          resultMessage = 'Loaded reported content details.';
+          if (targetType === 'post') {
+            targetContent = db.findPostById(report.post_id)?.post || null;
+          } else if (report.comment_id) {
+            targetContent = await this.getCommentById(report.comment_id);
+          }
+          return { report, message: resultMessage, targetContent };
+        }
+
+        case 'remove_content': {
+          if (report.content_status === 'deleted') {
+            const err: any = new Error('Content was permanently deleted and cannot be modified.');
+            err.statusCode = 400;
+            throw err;
+          }
+          if (targetType === 'post') {
+            await db.updatePostModeration(report.post_id, {
+              status: 'unpublished',
+              moderation_status: 'removed',
+            });
+            await setTargetOverride('post', report.post_id, 'removed', adminId, note || report.reason);
+            await database
+              .prepare("UPDATE feed_posts SET status = 'unpublished', moderation_status = 'removed', updated_at = ? WHERE id = ?")
+              .run(now, report.post_id);
+          } else if (targetId) {
+            await database
+              .prepare(
+                `UPDATE feed_comments SET status = 'removed', moderated_at = ?, moderated_by = ?, moderation_reason = ?, updated_at = ? WHERE id = ?`
+              )
+              .run(now, adminId, note || report.reason, now, targetId);
+            await setTargetOverride('comment', targetId, 'removed', adminId, note || report.reason);
+            await updatePostEngagementCounters(report.post_id);
+          }
+          invalidateFeedRankingCache();
+          nextContentStatus = 'removed';
+          await syncMatchingTargetReportsContentStatus('removed');
+          actionLabel = 'Removed Content';
+          resultMessage =
+            targetType === 'post'
+              ? 'Post removed from public Market Feed (recoverable via Restore Content).'
+              : 'Comment removed from public view (recoverable via Restore Content).';
+          break;
+        }
+
+        case 'suspend_content': {
+          if (report.content_status === 'deleted') {
+            const err: any = new Error('Content was permanently deleted and cannot be suspended.');
+            err.statusCode = 400;
+            throw err;
+          }
+          if (targetType === 'post') {
+            await db.updatePostModeration(report.post_id, {
+              status: 'unpublished',
+              moderation_status: 'suspended',
+            });
+            await setTargetOverride('post', report.post_id, 'suspended', adminId, note || report.reason);
+            await database
+              .prepare("UPDATE feed_posts SET status = 'unpublished', moderation_status = 'suspended', updated_at = ? WHERE id = ?")
+              .run(now, report.post_id);
+          } else if (targetId) {
+            await database
+              .prepare(
+                `UPDATE feed_comments SET status = 'suspended', moderated_at = ?, moderated_by = ?, moderation_reason = ?, updated_at = ? WHERE id = ?`
+              )
+              .run(now, adminId, note || report.reason, now, targetId);
+            await setTargetOverride('comment', targetId, 'suspended', adminId, note || report.reason);
+            await updatePostEngagementCounters(report.post_id);
+          }
+          invalidateFeedRankingCache();
+          nextContentStatus = 'suspended';
+          await syncMatchingTargetReportsContentStatus('suspended');
+          actionLabel = 'Suspended Content';
+          resultMessage =
+            targetType === 'post'
+              ? 'Post temporarily suspended and hidden from public Market Feed.'
+              : 'Comment temporarily suspended and hidden from public view.';
+          break;
+        }
+
+        case 'restore_content': {
+          if (report.content_status === 'deleted') {
+            const err: any = new Error('Permanently deleted content cannot be restored.');
+            err.statusCode = 400;
+            throw err;
+          }
+          if (targetType === 'post') {
+            await db.updatePostModeration(report.post_id, {
+              status: 'published',
+              moderation_status: 'published',
+            });
+            await setTargetOverride('post', report.post_id, 'published', adminId, note || 'Restored by Admin');
+            await database
+              .prepare("UPDATE feed_posts SET status = 'published', moderation_status = 'published', updated_at = ? WHERE id = ?")
+              .run(now, report.post_id);
+          } else if (targetId) {
+            await database
+              .prepare(
+                `UPDATE feed_comments SET status = 'published', moderated_at = ?, moderated_by = ?, moderation_reason = NULL, updated_at = ? WHERE id = ?`
+              )
+              .run(now, adminId, now, targetId);
+            await setTargetOverride('comment', targetId, 'published', adminId, note || 'Restored by Admin');
+            await updatePostEngagementCounters(report.post_id);
+          }
+          invalidateFeedRankingCache();
+          nextContentStatus = 'published';
+          await syncMatchingTargetReportsContentStatus('published');
+          actionLabel = 'Restored Content';
+          resultMessage =
+            targetType === 'post'
+              ? 'Post restored to public Market Feed.'
+              : 'Comment restored to public view.';
+          break;
+        }
+
+        case 'delete_permanently': {
+          if (targetType === 'post') {
+            await db.deleteFeedPost(report.post_id);
+            await database.prepare('DELETE FROM feed_comments WHERE post_id = ?').run(report.post_id);
+            await deleteFeedPostRecord(report.post_id);
+            await setTargetOverride('post', report.post_id, 'deleted', adminId, note || report.reason);
+          } else if (targetId) {
+            await database.prepare('DELETE FROM feed_comments WHERE id = ?').run(targetId);
+            await setTargetOverride('comment', targetId, 'deleted', adminId, note || report.reason);
+            await updatePostEngagementCounters(report.post_id);
+          }
+          invalidateFeedRankingCache();
+          nextContentStatus = 'deleted';
+          await syncMatchingTargetReportsContentStatus('deleted');
+          actionLabel = 'Deleted Permanently';
+          resultMessage =
+            targetType === 'post'
+              ? 'Post permanently deleted from the database.'
+              : 'Comment permanently deleted from the database.';
+          break;
+        }
+
+        case 'send_warning': {
+          const warnMsg =
+            String(params.warningMessage || note || '').trim() ||
+            `Your ${targetType} was reported for "${report.reason}". Please follow AR Market BD Community Guidelines.`;
+          if (reportedUser) {
+            const existingWarnings = Array.isArray(reportedUser.moderation_warnings)
+              ? reportedUser.moderation_warnings
+              : [];
+            const nextWarnings = [
+              {
+                id: `warn_${crypto.randomUUID().slice(0, 8)}`,
+                reason: report.reason,
+                message: warnMsg,
+                report_id: report.id,
+                admin_id: adminId,
+                created_at: now,
+              },
+              ...existingWarnings,
+            ];
+            await db.updateUser(reportedUser.id, { moderation_warnings: nextWarnings });
+            await db.addUserNotification(
+              reportedUser.id,
+              warnMsg,
+              'warning',
+              'Community Guidelines Warning'
+            );
+            resultMessage = `Official warning sent to ${reportedUser.name}.`;
+          } else {
+            resultMessage = `Warning recorded for ${report.reported_name} (external/sample profile).`;
+          }
+          actionLabel = 'Sent Warning';
+          break;
+        }
+
+        case 'restrict_user': {
+          if (!reportedUser) {
+            const err: any = new Error('Target user account record could not be found to apply restriction.');
+            err.statusCode = 404;
+            throw err;
+          }
+          if (reportedUser.role === 'admin') {
+            const err: any = new Error('Admin accounts cannot be restricted.');
+            err.statusCode = 400;
+            throw err;
+          }
+          const reasonText = note || `Restricted due to Market Feed report: ${report.reason}`;
+          await db.updateUser(reportedUser.id, {
+            feed_restricted: true,
+            feed_restriction_reason: reasonText,
+          });
+          await db.addUserNotification(
+            reportedUser.id,
+            `Your account has been restricted from creating Market Feed posts and comments. Reason: ${reasonText}`,
+            'warning',
+            'Market Feed Posting Restricted'
+          );
+          await broadcastUserStatus(reportedUser.id);
+          actionLabel = 'Restricted User (Feed Only)';
+          resultMessage = `${reportedUser.name} is now restricted from creating Market Feed posts and comments.`;
+          break;
+        }
+
+        case 'suspend_user': {
+          if (!reportedUser) {
+            const err: any = new Error('Target user account record could not be found to suspend.');
+            err.statusCode = 404;
+            throw err;
+          }
+          if (reportedUser.role === 'admin') {
+            const err: any = new Error('Admin accounts cannot be suspended.');
+            err.statusCode = 400;
+            throw err;
+          }
+          const reasonText =
+            note || `Market Feed posting and commenting suspended due to report: ${report.reason}`;
+          await db.updateUser(reportedUser.id, {
+            is_suspended: true,
+            suspension_reason: reasonText,
+          });
+          await db.addUserNotification(
+            reportedUser.id,
+            `Your Market Feed access has been suspended. You cannot create new posts or comments, while login, shopping, orders, and dashboard access remain active. Reason: ${reasonText}`,
+            'warning',
+            'Market Feed Suspended'
+          );
+          await broadcastUserStatus(reportedUser.id);
+          actionLabel = 'Suspended User (Feed Only)';
+          resultMessage = `${reportedUser.name} is now suspended from creating Market Feed posts and comments.`;
+          break;
+        }
+
+        case 'unsuspend_user': {
+          if (!reportedUser) {
+            const err: any = new Error('Target user account record could not be found to unsuspend.');
+            err.statusCode = 404;
+            throw err;
+          }
+          await db.updateUser(reportedUser.id, {
+            is_suspended: false,
+            suspension_reason: '',
+          });
+          await db.addUserNotification(
+            reportedUser.id,
+            'Your Market Feed suspension has been lifted by Admin. You can now create posts and comments again.',
+            'success',
+            'Market Feed Unsuspended'
+          );
+          await broadcastUserStatus(reportedUser.id);
+          actionLabel = 'Unsuspended User';
+          resultMessage = `${reportedUser.name}'s Market Feed access has been restored.`;
+          break;
+        }
+
+        case 'ban_user': {
+          if (!reportedUser) {
+            const err: any = new Error('Target user account record could not be found to ban.');
+            err.statusCode = 404;
+            throw err;
+          }
+          if (reportedUser.role === 'admin') {
+            const err: any = new Error('Admin accounts cannot be banned.');
+            err.statusCode = 400;
+            throw err;
+          }
+          const reasonText = note || `Account banned due to severe policy violation: ${report.reason}`;
+          await db.updateUser(reportedUser.id, {
+            is_banned: true,
+            ban_reason: reasonText,
+            is_locked: true,
+            lock_reason: reasonText,
+          });
+          await db.addUserNotification(
+            reportedUser.id,
+            `Your account has been banned by Admin and your dashboard is locked. Reason: ${reasonText}`,
+            'error',
+            'Account Banned'
+          );
+          await broadcastUserStatus(reportedUser.id);
+          actionLabel = 'Banned User';
+          resultMessage = `${reportedUser.name}'s account has been banned and dashboard locked.`;
+          break;
+        }
+
+        case 'unban_user': {
+          if (!reportedUser) {
+            const err: any = new Error('Target user account record could not be found to unban.');
+            err.statusCode = 404;
+            throw err;
+          }
+          await db.updateUser(reportedUser.id, {
+            is_banned: false,
+            ban_reason: '',
+            is_locked: false,
+            lock_reason: '',
+            is_suspended: false,
+            suspension_reason: '',
+            feed_restricted: false,
+            feed_restriction_reason: '',
+          });
+          await db.addUserNotification(
+            reportedUser.id,
+            'Your account has been unbanned by Admin. Full dashboard and marketplace access is now restored.',
+            'success',
+            'Account Unbanned'
+          );
+          await broadcastUserStatus(reportedUser.id);
+          actionLabel = 'Unbanned User';
+          resultMessage = `${reportedUser.name}'s account has been unbanned and access restored.`;
+          break;
+        }
+
+        case 'dismiss_report': {
+          nextStatus = 'dismissed';
+          actionLabel = 'Dismissed Report';
+          resultMessage = 'Report dismissed.';
+          break;
+        }
+
+        case 'mark_resolved': {
+          nextStatus = 'resolved';
+          actionLabel = 'Marked as Resolved';
+          resultMessage = 'Report marked as resolved.';
+          break;
+        }
+
+        case 'escalate_report': {
+          nextStatus = 'escalated';
+          nextEscalationNote = note || 'Escalated to Higher Admin for review.';
+          actionLabel = 'Escalated Report';
+          resultMessage = 'Report escalated to Higher Admin.';
+          break;
+        }
+
+        default: {
+          const err: any = new Error('Unsupported moderation action.');
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
+      const updatedHistory = appendHistory(report.action_history, {
+        action: params.action,
+        label: actionLabel,
+        note: note || params.warningMessage || undefined,
+        admin_id: adminId,
+        admin_name: adminName,
+      });
+
+      await database
+        .prepare(
+          `UPDATE feed_reports
          SET status = ?,
              content_status = ?,
              last_action = ?,
@@ -1376,27 +1382,28 @@ export const marketFeedReportService = {
              action_history_json = ?,
              updated_at = ?
          WHERE id = ?`
-      )
-      .run(
-        nextStatus,
-        nextContentStatus,
-        actionLabel,
-        nextAdminNotes,
-        nextEscalationNote,
-        adminName,
-        now,
-        JSON.stringify(updatedHistory),
-        now,
-        report.id
-      );
+        )
+        .run(
+          nextStatus,
+          nextContentStatus,
+          actionLabel,
+          nextAdminNotes,
+          nextEscalationNote,
+          adminName,
+          now,
+          JSON.stringify(updatedHistory),
+          now,
+          report.id
+        );
 
-    const updatedReport = this.getReportById(report.id)!;
-    broadcastReportSseEvent('report:updated', {
-      report: updatedReport,
-      action: params.action,
-      moderationState: this.getPublicModerationState(),
+      const updatedReport = (await this.getReportById(report.id))!;
+      broadcastReportSseEvent('report:updated', {
+        report: updatedReport,
+        action: params.action,
+        moderationState: await this.getPublicModerationState(),
+      });
+
+      return { report: updatedReport, message: resultMessage };
     });
-
-    return { report: updatedReport, message: resultMessage };
   },
 };

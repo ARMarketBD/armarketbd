@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db, getAllReviews, User } from '../../app/Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import {
   LEVEL_PERMISSIONS,
   hasLevelPermission,
@@ -29,10 +29,10 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
   let adminUser: User;
   let productId: string;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     const oldCreatedAt = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
 
-    sellerUser = db.createUser({
+    sellerUser = await db.createUser({
       name: `Seller Owner ${unique}`,
       email: `lvl_seller_${unique}@example.com`,
       password_hash: 'hash',
@@ -49,10 +49,10 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
       two_factor_secret: null,
       two_factor_enabled: false,
     });
-    sellerUser = db.updateUser(sellerUser.id, { created_at: oldCreatedAt })!;
+    sellerUser = (await db.updateUser(sellerUser.id, { created_at: oldCreatedAt }))!;
     createdUserIds.push(sellerUser.id);
 
-    buyerUser = db.createUser({
+    buyerUser = await db.createUser({
       name: `Loyalty Buyer ${unique}`,
       email: `lvl_buyer_${unique}@example.com`,
       password_hash: 'hash',
@@ -68,7 +68,7 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
     });
     createdUserIds.push(buyerUser.id);
 
-    adminUser = db.createUser({
+    adminUser = await db.createUser({
       name: `Super Admin ${unique}`,
       email: `lvl_admin_${unique}@example.com`,
       password_hash: 'hash',
@@ -85,7 +85,7 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
     });
     createdUserIds.push(adminUser.id);
 
-    const product = db.createProduct({
+    const product = await db.createProduct({
       seller_id: sellerUser.id,
       seller_name: sellerUser.store_name,
       title: `Level Item ${unique}`,
@@ -100,30 +100,30 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
     createdProductIds.push(productId);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     for (const oid of createdOrderIds) {
-      sqlite.prepare('DELETE FROM orders WHERE id = ?').run(oid);
+      await database.prepare('DELETE FROM orders WHERE id = ?').run(oid);
     }
     for (const pid of createdProductIds) {
-      sqlite.prepare('DELETE FROM products WHERE id = ?').run(pid);
+      await database.prepare('DELETE FROM products WHERE id = ?').run(pid);
     }
     for (const uid of createdUserIds) {
-      sqlite.prepare('DELETE FROM user_level_states WHERE user_id = ?').run(uid);
-      sqlite.prepare('DELETE FROM level_history WHERE user_id = ?').run(uid);
-      sqlite.prepare('DELETE FROM users WHERE id = ?').run(uid);
+      await database.prepare('DELETE FROM user_level_states WHERE user_id = ?').run(uid);
+      await database.prepare('DELETE FROM level_history WHERE user_id = ?').run(uid);
+      await database.prepare('DELETE FROM users WHERE id = ?').run(uid);
     }
   });
 
-  it('initializes new accounts as Bronze – Not Qualified and upgrades automatically when thresholds are met', () => {
-    const initialSeller = evaluateUserLevel(sellerUser.id);
+  it('initializes new accounts as Bronze – Not Qualified and upgrades automatically when thresholds are met', async () => {
+    const initialSeller = await evaluateUserLevel(sellerUser.id);
     expect(initialSeller?.current_level).toBe('unqualified');
 
-    const initialCustomer = evaluateUserLevel(buyerUser.id);
+    const initialCustomer = await evaluateUserLevel(buyerUser.id);
     expect(initialCustomer?.current_level).toBe('unqualified');
 
     // Create 5 completed orders (each subtotal ৳600, shipping ৳100 => total_amount ৳700, product subtotal = ৳600)
     for (let i = 0; i < 5; i++) {
-      const ord = db.createOrder({
+      const ord = await db.createOrder({
         buyer_id: buyerUser.id,
         buyer_name: buyerUser.name,
         buyer_phone: '01700000000',
@@ -145,7 +145,7 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
     }
 
     // Also add 1 cancelled order — should NOT count toward completed orders or customer subtotal
-    const cancelledOrd = db.createOrder({
+    const cancelledOrd = await db.createOrder({
       buyer_id: buyerUser.id,
       buyer_name: buyerUser.name,
       buyer_phone: '01700000000',
@@ -178,26 +178,26 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
     expect(customerMetrics.completedOrders).toBe(5);
     expect(customerMetrics.totalPurchaseSubtotal).toBe(3000);
 
-    const upgradedSeller = evaluateUserLevel(sellerUser.id);
+    const upgradedSeller = await evaluateUserLevel(sellerUser.id);
     expect(upgradedSeller?.current_level).toBe('bronze');
 
-    const upgradedCustomer = evaluateUserLevel(buyerUser.id);
+    const upgradedCustomer = await evaluateUserLevel(buyerUser.id);
     expect(upgradedCustomer?.current_level).toBe('bronze');
 
-    const sellerProg = getSellerLevelProgress(sellerUser.id);
+    const sellerProg = await getSellerLevelProgress(sellerUser.id);
     expect(sellerProg?.current_level).toBe('bronze');
     expect(sellerProg?.kyc_verified).toBe(true);
 
-    const customerProg = getCustomerLevelProgress(buyerUser.id);
+    const customerProg = await getCustomerLevelProgress(buyerUser.id);
     expect(customerProg?.current_level).toBe('bronze');
     expect(customerProg?.requirements.totalPurchase.current).toBe(3000);
   });
 
-  it('enforces downgrade grace period and only downgrades after grace expires without recovery', () => {
-    const originalGrace = getLevelConfigs().seller.grace_period_days;
-    updateGracePeriodConfig('seller', 30);
+  it('enforces downgrade grace period and only downgrades after grace expires without recovery', async () => {
+    const originalGrace = (await getLevelConfigs()).seller.grace_period_days;
+    await updateGracePeriodConfig('seller', 30);
 
-    const c1 = db.createOrder({
+    const c1 = await db.createOrder({
       buyer_id: buyerUser.id,
       buyer_name: buyerUser.name,
       buyer_phone: '017',
@@ -206,7 +206,7 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
       total_amount: 600,
       status: 'cancelled',
     } as any);
-    const c2 = db.createOrder({
+    const c2 = await db.createOrder({
       buyer_id: buyerUser.id,
       buyer_name: buyerUser.name,
       buyer_phone: '017',
@@ -218,29 +218,29 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
     createdOrderIds.push(c1.id, c2.id);
 
     const now = Date.now();
-    const duringGrace = evaluateUserLevel(sellerUser.id, now);
+    const duringGrace = await evaluateUserLevel(sellerUser.id, now);
     expect(duringGrace?.current_level).toBe('bronze');
     expect(duringGrace?.eligible_level).toBe('unqualified');
     expect(duringGrace?.grace_expires_at).toBeTruthy();
 
-    const afterGrace = evaluateUserLevel(sellerUser.id, now + 31 * 24 * 60 * 60 * 1000);
+    const afterGrace = await evaluateUserLevel(sellerUser.id, now + 31 * 24 * 60 * 60 * 1000);
     expect(afterGrace?.current_level).toBe('unqualified');
 
-    updateGracePeriodConfig('seller', originalGrace);
+    await updateGracePeriodConfig('seller', originalGrace);
   });
 
-  it('requires mandatory reason for manual level change, logs history, and notifies user', () => {
-    expect(() =>
-      manualChangeUserLevel({
+  it('requires mandatory reason for manual level change, logs history, and notifies user', async () => {
+    await expect(async () =>
+      await manualChangeUserLevel({
         userId: sellerUser.id,
         roleScope: 'seller',
         newLevel: 'gold',
         reason: '   ',
         adminUser,
       })
-    ).toThrow(/required/i);
+    ).rejects.toThrow(/required/i);
 
-    const updated = manualChangeUserLevel({
+    const updated = await manualChangeUserLevel({
       userId: sellerUser.id,
       roleScope: 'seller',
       newLevel: 'silver',
@@ -250,7 +250,7 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
     expect(updated.current_level).toBe('silver');
     expect(updated.is_manual_override).toBe(true);
 
-    const history = getLevelHistory({ roleScope: 'seller', limit: 20 });
+    const history = await getLevelHistory({ roleScope: 'seller', limit: 20 });
     expect(
       history.some(
         (h) =>
@@ -261,25 +261,25 @@ describe('Seller & Customer Level Management System (Backend Engine & Privacy)',
       )
     ).toBe(true);
 
-    const refreshedSeller = db.findUserById(sellerUser.id);
+    const refreshedSeller = await db.findUserById(sellerUser.id);
     const notifs = refreshedSeller?.notifications || [];
     expect(notifs.some((n) => String(n.message || n.msg || '').includes('Silver Seller'))).toBe(true);
   });
 
-  it('strips KYC is_verified and Customer levels from public profile payloads while returning Seller Level 3D badge', () => {
-    const sellerPublic = buildPublicProfilePayload(sellerUser.id);
+  it('strips KYC is_verified and Customer levels from public profile payloads while returning Seller Level 3D badge', async () => {
+    const sellerPublic = await buildPublicProfilePayload(sellerUser.id);
     expect(sellerPublic).toBeTruthy();
     expect((sellerPublic?.profile as any).is_verified).toBeUndefined();
     expect(sellerPublic?.profile.seller_level).toBe('silver');
     expect(sellerPublic?.profile.seller_badge_url).toBe('/assets/badges/seller-silver.jfif');
 
-    const buyerPublic = buildPublicProfilePayload(buyerUser.id);
+    const buyerPublic = await buildPublicProfilePayload(buyerUser.id);
     expect(buyerPublic).toBeTruthy();
     expect((buyerPublic?.profile as any).is_verified).toBeUndefined();
     expect(buyerPublic?.profile.seller_level).toBeUndefined();
     expect(buyerPublic?.profile.seller_badge_url).toBeUndefined();
 
-    const publicMap = getPublicSellerLevelMap();
+    const publicMap = await getPublicSellerLevelMap();
     expect(publicMap.sellerLevels[sellerUser.id]?.level).toBe('silver');
     expect(publicMap.sellerLevels[buyerUser.id]).toBeUndefined();
   }, 15000);

@@ -52,7 +52,7 @@ function respond(handler: Handler): RequestHandler {
 function logged(action: string, handler: Handler): RequestHandler {
   return respond(async (req) => {
     const result = await handler(req);
-    db.recordActivityLog({
+    await db.recordActivityLog({
       action,
       category: 'system',
       actor_id: req.user?.id,
@@ -73,31 +73,31 @@ const startWork = () => {
 /** Mounted at /api/admin/courier. The manage-courier permission is checked in adminRoutes.ts. */
 export const adminCourierRouter = Router();
 
-adminCourierRouter.get('/settings', respond(() => ({ settings: getCourierSettingsMasked() })));
+adminCourierRouter.get('/settings', respond(async () => ({ settings: await getCourierSettingsMasked() })));
 adminCourierRouter.put(
   '/settings',
-  logged('Updated courier settings', (req) => ({ settings: saveCourierSettings(req.body || {}, req.user?.email || 'admin') }))
+  logged('Updated courier settings', async (req) => ({ settings: await saveCourierSettings(req.body || {}, req.user?.email || 'admin') }))
 );
 adminCourierRouter.post(
   '/settings/test',
-  respond(async () => ({ result: await testCourierConnection(), settings: getCourierSettingsMasked() }))
+  respond(async () => ({ result: await testCourierConnection(), settings: await getCourierSettingsMasked() }))
 );
 
-adminCourierRouter.get('/thanas', respond(() => ({ thanas: listThanaMatches(), areas: listCourierAreas() })));
+adminCourierRouter.get('/thanas', respond(async () => ({ thanas: await listThanaMatches(), areas: await listCourierAreas() })));
 adminCourierRouter.post(
   '/thanas/import',
-  logged('Imported courier thana list', (req) => {
-    const result = importCourierAreas(req.body?.text);
-    releaseThanaShipments();
+  logged('Imported courier thana list', async (req) => {
+    const result = await importCourierAreas(req.body?.text);
+    await releaseThanaShipments();
     startWork();
     return { result };
   })
 );
 adminCourierRouter.put(
   '/thanas/:id',
-  logged('Matched courier thana', (req) => {
-    saveThanaMatch(req.params.id, String(req.body?.district || ''), String(req.body?.thana || ''));
-    releaseThanaShipments();
+  logged('Matched courier thana', async (req) => {
+    await saveThanaMatch(req.params.id, String(req.body?.district || ''), String(req.body?.thana || ''));
+    await releaseThanaShipments();
     startWork();
     return {};
   })
@@ -106,31 +106,31 @@ adminCourierRouter.put(
 const MERCHANT_STATUSES = ['pending', 'registered', 'failed', 'needs_code'];
 adminCourierRouter.get(
   '/sellers',
-  respond((req) => {
+  respond(async (req) => {
     const status = String(req.query.status || '');
-    return listCourierMerchants(MERCHANT_STATUSES.includes(status) ? status : undefined);
+    return await listCourierMerchants(MERCHANT_STATUSES.includes(status) ? status : undefined);
   })
 );
 adminCourierRouter.put(
   '/sellers/:id/pickup',
-  logged('Updated seller pickup details', (req) => {
-    const pickup = savePickupDetails(req.params.id, req.body || {});
+  logged('Updated seller pickup details', async (req) => {
+    const pickup = await savePickupDetails(req.params.id, req.body || {});
     startWork();
     return { pickup };
   })
 );
 adminCourierRouter.put(
   '/sellers/:id/merchant-code',
-  logged('Set seller courier code', (req) => {
-    setSellerMerchantCode(req.params.id, req.body?.merchant_code);
+  logged('Set seller courier code', async (req) => {
+    await setSellerMerchantCode(req.params.id, req.body?.merchant_code);
     startWork();
     return {};
   })
 );
 adminCourierRouter.post(
   '/sellers/:id/retry',
-  logged('Retried seller courier registration', (req) => {
-    retrySellerRegistration(req.params.id);
+  logged('Retried seller courier registration', async (req) => {
+    await retrySellerRegistration(req.params.id);
     startWork();
     return {};
   })
@@ -138,8 +138,8 @@ adminCourierRouter.post(
 
 adminCourierRouter.get(
   '/shipments',
-  respond((req) =>
-    listShipments({
+  respond(async (req) =>
+    await listShipments({
       status: String(req.query.status || ''),
       search: String(req.query.search || '').trim(),
       page: Number(req.query.page),
@@ -149,23 +149,23 @@ adminCourierRouter.get(
 );
 adminCourierRouter.post(
   '/orders/:id/shipments',
-  logged('Sent order to courier', (req) => {
+  logged('Sent order to courier', async (req) => {
     const order = db.findOrderById(req.params.id);
     if (!order) throw new CourierSettingsError('Order not found.');
-    if (!getCourierSettingsMasked().is_enabled) throw new CourierSettingsError('Turn the courier on first.');
+    if (!(await getCourierSettingsMasked()).is_enabled) throw new CourierSettingsError('Turn the courier on first.');
     if (!['ready_for_shipment', 'ready_for_bangladesh_delivery', 'shipped'].includes(String(order.status))) {
       throw new CourierSettingsError('Only an order that is ready for delivery can be sent to the courier.');
     }
-    createOrderShipments(order.id);
+    await createOrderShipments(order.id);
     startWork();
     return {};
   })
 );
-const shipmentAction = (path: string, action: string, run: (req: Request) => void) =>
+const shipmentAction = (path: string, action: string, run: (req: Request) => void | Promise<void>) =>
   adminCourierRouter.post(
     `/shipments/:id/${path}`,
-    logged(action, (req) => {
-      run(req);
+    logged(action, async (req) => {
+      await run(req);
       startWork();
       return {};
     })
@@ -177,20 +177,20 @@ adminCourierRouter.post(
     return {};
   })
 );
-shipmentAction('retry', 'Retried courier shipment', (req) => retryShipment(req.params.id));
-shipmentAction('retry-cancel', 'Retried courier cancellation', (req) => retryShipmentCancellation(req.params.id));
-shipmentAction('tracking-number', 'Set courier tracking number', (req) => setTrackingNumber(req.params.id, req.body?.tracking_number));
-shipmentAction('review', 'Reviewed courier parcel', (req) =>
-  resolveShipmentReview(req.params.id, req.body || {}, req.user?.email || 'admin')
+shipmentAction('retry', 'Retried courier shipment', async (req) => await retryShipment(req.params.id));
+shipmentAction('retry-cancel', 'Retried courier cancellation', async (req) => await retryShipmentCancellation(req.params.id));
+shipmentAction('tracking-number', 'Set courier tracking number', async (req) => await setTrackingNumber(req.params.id, req.body?.tracking_number));
+shipmentAction('review', 'Reviewed courier parcel', async (req) =>
+  await resolveShipmentReview(req.params.id, req.body || {}, req.user?.email || 'admin')
 );
 
 /** Mounted at /api/seller/courier. A seller can only read and change their own details. */
 export const sellerCourierRouter = Router();
 
-sellerCourierRouter.get('/pickup', respond((req) => ({ pickup: getPickupDetails(req.user!.id) })));
+sellerCourierRouter.get('/pickup', respond(async (req) => ({ pickup: await getPickupDetails(req.user!.id) })));
 sellerCourierRouter.put('/pickup', (req: Request, res: Response, next: NextFunction) =>
-  respond(() => {
-    const pickup = savePickupDetails(req.user!.id, req.body || {});
+  respond(async () => {
+    const pickup = await savePickupDetails(req.user!.id, req.body || {});
     startWork();
     return { pickup };
   })(req, res, next)

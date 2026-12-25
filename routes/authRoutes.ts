@@ -31,13 +31,13 @@ import {
 export const authRouter = Router();
 
 // Helper to sanitize user object for client consumption (never return hashes or secrets)
-function sanitizeUser(rawUser: User) {
-  const user = hydrateUserEffectiveAccess(rawUser) || rawUser;
+async function sanitizeUser(rawUser: User) {
+  const user = await hydrateUserEffectiveAccess(rawUser) || rawUser;
   const isSuperProtected = isProtectedSuperAdminSubject(user);
   const staffRole = user.role === 'admin'
     ? isSuperProtected
-      ? getRoleById('role_super_admin')
-      : getRoleById(user.role_id)
+      ? await getRoleById('role_super_admin')
+      : await getRoleById(user.role_id)
     : null;
 
   let orderCount = 0;
@@ -135,7 +135,7 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
     }
 
     // Fail honestly BEFORE creating/retaining account if SMS gateway is unconfigured and Sandbox is off
-    const commCfg = getCommunicationRuntimeConfig();
+    const commCfg = await getCommunicationRuntimeConfig();
     if (!commCfg.sms_sandbox_mode && !commCfg.sms_enabled) {
       res.status(503).json({
         success: false,
@@ -147,7 +147,7 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
 
     // Uniqueness rule: Allow max 1 active Seller and 1 active Customer account per email and phone.
     // Pending unverified signups (account_active === false) can cleanly re-issue OTP on retry.
-    const existingEmailRole = db.findUserByEmailAndRole(email, targetRole);
+    const existingEmailRole = await db.findUserByEmailAndRole(email, targetRole);
     if (existingEmailRole && existingEmailRole.account_active !== false) {
       res.status(409).json({
         success: false,
@@ -156,7 +156,7 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const existingPhoneRole = db.findUserByPhoneAndRole(normalizedPhone, targetRole);
+    const existingPhoneRole = await db.findUserByPhoneAndRole(normalizedPhone, targetRole);
     if (existingPhoneRole && existingPhoneRole.account_active !== false) {
       res.status(409).json({
         success: false,
@@ -167,7 +167,7 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
 
     if (existingEmailRole && existingPhoneRole && existingEmailRole.id !== existingPhoneRole.id) {
       // Remove stale inactive conflict record belonging to different pair
-      db.deleteUser(existingPhoneRole.id);
+      await db.deleteUser(existingPhoneRole.id);
     }
 
     const salt = await bcrypt.genSalt(12);
@@ -181,7 +181,7 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
 
     if (reusablePending && reusablePending.account_active === false) {
       pendingUser =
-        db.updateUser(reusablePending.id, {
+        await db.updateUser(reusablePending.id, {
           name: name || store_name,
           email: String(email).trim().toLowerCase(),
           password_hash,
@@ -195,7 +195,7 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
           mobile_verified_at: null,
         }) || reusablePending;
     } else {
-      pendingUser = db.createUser({
+      pendingUser = await db.createUser({
         name: name || store_name,
         email,
         password_hash,
@@ -228,7 +228,7 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
 
     if (!otpResult.success) {
       if (createdFreshly) {
-        db.deleteUser(pendingUser.id);
+        await db.deleteUser(pendingUser.id);
       }
       res.status(otpResult.statusCode || 503).json({
         success: false,
@@ -274,7 +274,7 @@ const handleVerifyRegistrationOtp = async (req: Request, res: Response): Promise
       return;
     }
 
-    const verifyResult = otpService.verifyOtp({
+    const verifyResult = await otpService.verifyOtp({
       phone: String(phone),
       otp: String(otp),
       purpose: 'registration',
@@ -290,7 +290,7 @@ const handleVerifyRegistrationOtp = async (req: Request, res: Response): Promise
       return;
     }
 
-    let user = verifyResult.userId ? db.findUserById(verifyResult.userId) : undefined;
+    let user = verifyResult.userId ? await db.findUserById(verifyResult.userId) : undefined;
     if (!user && verifyResult.phoneNormalized) {
       user = findCandidatesByPhone(verifyResult.phoneNormalized).find((u) => u.account_active === false);
     }
@@ -305,7 +305,7 @@ const handleVerifyRegistrationOtp = async (req: Request, res: Response): Promise
 
     const nowIso = new Date().toISOString();
     const activatedUser =
-      db.updateUser(user.id, {
+      await db.updateUser(user.id, {
         mobile_verified: true,
         account_active: true,
         mobile_verified_at: nowIso,
@@ -314,14 +314,14 @@ const handleVerifyRegistrationOtp = async (req: Request, res: Response): Promise
 
     if (activatedUser.role === 'seller') {
       const storeOrName = activatedUser.store_name || activatedUser.name;
-      db.notifyAdmins(
+      await db.notifyAdmins(
         `New Seller Registration: ${storeOrName}`,
         `New verified merchant account registered: ${storeOrName} (${activatedUser.business_type || 'Retailer'}). Shop ID: ${activatedUser.shop_id || 'Pending'}.`,
         'verification',
         'manage-sellers'
       );
     } else if (activatedUser.role === 'buyer') {
-      db.notifyAdmins(
+      await db.notifyAdmins(
         `New Customer Account Created: ${activatedUser.name}`,
         `New verified customer account registered: ${activatedUser.name} (${activatedUser.email}). Customer ID: ${activatedUser.customer_id || 'Assigned'}.`,
         'alert',
@@ -345,7 +345,7 @@ const handleVerifyRegistrationOtp = async (req: Request, res: Response): Promise
     const refreshToken = tokenService.generateRefreshToken(tokenPayload);
     const refreshTokenHash = tokenService.hashToken(refreshToken);
 
-    const finalUser = db.updateUser(activatedUser.id, { refresh_token_hash: refreshTokenHash }) || activatedUser;
+    const finalUser = await db.updateUser(activatedUser.id, { refresh_token_hash: refreshTokenHash }) || activatedUser;
 
     res.cookie('access_token', accessToken, getCookieOptions(req, false));
     res.cookie('refresh_token', refreshToken, getCookieOptions(req, true));
@@ -353,7 +353,7 @@ const handleVerifyRegistrationOtp = async (req: Request, res: Response): Promise
     res.json({
       success: true,
       message: 'Mobile number verified and account activated!',
-      user: sanitizeUser(finalUser),
+      user: await sanitizeUser(finalUser),
     });
   } catch (err: any) {
     console.error('Verify registration OTP error:', err);
@@ -468,7 +468,7 @@ authRouter.post(
       let candidates: User[] = [];
       if (isEmail) {
         if (role) {
-          const u = db.findUserByEmailAndRole(normalizedEmail, role);
+          const u = await db.findUserByEmailAndRole(normalizedEmail, role);
           if (u) candidates.push(u);
         }
         if (candidates.length === 0) {
@@ -513,7 +513,7 @@ authRouter.post(
         return;
       }
 
-      user = hydrateUserEffectiveAccess(matchedUser) || matchedUser;
+      user = await hydrateUserEffectiveAccess(matchedUser) || matchedUser;
 
       // Block newly registered accounts that have not verified Mobile OTP yet (existing accounts have account_active !== false)
       if (!isProtectedSuperAdminSubject(user) && user.account_active === false) {
@@ -561,7 +561,7 @@ authRouter.post(
 
       // Store hashed refresh token in database
       const refreshTokenHash = tokenService.hashToken(refreshToken);
-      db.updateUser(user.id, { refresh_token_hash: refreshTokenHash });
+      await db.updateUser(user.id, { refresh_token_hash: refreshTokenHash });
 
       // Send tokens via HTTP-Only, Secure, SameSite=Strict cookies
       res.cookie('access_token', accessToken, getCookieOptions(req, false));
@@ -570,7 +570,7 @@ authRouter.post(
       res.json({
         success: true,
         message: 'Signed in successfully.',
-        user: sanitizeUser(user),
+        user: await sanitizeUser(user),
       });
     } catch (err: any) {
       console.error('Login error:', err);
@@ -602,7 +602,7 @@ authRouter.post(
         return;
       }
 
-      const user = db.findUserById(decoded.userId);
+      const user = await db.findUserById(decoded.userId);
       if (!user || !user.two_factor_secret) {
         res.status(401).json({ error: 'Invalid 2FA session.' });
         return;
@@ -622,7 +622,7 @@ authRouter.post(
       }
 
       // 2FA validated: allow banned/suspended employees into locked screen; block non-admin banned users
-      const hydratedUser = hydrateUserEffectiveAccess(user) || user;
+      const hydratedUser = await hydrateUserEffectiveAccess(user) || user;
       if (!isProtectedSuperAdminSubject(hydratedUser) && hydratedUser.role !== 'admin' && hydratedUser.is_banned) {
         res.status(403).json({
           error: hydratedUser.ban_reason || 'Your account has been permanently banned by Admin.',
@@ -643,7 +643,7 @@ authRouter.post(
       const refreshToken = tokenService.generateRefreshToken(tokenPayload);
 
       const refreshTokenHash = tokenService.hashToken(refreshToken);
-      db.updateUser(hydratedUser.id, { refresh_token_hash: refreshTokenHash });
+      await db.updateUser(hydratedUser.id, { refresh_token_hash: refreshTokenHash });
 
       res.cookie('access_token', accessToken, getCookieOptions(req, false));
       res.cookie('refresh_token', refreshToken, getCookieOptions(req, true));
@@ -651,7 +651,7 @@ authRouter.post(
       res.json({
         success: true,
         message: 'Two-factor verification successful.',
-        user: sanitizeUser(hydratedUser),
+        user: await sanitizeUser(hydratedUser),
       });
     } catch (err: any) {
       console.error('2FA login error:', err);
@@ -679,13 +679,13 @@ authRouter.post('/refresh', csrfProtection, async (req: Request, res: Response):
       return;
     }
 
-    const rawUser = db.findUserById(payload.userId);
+    const rawUser = await db.findUserById(payload.userId);
     if (!rawUser || !rawUser.refresh_token_hash) {
       res.status(401).json({ error: 'User session revoked.', code: 'SESSION_REVOKED' });
       return;
     }
 
-    const user = hydrateUserEffectiveAccess(rawUser) || rawUser;
+    const user = await hydrateUserEffectiveAccess(rawUser) || rawUser;
     if (!isProtectedSuperAdminSubject(user) && user.role !== 'admin' && user.is_banned) {
       res.status(403).json({
         error: user.ban_reason || 'Your account has been banned.',
@@ -708,7 +708,7 @@ authRouter.post('/refresh', csrfProtection, async (req: Request, res: Response):
     const tokenHash = tokenService.hashToken(refreshToken);
     if (tokenHash !== user.refresh_token_hash) {
       // Possible token reuse attack detected: revoke all sessions
-      db.updateUser(user.id, { refresh_token_hash: null });
+      await db.updateUser(user.id, { refresh_token_hash: null });
       res.clearCookie('access_token');
       res.clearCookie('refresh_token');
       res.status(401).json({ error: 'Invalid token detected. Please sign in again.', code: 'TOKEN_REUSE_DETECTED' });
@@ -726,14 +726,14 @@ authRouter.post('/refresh', csrfProtection, async (req: Request, res: Response):
     const newRefreshToken = tokenService.generateRefreshToken(tokenPayload);
     const newRefreshHash = tokenService.hashToken(newRefreshToken);
 
-    db.updateUser(user.id, { refresh_token_hash: newRefreshHash });
+    await db.updateUser(user.id, { refresh_token_hash: newRefreshHash });
 
     res.cookie('access_token', newAccessToken, getCookieOptions(req, false));
     res.cookie('refresh_token', newRefreshToken, getCookieOptions(req, true));
 
     res.json({
       success: true,
-      user: sanitizeUser(user),
+      user: await sanitizeUser(user),
     });
   } catch (err: any) {
     console.error('Refresh error:', err);
@@ -745,7 +745,7 @@ authRouter.post('/refresh', csrfProtection, async (req: Request, res: Response):
  * POST /api/auth/logout
  * Clears cookies and revokes refresh token hash in DB
  */
-authRouter.post('/logout', csrfProtection, (req: Request, res: Response): void => {
+authRouter.post('/logout', csrfProtection, async (req: Request, res: Response): Promise<void> => {
   const userIdsToRevoke = new Set<string>();
 
   const accessToken = req.cookies?.access_token;
@@ -761,7 +761,7 @@ authRouter.post('/logout', csrfProtection, (req: Request, res: Response): void =
   }
 
   for (const uid of userIdsToRevoke) {
-    db.updateUser(uid, { refresh_token_hash: null });
+    await db.updateUser(uid, { refresh_token_hash: null });
   }
 
   const cookieOpts = getCookieOptions(req);
@@ -793,7 +793,7 @@ authRouter.post('/verify-email', csrfProtection, async (req: Request, res: Respo
       return;
     }
 
-    const user = db.findUserByVerificationToken(token.trim());
+    const user = await db.findUserByVerificationToken(token.trim());
     if (!user) {
       res.status(400).json({ error: 'Invalid or expired verification token.' });
       return;
@@ -804,7 +804,7 @@ authRouter.post('/verify-email', csrfProtection, async (req: Request, res: Respo
       return;
     }
 
-    db.updateUser(user.id, {
+    await db.updateUser(user.id, {
       is_verified: true,
       verification_token: null,
       verification_token_expires: null,
@@ -840,7 +840,7 @@ authRouter.post(
         return;
       }
 
-      const commCfg = getCommunicationRuntimeConfig();
+      const commCfg = await getCommunicationRuntimeConfig();
       if (!commCfg.sms_sandbox_mode && !commCfg.sms_enabled) {
         res.status(503).json({
           success: false,
@@ -912,7 +912,7 @@ authRouter.post(
         return;
       }
 
-      const verifyRes = otpService.verifyOtp({
+      const verifyRes = await otpService.verifyOtp({
         phone: String(phone),
         otp: String(otp),
         purpose: 'password_reset',
@@ -966,7 +966,7 @@ authRouter.post(
         return;
       }
 
-      const consumeRes = otpService.verifyAndConsumeResetToken({
+      const consumeRes = await otpService.verifyAndConsumeResetToken({
         phone: phone ? String(phone) : undefined,
         resetToken: String(resetToken || ''),
       });
@@ -981,7 +981,7 @@ authRouter.post(
 
       const targetUsers: User[] = [];
       if (consumeRes.userId) {
-        const u = db.findUserById(consumeRes.userId);
+        const u = await db.findUserById(consumeRes.userId);
         if (u) targetUsers.push(u);
       }
       if (consumeRes.phoneNormalized && targetUsers.length === 0) {
@@ -1009,7 +1009,7 @@ authRouter.post(
       const newPasswordHash = await bcrypt.hash(pw, salt);
 
       for (const u of targetUsers) {
-        db.updateUser(u.id, {
+        await db.updateUser(u.id, {
           password_hash: newPasswordHash,
           reset_token_hash: null,
           reset_token_expires: null,
@@ -1045,7 +1045,7 @@ authRouter.post(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const { email } = req.body;
-      const user = db.findUserByEmail(email);
+      const user = await db.findUserByEmail(email);
 
       // Always return a positive message to prevent user enumeration
       if (!user) {
@@ -1061,7 +1061,7 @@ authRouter.post(
       const resetTokenHash = tokenService.hashToken(rawResetToken);
       const resetExpires = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
-      db.updateUser(user.id, {
+      await db.updateUser(user.id, {
         reset_token_hash: resetTokenHash,
         reset_token_expires: resetExpires,
       });
@@ -1095,7 +1095,7 @@ authRouter.post(
       const { token, newPassword } = req.body;
       const tokenHash = tokenService.hashToken(token.trim());
 
-      const user = db.findUserByResetTokenHash(tokenHash);
+      const user = await db.findUserByResetTokenHash(tokenHash);
       if (!user) {
         res.status(400).json({ error: 'Invalid or expired password reset link.' });
         return;
@@ -1111,7 +1111,7 @@ authRouter.post(
       const newPasswordHash = await bcrypt.hash(newPassword, salt);
 
       // Update password and invalidate reset token & active refresh sessions
-      db.updateUser(user.id, {
+      await db.updateUser(user.id, {
         password_hash: newPasswordHash,
         reset_token_hash: null,
         reset_token_expires: null,
@@ -1138,9 +1138,9 @@ authRouter.post(
  * GET /api/auth/me
  * Protected route returning the current authenticated user's profile
  */
-authRouter.get('/me', authenticate, (req: Request, res: Response): void => {
+authRouter.get('/me', authenticate, async (req: Request, res: Response): Promise<void> => {
   res.json({
-    user: sanitizeUser(req.user!),
+    user: await sanitizeUser(req.user!),
   });
 });
 
@@ -1148,8 +1148,8 @@ authRouter.get('/me', authenticate, (req: Request, res: Response): void => {
  * GET /api/auth/status-stream
  * Real-time SSE stream notifying active sessions immediately on ban/unban or suspension changes
  */
-authRouter.get('/status-stream', authenticate, (req: Request, res: Response): void => {
-  const unsubscribe = subscribeUserStatusSseClient(req.user!.id, res);
+authRouter.get('/status-stream', authenticate, async (req: Request, res: Response): Promise<void> => {
+  const unsubscribe = await subscribeUserStatusSseClient(req.user!.id, res);
   req.on('close', () => {
     unsubscribe();
   });
@@ -1171,7 +1171,7 @@ authRouter.post('/2fa/generate', authenticate, csrfProtection, async (req: Reque
     });
 
     // Save temporary secret until confirmed with code
-    db.updateUser(user.id, {
+    await db.updateUser(user.id, {
       two_factor_temp_secret: secret.base32,
     });
 
@@ -1193,7 +1193,7 @@ authRouter.post('/2fa/generate', authenticate, csrfProtection, async (req: Reque
  * POST /api/auth/2fa/verify
  * Protected route: Confirms and enables 2FA using a TOTP verification code
  */
-authRouter.post('/2fa/verify', authenticate, csrfProtection, (req: Request, res: Response): void => {
+authRouter.post('/2fa/verify', authenticate, csrfProtection, async (req: Request, res: Response): Promise<void> => {
   try {
     const { code } = req.body;
     const user = req.user!;
@@ -1217,7 +1217,7 @@ authRouter.post('/2fa/verify', authenticate, csrfProtection, (req: Request, res:
     }
 
     // Enable 2FA permanently
-    db.updateUser(user.id, {
+    await db.updateUser(user.id, {
       two_factor_enabled: true,
       two_factor_secret: tempSecret,
       two_factor_temp_secret: null,
@@ -1254,7 +1254,7 @@ authRouter.post('/2fa/disable', authenticate, csrfProtection, async (req: Reques
       return;
     }
 
-    db.updateUser(user.id, {
+    await db.updateUser(user.id, {
       two_factor_enabled: false,
       two_factor_secret: null,
       two_factor_temp_secret: null,

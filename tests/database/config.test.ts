@@ -60,7 +60,7 @@ describe('database configuration', () => {
     });
     expect(config.connections.mysql).toEqual({
       driver: 'mysql', host: 'db.internal', port: 3307, database: 'market',
-      username: 'market_user', password: 'secret', ssl: true,
+      username: 'market_user', password: 'secret', ssl: true, sslVerify: true,
     });
   });
 

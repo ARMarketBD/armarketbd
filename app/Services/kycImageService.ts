@@ -3,7 +3,7 @@ import path from 'path';
 import { PRIVATE_STORAGE_DIR } from '../../config/paths';
 import crypto from 'crypto';
 import sharp from 'sharp';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, User, KycData } from '../Repositories/db';
 import { UPLOADS_BASE_DIR, ImageValidationError } from './imageOptimizationService';
 import { hasModuleActionPermission, isFullAdminSubject } from '../../src/utils/rbacCatalog';
@@ -195,9 +195,9 @@ export function extractKycDocIdFromUrl(url: string | undefined): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
-export function getKycDocumentById(docId: string): KycDocumentRecord | null {
+export async function getKycDocumentById(docId: string): Promise<KycDocumentRecord | null> {
   try {
-    const row = sqlite
+    const row = await database
       .prepare('SELECT * FROM kyc_documents WHERE id = ? LIMIT 1')
       .get(docId) as KycDocumentRecord | undefined;
     return row || null;
@@ -284,7 +284,7 @@ async function verifyVaultReadyOnDisk(sha256: string): Promise<{
   sizeBytes: number;
   thumbSizeBytes: number;
 } | null> {
-  const existing = sqlite
+  const existing = await database
     .prepare(
       `SELECT avif_path, webp_path, thumb_avif_path, thumb_webp_path, width, height, size_bytes, thumb_size_bytes
        FROM kyc_documents
@@ -468,11 +468,11 @@ async function convertAndVerifyPrivateVault(buffer: Buffer, sha256: string): Pro
 
 const docWaiters = new Map<string, Array<(doc: KycDocumentRecord | null) => void>>();
 
-function notifyDocWaiters(docId: string): void {
+async function notifyDocWaiters(docId: string): Promise<void> {
   const callbacks = docWaiters.get(docId);
   if (!callbacks || callbacks.length === 0) return;
   docWaiters.delete(docId);
-  const record = getKycDocumentById(docId);
+  const record = await getKycDocumentById(docId);
   for (const cb of callbacks) {
     try {
       cb(record);
@@ -486,20 +486,20 @@ export async function waitForKycDocumentReady(
   docId: string,
   timeoutMs = 15000
 ): Promise<KycDocumentRecord | null> {
-  const current = getKycDocumentById(docId);
+  const current = await getKycDocumentById(docId);
   if (!current || current.status === 'ready' || current.status === 'failed') {
     return current;
   }
 
   return new Promise<KycDocumentRecord | null>((resolve) => {
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       const list = docWaiters.get(docId);
       if (list) {
         const filtered = list.filter((fn) => fn !== onDone);
         if (filtered.length > 0) docWaiters.set(docId, filtered);
         else docWaiters.delete(docId);
       }
-      resolve(getKycDocumentById(docId));
+      resolve(await getKycDocumentById(docId).catch(() => null));
     }, timeoutMs);
 
     const onDone = (doc: KycDocumentRecord | null) => {
@@ -519,9 +519,11 @@ let kycDrainScheduled = false;
 function scheduleKycQueueDrain(): void {
   if (kycDrainScheduled || isKycWorkerRunning) return;
   kycDrainScheduled = true;
-  setImmediate(() => {
-    kycDrainScheduled = false;
-    void drainKycQueue();
+  database.afterCommit(() => {
+    setImmediate(() => {
+      kycDrainScheduled = false;
+      void drainKycQueue();
+    });
   });
 }
 
@@ -534,10 +536,10 @@ async function processSingleKycJob(job: {
   attempts: number;
 }): Promise<void> {
   const now = new Date().toISOString();
-  sqlite
+  await database
     .prepare(`UPDATE kyc_jobs SET status = 'processing', attempts = attempts + 1, updated_at = ? WHERE id = ?`)
     .run(now, job.id);
-  sqlite
+  await database
     .prepare(`UPDATE kyc_documents SET status = 'processing', updated_at = ? WHERE id = ?`)
     .run(now, job.doc_id);
 
@@ -551,7 +553,7 @@ async function processSingleKycJob(job: {
     const converted = await convertAndVerifyPrivateVault(tempBuffer, job.sha256);
     const doneAt = new Date().toISOString();
 
-    sqlite
+    await database
       .prepare(
         `UPDATE kyc_documents
          SET status = 'ready',
@@ -574,7 +576,7 @@ async function processSingleKycJob(job: {
         job.doc_id
       );
 
-    sqlite
+    await database
       .prepare(`UPDATE kyc_jobs SET status = 'completed', temp_path = '', error_message = NULL, updated_at = ? WHERE id = ?`)
       .run(doneAt, job.id);
 
@@ -584,11 +586,11 @@ async function processSingleKycJob(job: {
     const message = err?.message || 'KYC image conversion failed.';
     console.error(`[KycImageWorker] Failed job ${job.id} (${job.doc_id}):`, message);
 
-    sqlite
+    await database
       .prepare(`UPDATE kyc_jobs SET status = 'failed', temp_path = '', error_message = ?, updated_at = ? WHERE id = ?`)
       .run(message, errAt, job.id);
 
-    sqlite
+    await database
       .prepare(
         `UPDATE kyc_documents
          SET status = 'failed', avif_path = NULL, webp_path = NULL, thumb_avif_path = NULL, thumb_webp_path = NULL,
@@ -599,9 +601,9 @@ async function processSingleKycJob(job: {
   } finally {
     // Original temporary file MUST ALWAYS be removed regardless of success or failure
     await safeUnlink(job.temp_path);
-    sqlite.prepare(`UPDATE kyc_jobs SET temp_path = '' WHERE id = ?`).run(job.id);
-    if (succeeded || getKycDocumentById(job.doc_id)?.status === 'failed') {
-      notifyDocWaiters(job.doc_id);
+    await database.prepare(`UPDATE kyc_jobs SET temp_path = '' WHERE id = ?`).run(job.id);
+    if (succeeded || (await getKycDocumentById(job.doc_id))?.status === 'failed') {
+      await notifyDocWaiters(job.doc_id);
     }
   }
 }
@@ -612,7 +614,7 @@ export async function drainKycQueue(): Promise<void> {
 
   try {
     while (true) {
-      const nextJob = sqlite
+      const nextJob = await database
         .prepare(
           `SELECT id, doc_id, seller_id, sha256, temp_path, attempts
            FROM kyc_jobs
@@ -666,7 +668,7 @@ export async function enqueueKycDocumentUpload(opts: {
   // Deduplication check: if matching SHA-256 already has verified private outputs, reuse immediately!
   const reusable = await verifyVaultReadyOnDisk(validated.sha256);
   if (reusable) {
-    sqlite
+    await database
       .prepare(
         `INSERT INTO kyc_documents (
           id, seller_id, field_type, sha256, status,
@@ -712,7 +714,7 @@ export async function enqueueKycDocumentUpload(opts: {
   await fs.promises.writeFile(tempPath, opts.buffer);
 
   try {
-    sqlite
+    await database
       .prepare(
         `INSERT INTO kyc_documents (
           id, seller_id, field_type, sha256, status,
@@ -721,7 +723,7 @@ export async function enqueueKycDocumentUpload(opts: {
       )
       .run(docId, opts.sellerId, fieldType, validated.sha256, validated.width, validated.height, KYC_DEFAULT_QUALITY, now, now);
 
-    sqlite
+    await database
       .prepare(
         `INSERT INTO kyc_jobs (id, doc_id, seller_id, sha256, temp_path, status, attempts, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)`
@@ -768,7 +770,7 @@ export async function convertAndStorePrivateKycBuffer(opts: {
   const now = new Date().toISOString();
   const docId = `kycdoc_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
 
-  sqlite
+  await database
     .prepare(
       `INSERT INTO kyc_documents (
         id, seller_id, field_type, sha256, status,
@@ -795,7 +797,7 @@ export async function convertAndStorePrivateKycBuffer(opts: {
       now
     );
 
-  return getKycDocumentById(docId)!;
+  return (await getKycDocumentById(docId))!;
 }
 
 /**
@@ -815,7 +817,7 @@ export async function resolveSubmittedKycFieldValue(opts: {
 
   const docId = extractKycDocIdFromUrl(trimmed);
   if (docId) {
-    let doc = getKycDocumentById(docId);
+    let doc = await getKycDocumentById(docId);
     if (!doc) {
       throw new ImageValidationError('Referenced KYC document was not found. Please re-upload.', 400);
     }
@@ -932,7 +934,7 @@ export async function migrateLegacyKycImagesOnStartup(): Promise<{
     }
 
     if (userChanged) {
-      db.updateUserKycPaths(user.id, updates);
+      await db.updateUserKycPaths(user.id, updates);
       migratedUsers++;
     }
   }
@@ -993,7 +995,7 @@ async function migrateLegacyBufferToPrivateVault(
   const now = new Date().toISOString();
   const docId = `kycdoc_${Date.now()}_${crypto.randomBytes(6).toString('hex')}`;
 
-  sqlite
+  await database
     .prepare(
       `INSERT INTO kyc_documents (
         id, seller_id, field_type, sha256, status,
@@ -1020,46 +1022,46 @@ async function migrateLegacyBufferToPrivateVault(
       now
     );
 
-  return getKycDocumentById(docId)!;
+  return (await getKycDocumentById(docId))!;
 }
 
 /**
  * Starts the KYC background optimization worker, cleans up orphaned temp files,
  * and triggers non-blocking legacy KYC migration on server startup.
  */
-export function startKycBackgroundService(): void {
+export async function startKycBackgroundService(): Promise<void> {
   try {
     ensurePrivateDirs();
     const now = new Date().toISOString();
 
     // Recover any interrupted 'processing' jobs cleanly
-    const stuckJobs = sqlite
+    const stuckJobs = await database
       .prepare(`SELECT id, doc_id, temp_path FROM kyc_jobs WHERE status = 'processing'`)
       .all() as Array<{ id: string; doc_id: string; temp_path: string }>;
 
     for (const job of stuckJobs) {
       if (job.temp_path && fs.existsSync(job.temp_path)) {
-        sqlite.prepare(`UPDATE kyc_jobs SET status = 'pending', updated_at = ? WHERE id = ?`).run(now, job.id);
-        sqlite.prepare(`UPDATE kyc_documents SET status = 'pending', updated_at = ? WHERE id = ?`).run(now, job.doc_id);
+        await database.prepare(`UPDATE kyc_jobs SET status = 'pending', updated_at = ? WHERE id = ?`).run(now, job.id);
+        await database.prepare(`UPDATE kyc_documents SET status = 'pending', updated_at = ? WHERE id = ?`).run(now, job.doc_id);
       } else {
-        sqlite
+        await database
           .prepare(`UPDATE kyc_jobs SET status = 'failed', error_message = 'Interrupted before completion', updated_at = ? WHERE id = ?`)
           .run(now, job.id);
-        sqlite
+        await database
           .prepare(`UPDATE kyc_documents SET status = 'failed', error_message = 'Interrupted before completion', updated_at = ? WHERE id = ?`)
           .run(now, job.doc_id);
       }
     }
 
     // Clear any leftover temp_path values from completed/failed jobs
-    sqlite
+    await database
       .prepare(`UPDATE kyc_jobs SET temp_path = '' WHERE status IN ('completed', 'failed') AND temp_path != ''`)
       .run();
 
     // Sweep stale temporary upload files not referenced by any pending job
     const activeTempPaths = new Set(
       (
-        sqlite
+        await database
           .prepare(`SELECT temp_path FROM kyc_jobs WHERE status IN ('pending', 'processing') AND temp_path != ''`)
           .all() as Array<{ temp_path: string }>
       ).map((r) => path.resolve(r.temp_path))

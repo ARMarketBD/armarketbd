@@ -1,8 +1,9 @@
+import { forEachAsync } from '../../app/Support/asyncCollections';
 import http from 'node:http';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { tokenService } from '../../app/Services/tokenService';
 import { adminRouter } from '../../routes/adminRoutes';
@@ -16,8 +17,8 @@ describe('homepage banners API', () => {
   const tokens: Record<string, string> = {};
   const userIds: string[] = [];
 
-  const addUser = (key: string, fields: Record<string, unknown>) => {
-    const user = db.createUser({
+  const addUser = async (key: string, fields: Record<string, unknown>) => {
+    const user = await db.createUser({
       name: key,
       email: `banner_${key}_${Date.now()}@example.test`,
       password_hash: 'test-only-hash',
@@ -38,11 +39,13 @@ describe('homepage banners API', () => {
   };
   const publicBanners = async () => (await call('GET', '/api/homepage-banners')).body.banners;
 
+  let originalBanners: Array<Record<string, unknown>> = [];
+
   beforeAll(async () => {
-    initializeDatabase();
-    addUser('admin', { role: 'admin', admin_type: 'super_admin' });
-    addUser('viewer', { role: 'admin', admin_type: 'employee', permissions: ['module:social-footer:view'] });
-    addUser('buyer', { role: 'buyer' });
+    originalBanners = await database.prepare('SELECT * FROM homepage_banners').all();
+    await addUser('admin', { role: 'admin', admin_type: 'super_admin' });
+    await addUser('viewer', { role: 'admin', admin_type: 'employee', permissions: ['module:social-footer:view'] });
+    await addUser('buyer', { role: 'buyer' });
     const app = express();
     app.use(express.json(), cookieParser());
     app.use('/api/admin', adminRouter);
@@ -52,12 +55,17 @@ describe('homepage banners API', () => {
     base = `http://127.0.0.1:${(server.address() as any).port}`;
   });
   afterAll(async () => {
-    userIds.forEach((id) => db.deleteUser(id));
+    await forEachAsync(userIds, async (id) => await db.deleteUser(id));
     await new Promise((resolve) => server.close(resolve));
   });
-  beforeEach(() => {
-    sqlite.exec('DROP TABLE homepage_banners');
-    initializeDatabase();
+  beforeEach(async () => {
+    await database.exec('DELETE FROM homepage_banners');
+    for (const row of originalBanners) {
+      const columns = Object.keys(row);
+      await database
+        .prepare(`INSERT INTO homepage_banners (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`)
+        .run(...(Object.values(row) as any[]));
+    }
   });
 
   it('starts with the original banners', async () => {
@@ -69,7 +77,7 @@ describe('homepage banners API', () => {
 
   it('does not bring back deleted default banners after a restart', async () => {
     expect((await call('DELETE', '/api/admin/homepage-banners/main-1', 'admin')).status).toBe(200);
-    initializeDatabase();
+    await initializeDatabase();
     expect((await publicBanners()).main.map((b: any) => b.id)).toEqual(['main-2', 'main-3']);
   });
 

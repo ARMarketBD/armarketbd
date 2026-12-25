@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 
 export const HOMEPAGE_BANNER_KINDS = ['main', 'side', 'category'] as const;
 export type HomepageBannerKind = (typeof HOMEPAGE_BANNER_KINDS)[number];
@@ -112,19 +112,19 @@ function toColumns(input: Record<string, unknown>): Record<string, string | numb
   return columns;
 }
 
-function getBanner(id: string): HomepageBanner {
-  const row = sqlite.prepare('SELECT * FROM homepage_banners WHERE id = ?').get(id);
+async function getBanner(id: string): Promise<HomepageBanner> {
+  const row = await database.prepare('SELECT * FROM homepage_banners WHERE id = ?').get(id);
   if (!row) throw new HomepageBannerError('Banner not found.', 404);
   return toBanner(row);
 }
 
 export const homepageBannerService = {
-  list(options: { activeOnly?: boolean } = {}): Record<HomepageBannerKind, HomepageBanner[]> {
-    const rows = sqlite
+  async list(options: { activeOnly?: boolean } = {}): Promise<Record<HomepageBannerKind, HomepageBanner[]>> {
+    const rows = (await database
       .prepare(
         `SELECT * FROM homepage_banners ${options.activeOnly ? 'WHERE is_active = 1' : ''} ORDER BY created_at DESC, id ASC`
       )
-      .all()
+      .all())
       .map(toBanner);
     return {
       main: rows.filter((b) => b.kind === 'main'),
@@ -133,7 +133,7 @@ export const homepageBannerService = {
     };
   },
 
-  create(kind: unknown, input: Record<string, unknown>): HomepageBanner {
+  async create(kind: unknown, input: Record<string, unknown>): Promise<HomepageBanner> {
     if (!isHomepageBannerKind(kind)) throw new HomepageBannerError('Unknown banner type.');
     const now = new Date().toISOString();
     const columns: Record<string, string | number> = {
@@ -144,24 +144,24 @@ export const homepageBannerService = {
       updated_at: now,
     };
     const names = Object.keys(columns);
-    sqlite
+    await database
       .prepare(`INSERT INTO homepage_banners (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`)
       .run(...Object.values(columns));
-    return getBanner(String(columns.id));
+    return await getBanner(String(columns.id));
   },
 
-  update(id: string, input: Record<string, unknown>): HomepageBanner {
-    getBanner(id);
+  async update(id: string, input: Record<string, unknown>): Promise<HomepageBanner> {
+    await getBanner(id);
     const columns = { ...toColumns(input), updated_at: new Date().toISOString() };
-    sqlite
+    await database
       .prepare(`UPDATE homepage_banners SET ${Object.keys(columns).map((name) => `${name} = ?`).join(', ')} WHERE id = ?`)
       .run(...Object.values(columns), id);
-    return getBanner(id);
+    return await getBanner(id);
   },
 
-  delete(id: string): HomepageBanner {
-    const banner = getBanner(id);
-    sqlite.prepare('DELETE FROM homepage_banners WHERE id = ?').run(id);
+  async delete(id: string): Promise<HomepageBanner> {
+    const banner = await getBanner(id);
+    await database.prepare('DELETE FROM homepage_banners WHERE id = ?').run(id);
     return banner;
   },
 };

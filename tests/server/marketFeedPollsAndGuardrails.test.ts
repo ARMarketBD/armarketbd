@@ -3,7 +3,7 @@ import http from 'http';
 import cookieParser from 'cookie-parser';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db, User } from '../../app/Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { tokenService } from '../../app/Services/tokenService';
 import { userRouter } from '../../routes/userRoutes';
 import { marketplaceRouter } from '../../routes/marketplaceRoutes';
@@ -27,7 +27,7 @@ describe('Market Feed Polls, Mobile Number Blocking & Dynamic Own-Domain Link Va
   let baseUrl = '';
 
   beforeAll(async () => {
-    authorUser = db.createUser({
+    authorUser = await db.createUser({
       name: `Poll Author ${unique}`,
       email: `poll_author_${unique}@example.com`,
       password_hash: 'hash',
@@ -43,7 +43,7 @@ describe('Market Feed Polls, Mobile Number Blocking & Dynamic Own-Domain Link Va
       role: authorUser.role,
     });
 
-    voterUser = db.createUser({
+    voterUser = await db.createUser({
       name: `Poll Voter ${unique}`,
       email: `poll_voter_${unique}@example.com`,
       password_hash: 'hash',
@@ -79,19 +79,19 @@ describe('Market Feed Polls, Mobile Number Blocking & Dynamic Own-Domain Link Va
 
     for (const pId of createdPostIds) {
       try {
-        sqlite.prepare('DELETE FROM feed_poll_votes WHERE post_id = ?').run(pId);
+        await database.prepare('DELETE FROM feed_poll_votes WHERE post_id = ?').run(pId);
       } catch {}
       try {
-        sqlite.prepare('DELETE FROM feed_comments WHERE post_id = ?').run(pId);
+        await database.prepare('DELETE FROM feed_comments WHERE post_id = ?').run(pId);
       } catch {}
       try {
-        db.deleteFeedPost(pId);
+        await db.deleteFeedPost(pId);
       } catch {}
     }
 
     for (const uId of createdUserIds) {
       try {
-        sqlite.prepare('DELETE FROM users WHERE id = ?').run(uId);
+        await database.prepare('DELETE FROM users WHERE id = ?').run(uId);
       } catch {}
     }
   });

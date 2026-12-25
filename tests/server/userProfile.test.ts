@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db, User } from '../../app/Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { buildPublicProfilePayload } from '../../app/Services/profileService';
 
 describe('Facebook-Style User & Seller Profile Service', () => {
@@ -14,8 +14,8 @@ describe('Facebook-Style User & Seller Profile Service', () => {
   let sellerPostId: string;
   let buyerPostId: string;
 
-  beforeAll(() => {
-    sellerUser = db.createUser({
+  beforeAll(async () => {
+    sellerUser = await db.createUser({
       name: `Owner ${unique}`,
       email: `seller_prof_${unique}@example.com`,
       password_hash: 'hash',
@@ -34,7 +34,7 @@ describe('Facebook-Style User & Seller Profile Service', () => {
     createdUserIds.push(sellerUser.id);
 
     sellerPostId = `post_seller_${unique}`;
-    db.updateUser(sellerUser.id, {
+    await db.updateUser(sellerUser.id, {
       posts: [
         {
           id: sellerPostId,
@@ -54,7 +54,7 @@ describe('Facebook-Style User & Seller Profile Service', () => {
     });
     createdPostIds.push(sellerPostId, `post_seller_draft_${unique}`);
 
-    const activeProd = db.createProduct({
+    const activeProd = await db.createProduct({
       seller_id: sellerUser.id,
       seller_name: sellerUser.store_name,
       title: `Ceramic Vase ${unique}`,
@@ -68,7 +68,7 @@ describe('Facebook-Style User & Seller Profile Service', () => {
     });
     createdProductIds.push(activeProd.id);
 
-    const draftProd = db.createProduct({
+    const draftProd = await db.createProduct({
       seller_id: sellerUser.id,
       seller_name: sellerUser.store_name,
       title: `Draft Item ${unique}`,
@@ -81,7 +81,7 @@ describe('Facebook-Style User & Seller Profile Service', () => {
     });
     createdProductIds.push(draftProd.id);
 
-    buyerUser = db.createUser({
+    buyerUser = await db.createUser({
       name: `Buyer Member ${unique}`,
       email: `buyer_prof_${unique}@example.com`,
       password_hash: 'hash',
@@ -101,7 +101,7 @@ describe('Facebook-Style User & Seller Profile Service', () => {
     createdUserIds.push(buyerUser.id);
 
     buyerPostId = `post_buyer_${unique}`;
-    db.updateUser(buyerUser.id, {
+    await db.updateUser(buyerUser.id, {
       posts: [
         {
           id: buyerPostId,
@@ -114,26 +114,26 @@ describe('Facebook-Style User & Seller Profile Service', () => {
     createdPostIds.push(buyerPostId);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     for (const pId of createdProductIds) {
       try {
-        db.deleteProductAdmin(pId);
+        await db.deleteProductAdmin(pId);
       } catch {}
     }
     for (const postId of createdPostIds) {
       try {
-        db.deleteFeedPost(postId);
+        await db.deleteFeedPost(postId);
       } catch {}
     }
     for (const uId of createdUserIds) {
       try {
-        sqlite.prepare('DELETE FROM users WHERE id = ?').run(uId);
+        await database.prepare('DELETE FROM users WHERE id = ?').run(uId);
       } catch {}
     }
   });
 
-  it('computes real follower/following counts, published Market Feed posts, store products, and strips PII for sellers', () => {
-    const payload = buildPublicProfilePayload(sellerUser.id, {
+  it('computes real follower/following counts, published Market Feed posts, store products, and strips PII for sellers', async () => {
+    const payload = await buildPublicProfilePayload(sellerUser.id, {
       id: buyerUser.id,
       role: 'buyer',
     });
@@ -163,8 +163,8 @@ describe('Facebook-Style User & Seller Profile Service', () => {
     expect(payload!.stats.productsCount).toBe(1);
   });
 
-  it('supports buyer profiles with published posts, resolved following list, and zero store products', () => {
-    const payload = buildPublicProfilePayload(buyerUser.id, {
+  it('supports buyer profiles with published posts, resolved following list, and zero store products', async () => {
+    const payload = await buildPublicProfilePayload(buyerUser.id, {
       id: buyerUser.id,
       role: 'buyer',
     });

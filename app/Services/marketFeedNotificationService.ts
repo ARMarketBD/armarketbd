@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db } from '../Repositories/db';
 
 export type FeedNotificationEventType =
@@ -68,9 +68,9 @@ function mapRowToFeedNotification(row: any): FeedNotificationRecord {
   };
 }
 
-export function createFeedNotification(
+export async function createFeedNotification(
   input: CreateFeedNotificationInput
-): FeedNotificationRecord | null {
+): Promise<FeedNotificationRecord | null> {
   const userId = String(input.userId || '').trim();
   if (!userId) return null;
 
@@ -83,7 +83,7 @@ export function createFeedNotification(
     return null;
   }
 
-  const targetUser = db.findUserById(userId);
+  const targetUser = await db.findUserById(userId);
   if (!targetUser || targetUser.is_banned) return null;
 
   const id = `fnotif_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
@@ -91,7 +91,7 @@ export function createFeedNotification(
   const idemKey = input.idempotencyKey ? String(input.idempotencyKey).trim() : null;
 
   try {
-    const info = sqlite
+    const info = await database
       .prepare(
         `INSERT OR IGNORE INTO feed_notifications (
           id, user_id, actor_id, actor_name, actor_avatar,
@@ -121,7 +121,7 @@ export function createFeedNotification(
       return null;
     }
 
-    const row = sqlite
+    const row = await database
       .prepare('SELECT * FROM feed_notifications WHERE id = ?')
       .get(id);
     return row ? mapRowToFeedNotification(row) : null;
@@ -131,10 +131,10 @@ export function createFeedNotification(
   }
 }
 
-export function getFeedUnreadCount(userId: string): number {
+export async function getFeedUnreadCount(userId: string): Promise<number> {
   if (!userId) return 0;
   try {
-    const row = sqlite
+    const row = await database
       .prepare('SELECT COUNT(*) as cnt FROM feed_notifications WHERE user_id = ? AND is_read = 0')
       .get(userId) as { cnt?: number } | undefined;
     return Number(row?.cnt || 0);
@@ -143,15 +143,15 @@ export function getFeedUnreadCount(userId: string): number {
   }
 }
 
-export function listFeedNotifications(
+export async function listFeedNotifications(
   userId: string,
   options?: { limit?: number; cursor?: string | null; unreadOnly?: boolean }
-): {
+): Promise<{
   notifications: FeedNotificationRecord[];
   unreadCount: number;
   nextCursor: string | null;
   hasMore: boolean;
-} {
+}> {
   if (!userId) {
     return { notifications: [], unreadCount: 0, nextCursor: null, hasMore: false };
   }
@@ -176,7 +176,7 @@ export function listFeedNotifications(
       }
     }
 
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT * FROM feed_notifications
          ${where}
@@ -192,7 +192,7 @@ export function listFeedNotifications(
 
     return {
       notifications: sliced.map(mapRowToFeedNotification),
-      unreadCount: getFeedUnreadCount(userId),
+      unreadCount: await getFeedUnreadCount(userId),
       nextCursor,
       hasMore,
     };
@@ -202,10 +202,10 @@ export function listFeedNotifications(
   }
 }
 
-export function markFeedNotificationRead(userId: string, notificationId: string): boolean {
+export async function markFeedNotificationRead(userId: string, notificationId: string): Promise<boolean> {
   if (!userId || !notificationId) return false;
   try {
-    const info = sqlite
+    const info = await database
       .prepare('UPDATE feed_notifications SET is_read = 1 WHERE id = ? AND user_id = ?')
       .run(notificationId, userId);
     return Number(info.changes || 0) > 0;
@@ -214,10 +214,10 @@ export function markFeedNotificationRead(userId: string, notificationId: string)
   }
 }
 
-export function markAllFeedNotificationsRead(userId: string): number {
+export async function markAllFeedNotificationsRead(userId: string): Promise<number> {
   if (!userId) return 0;
   try {
-    const info = sqlite
+    const info = await database
       .prepare('UPDATE feed_notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0')
       .run(userId);
     return Number(info.changes || 0);
@@ -231,20 +231,20 @@ export function markAllFeedNotificationsRead(userId: string): number {
  * locks future voting, updates users.posts + feed_posts, and emits at most 1 creator alert
  * plus 1 voter alert per distinct non-creator voter using idempotency keys.
  */
-export function processExpiredPollsSweep(specificPostId?: string): number {
+export async function processExpiredPollsSweep(specificPostId?: string): Promise<number> {
   const nowIso = new Date().toISOString();
   let closedCount = 0;
 
   try {
     const rows = specificPostId
-      ? (sqlite
+      ? (await database
           .prepare(
             `SELECT id, author_id, poll_question, poll_ends_at, is_closed, status, moderation_status
              FROM feed_posts
              WHERE id = ? AND poll_question IS NOT NULL AND is_closed = 0 AND poll_ends_at IS NOT NULL AND poll_ends_at <= ?`
           )
           .all(specificPostId, nowIso) as any[])
-      : (sqlite
+      : (await database
           .prepare(
             `SELECT id, author_id, poll_question, poll_ends_at, is_closed, status, moderation_status
              FROM feed_posts
@@ -259,7 +259,7 @@ export function processExpiredPollsSweep(specificPostId?: string): number {
       const status = String(row.status || 'published').toLowerCase();
       const modStatus = String(row.moderation_status || 'published').toLowerCase();
 
-      const updateInfo = sqlite
+      const updateInfo = await database
         .prepare(
           `UPDATE feed_posts
            SET is_closed = 1, poll_closed_at = COALESCE(poll_closed_at, ?), updated_at = ?
@@ -275,19 +275,14 @@ export function processExpiredPollsSweep(specificPostId?: string): number {
       // Mirror closure state into user.posts JSON for backwards compatibility
       const found = db.findPostById(postId);
       if (found && found.user && Array.isArray(found.user.posts)) {
-        const updatedPosts = [...found.user.posts];
-        const target = updatedPosts[found.index];
-        if (target && target.poll) {
-          updatedPosts[found.index] = {
-            ...target,
-            poll: {
-              ...target.poll,
-              isClosed: true,
-              closedAt: nowIso,
-            },
-            updated_at: nowIso,
-          };
-          db.updateUser(found.user.id, { posts: updatedPosts });
+        if (found.user.posts[found.index]?.poll) {
+          await db.changeUserList(found.user.id, 'posts', (current) =>
+            current.map((post) =>
+              String(post.id) === String(postId) && post.poll
+                ? { ...post, poll: { ...post.poll, isClosed: true, closedAt: nowIso }, updated_at: nowIso }
+                : post
+            )
+          );
         }
       }
 
@@ -299,7 +294,7 @@ export function processExpiredPollsSweep(specificPostId?: string): number {
       const pollUrl = `/market-feed#post-${encodeURIComponent(postId)}`;
 
       // 1. Creator Notification (exactly once, even if creator also voted)
-      createFeedNotification({
+      await createFeedNotification({
         userId: authorId,
         actorId: authorId,
         eventType: 'poll_ended_creator',
@@ -313,7 +308,7 @@ export function processExpiredPollsSweep(specificPostId?: string): number {
       });
 
       // 2. Distinct Voter Notifications (excluding creator to prevent double notification)
-      const voterRows = sqlite
+      const voterRows = await database
         .prepare(
           `SELECT DISTINCT user_id FROM feed_poll_votes WHERE post_id = ? AND user_id != ?`
         )
@@ -322,7 +317,7 @@ export function processExpiredPollsSweep(specificPostId?: string): number {
       for (const voter of voterRows) {
         const voterId = String(voter.user_id || '').trim();
         if (!voterId || voterId === authorId) continue;
-        createFeedNotification({
+        await createFeedNotification({
           userId: voterId,
           actorId: authorId,
           eventType: 'poll_ended_voter',
@@ -345,14 +340,14 @@ export function processExpiredPollsSweep(specificPostId?: string): number {
 
 let pollSweepTimer: ReturnType<typeof setInterval> | null = null;
 
-export function startMarketFeedWorker(): void {
+export async function startMarketFeedWorker(): Promise<void> {
   if (pollSweepTimer) return;
   // Immediate initial sweep, then every 30s
   try {
-    processExpiredPollsSweep();
+    await processExpiredPollsSweep();
   } catch {}
   pollSweepTimer = setInterval(() => {
-    processExpiredPollsSweep();
+    processExpiredPollsSweep().catch((err) => console.error('Poll sweep failed:', err?.message));
   }, 30000);
 }
 

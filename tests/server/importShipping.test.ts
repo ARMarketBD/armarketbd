@@ -5,7 +5,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { PLATFORM_SETTINGS_FILE } from '../../config/paths';
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { sellerRouter } from '../../routes/sellerRoutes';
 import { adminRouter } from '../../routes/adminRoutes';
@@ -37,7 +37,7 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
   let buyerToken = '';
 
   beforeAll(async () => {
-    initializeDatabase();
+    await initializeDatabase();
 
     const settingsFile = PLATFORM_SETTINGS_FILE;
     if (fs.existsSync(settingsFile)) {
@@ -48,7 +48,7 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
     const existingAdmin = db.getAllUsers().find((u) => u.role === 'admin');
     let adminId = existingAdmin?.id || '';
     if (!existingAdmin) {
-      const createdAdmin = db.createUser({
+      const createdAdmin = await db.createUser({
         name: 'Import Test Admin',
         email: `${testPrefix}_admin@test.local`,
         phone: '01700000001',
@@ -72,7 +72,7 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
       role: 'admin',
     });
 
-    const createdSeller = db.createUser({
+    const createdSeller = await db.createUser({
       name: 'Global Import Hub',
       email: `${testPrefix}_seller@test.local`,
       phone: '01700000002',
@@ -98,7 +98,7 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
       role: 'seller',
     });
 
-    const createdBuyer = db.createUser({
+    const createdBuyer = await db.createUser({
       name: 'Test Importer Buyer',
       email: `${testPrefix}_buyer@test.local`,
       phone: '01712345678',
@@ -127,8 +127,8 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
     app.use(cookieParser());
     app.use('/api/seller', sellerRouter);
     app.use('/api/admin', adminRouter);
-    app.get('/api/delivery-settings', (_req, res) => {
-      res.json({ success: true, settings: getServerDeliverySettings() });
+    app.get('/api/delivery-settings', async (_req, res) => {
+      res.json({ success: true, settings: await getServerDeliverySettings() });
     });
     app.post('/api/checkout', handleCheckout);
 
@@ -146,17 +146,17 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
 
     for (const oid of createdOrderIds) {
       try {
-        sqlite.prepare('DELETE FROM orders WHERE id = ?').run(oid);
+        await database.prepare('DELETE FROM orders WHERE id = ?').run(oid);
       } catch {}
     }
     for (const pid of createdProductIds) {
       try {
-        sqlite.prepare('DELETE FROM products WHERE id = ?').run(pid);
+        await database.prepare('DELETE FROM products WHERE id = ?').run(pid);
       } catch {}
     }
     for (const uid of createdUserIds) {
       try {
-        sqlite.prepare('DELETE FROM users WHERE id = ?').run(uid);
+        await database.prepare('DELETE FROM users WHERE id = ?').run(uid);
       } catch {}
     }
 
@@ -413,10 +413,10 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
   });
 
   describe('2. SQLite Trigger Enforcement & Seller/Admin HTTP API Validation', () => {
-    it('enforces single-method SQLite CHECK triggers against raw DB writes', () => {
+    it('enforces single-method SQLite CHECK triggers against raw DB writes', async () => {
       const rawId = `${testPrefix}_trigger_test`;
-      expect(() =>
-        sqlite
+      await expect(async () =>
+        await database
           .prepare(
             `INSERT INTO products (
               id, seller_id, seller_name, title, category, vendor_type, price, stock, status,
@@ -424,7 +424,7 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'kg', 800, 1500)`
           )
           .run(rawId, importerSellerId, 'Global Import Hub', 'Bad Multi Method', 'Electronics', 'Importer', 1000, 10, 'active')
-      ).toThrow();
+      ).rejects.toThrow();
     });
 
     it('allows Importer Seller to create Per Carton product via POST /api/seller/products and rejects conflicting rate fields', async () => {
@@ -523,7 +523,7 @@ describe('Import Product & Smart Shipping Management System (Backend + Calculati
   describe('3. Authoritative Checkout Anti-Tampering, Validation & Immutable Order Snapshots', () => {
     it('recalculates tampered totals, blocks partial cartons / sub-MOQ / disabled shipping, and preserves immutable snapshots', async () => {
       // Create an Air=KG, Sea=Fixed importer product in DB
-      const prod = db.createProduct({
+      const prod = await db.createProduct({
         seller_id: importerSellerId,
         seller_name: 'Global Import Hub',
         title: 'Air/Sea Snapshot Coffee Machine',

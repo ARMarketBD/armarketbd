@@ -3,8 +3,8 @@ import crypto from 'crypto';
 import path from 'path';
 import { DATA_DIR } from '../../config/paths';
 import bcrypt from 'bcryptjs';
-import { drizzleDb, sqlite, initializeDatabase, parseUserRow, parseProductRow, parseOrderRow, parseCouponRow } from '../../database/drizzle';
-import * as schema from '../Models/schema';
+import { drizzleDb, database, activeSchema as schema, parseUserRow, parseProductRow, parseOrderRow, parseCouponRow } from '../../database/drizzle';
+import { RowWriter, withAtomicMethods } from './rowWriter';
 import {
   CommissionFreeDurationUnit,
   computeCommissionFreeWindow,
@@ -501,7 +501,17 @@ let tickets: Ticket[] = [];
 let sellerWithdrawals: SellerWithdrawal[] = [];
 let commissionSettings: any = null;
 
-function saveCommissionToDisk() {
+/** The JSON copies are a recovery aid; the database stays the source of truth. */
+function writeSnapshot(file: string, records: unknown): void {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(records, null, 2), 'utf-8');
+  } catch (err) {
+    console.error(`Could not write ${path.basename(file)}:`, err);
+  }
+}
+
+async function saveCommissionToDisk() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -509,7 +519,7 @@ function saveCommissionToDisk() {
     fs.writeFileSync(COMMISSION_FILE, JSON.stringify(commissionSettings, null, 2), 'utf-8');
 
     if (commissionSettings) {
-      sqlite.prepare(`
+      await database.prepare(`
         INSERT INTO commission_settings (
           id, platform_commission_enabled, category_commission_enabled, seller_commission_enabled,
           retailer_commission_percent, wholesaler_commission_percent, importer_commission_percent,
@@ -607,112 +617,108 @@ export function generateShopId(businessType?: string): string {
   return `${prefix}-${highestNum + 1}`;
 }
 
-function saveUsersToDisk() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf-8');
+const userRows = new RowWriter(`
+  INSERT INTO users (
+    id, name, email, password_hash, role, is_verified, verification_token, verification_token_expires,
+    reset_token_hash, reset_token_expires, refresh_token_hash, two_factor_secret, two_factor_temp_secret,
+    two_factor_enabled, seller_status, business_type, shop_id, customer_id, store_name, store_description,
+    phone, avatar, cover_photo, address, bio, is_locked, lock_reason,
+    is_suspended, suspension_reason, suspended_at, suspended_until, is_banned, ban_reason, banned_at, feed_restricted, feed_restriction_reason, moderation_warnings,
+    admin_type, designation, employee_id, role_id, permissions, individual_permissions_add, individual_permissions_revoke, session_version,
+    seller_commission_percent, seller_commission_active,
+    commission_free_start_at, commission_free_end_at, commission_free_duration_value, commission_free_duration_unit,
+    kyc_data, notifications, addresses, payment_methods,
+    tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist, cashback_balance, reward_points,
+    withdrawn_amount, mobile_verified, account_active, mobile_verified_at, created_at, updated_at
+  ) VALUES (
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?,
+    ?, ?, ?, ?,
+    ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?
+  )
+  ON CONFLICT(id) DO UPDATE SET
+    name = excluded.name,
+    email = excluded.email,
+    password_hash = excluded.password_hash,
+    role = excluded.role,
+    is_verified = excluded.is_verified,
+    verification_token = excluded.verification_token,
+    verification_token_expires = excluded.verification_token_expires,
+    reset_token_hash = excluded.reset_token_hash,
+    reset_token_expires = excluded.reset_token_expires,
+    refresh_token_hash = excluded.refresh_token_hash,
+    two_factor_secret = excluded.two_factor_secret,
+    two_factor_temp_secret = excluded.two_factor_temp_secret,
+    two_factor_enabled = excluded.two_factor_enabled,
+    seller_status = excluded.seller_status,
+    business_type = excluded.business_type,
+    shop_id = excluded.shop_id,
+    customer_id = excluded.customer_id,
+    store_name = excluded.store_name,
+    store_description = excluded.store_description,
+    phone = excluded.phone,
+    avatar = excluded.avatar,
+    cover_photo = excluded.cover_photo,
+    address = excluded.address,
+    bio = excluded.bio,
+    is_locked = excluded.is_locked,
+    lock_reason = excluded.lock_reason,
+    is_suspended = excluded.is_suspended,
+    suspension_reason = excluded.suspension_reason,
+    suspended_at = excluded.suspended_at,
+    suspended_until = excluded.suspended_until,
+    is_banned = excluded.is_banned,
+    ban_reason = excluded.ban_reason,
+    banned_at = excluded.banned_at,
+    feed_restricted = excluded.feed_restricted,
+    feed_restriction_reason = excluded.feed_restriction_reason,
+    moderation_warnings = excluded.moderation_warnings,
+    admin_type = excluded.admin_type,
+    designation = excluded.designation,
+    employee_id = excluded.employee_id,
+    role_id = excluded.role_id,
+    permissions = excluded.permissions,
+    individual_permissions_add = excluded.individual_permissions_add,
+    individual_permissions_revoke = excluded.individual_permissions_revoke,
+    session_version = excluded.session_version,
+    seller_commission_percent = excluded.seller_commission_percent,
+    seller_commission_active = excluded.seller_commission_active,
+    commission_free_start_at = excluded.commission_free_start_at,
+    commission_free_end_at = excluded.commission_free_end_at,
+    commission_free_duration_value = excluded.commission_free_duration_value,
+    commission_free_duration_unit = excluded.commission_free_duration_unit,
+    kyc_data = excluded.kyc_data,
+    notifications = excluded.notifications,
+    addresses = excluded.addresses,
+    payment_methods = excluded.payment_methods,
+    tickets = excluded.tickets,
+    following_sellers = excluded.following_sellers,
+    reviews = excluded.reviews,
+    joined_groups = excluded.joined_groups,
+    posts = excluded.posts,
+    cart = excluded.cart,
+    wishlist = excluded.wishlist,
+    cashback_balance = excluded.cashback_balance,
+    reward_points = excluded.reward_points,
+    withdrawn_amount = excluded.withdrawn_amount,
+    mobile_verified = excluded.mobile_verified,
+    account_active = excluded.account_active,
+    mobile_verified_at = excluded.mobile_verified_at,
+    updated_at = excluded.updated_at
+`);
 
-    const upsert = sqlite.prepare(`
-      INSERT INTO users (
-        id, name, email, password_hash, role, is_verified, verification_token, verification_token_expires,
-        reset_token_hash, reset_token_expires, refresh_token_hash, two_factor_secret, two_factor_temp_secret,
-        two_factor_enabled, seller_status, business_type, shop_id, customer_id, store_name, store_description,
-        phone, avatar, cover_photo, address, bio, is_locked, lock_reason,
-        is_suspended, suspension_reason, suspended_at, suspended_until, is_banned, ban_reason, banned_at, feed_restricted, feed_restriction_reason, moderation_warnings,
-        admin_type, designation, employee_id, role_id, permissions, individual_permissions_add, individual_permissions_revoke, session_version,
-        seller_commission_percent, seller_commission_active,
-        commission_free_start_at, commission_free_end_at, commission_free_duration_value, commission_free_duration_unit,
-        kyc_data, notifications, addresses, payment_methods,
-        tickets, following_sellers, reviews, joined_groups, posts, cart, wishlist, cashback_balance, reward_points,
-        withdrawn_amount, mobile_verified, account_active, mobile_verified_at, created_at, updated_at
-      ) VALUES (
-        ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?,
-        ?, ?, ?, ?,
-        ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?
-      )
-      ON CONFLICT(id) DO UPDATE SET
-        name = excluded.name,
-        email = excluded.email,
-        password_hash = excluded.password_hash,
-        role = excluded.role,
-        is_verified = excluded.is_verified,
-        verification_token = excluded.verification_token,
-        verification_token_expires = excluded.verification_token_expires,
-        reset_token_hash = excluded.reset_token_hash,
-        reset_token_expires = excluded.reset_token_expires,
-        refresh_token_hash = excluded.refresh_token_hash,
-        two_factor_secret = excluded.two_factor_secret,
-        two_factor_temp_secret = excluded.two_factor_temp_secret,
-        two_factor_enabled = excluded.two_factor_enabled,
-        seller_status = excluded.seller_status,
-        business_type = excluded.business_type,
-        shop_id = excluded.shop_id,
-        customer_id = excluded.customer_id,
-        store_name = excluded.store_name,
-        store_description = excluded.store_description,
-        phone = excluded.phone,
-        avatar = excluded.avatar,
-        cover_photo = excluded.cover_photo,
-        address = excluded.address,
-        bio = excluded.bio,
-        is_locked = excluded.is_locked,
-        lock_reason = excluded.lock_reason,
-        is_suspended = excluded.is_suspended,
-        suspension_reason = excluded.suspension_reason,
-        suspended_at = excluded.suspended_at,
-        suspended_until = excluded.suspended_until,
-        is_banned = excluded.is_banned,
-        ban_reason = excluded.ban_reason,
-        banned_at = excluded.banned_at,
-        feed_restricted = excluded.feed_restricted,
-        feed_restriction_reason = excluded.feed_restriction_reason,
-        moderation_warnings = excluded.moderation_warnings,
-        admin_type = excluded.admin_type,
-        designation = excluded.designation,
-        employee_id = excluded.employee_id,
-        role_id = excluded.role_id,
-        permissions = excluded.permissions,
-        individual_permissions_add = excluded.individual_permissions_add,
-        individual_permissions_revoke = excluded.individual_permissions_revoke,
-        session_version = excluded.session_version,
-        seller_commission_percent = excluded.seller_commission_percent,
-        seller_commission_active = excluded.seller_commission_active,
-        commission_free_start_at = excluded.commission_free_start_at,
-        commission_free_end_at = excluded.commission_free_end_at,
-        commission_free_duration_value = excluded.commission_free_duration_value,
-        commission_free_duration_unit = excluded.commission_free_duration_unit,
-        kyc_data = excluded.kyc_data,
-        notifications = excluded.notifications,
-        addresses = excluded.addresses,
-        payment_methods = excluded.payment_methods,
-        tickets = excluded.tickets,
-        following_sellers = excluded.following_sellers,
-        reviews = excluded.reviews,
-        joined_groups = excluded.joined_groups,
-        posts = excluded.posts,
-        cart = excluded.cart,
-        wishlist = excluded.wishlist,
-        cashback_balance = excluded.cashback_balance,
-        reward_points = excluded.reward_points,
-        withdrawn_amount = excluded.withdrawn_amount,
-        mobile_verified = excluded.mobile_verified,
-        account_active = excluded.account_active,
-        mobile_verified_at = excluded.mobile_verified_at,
-        updated_at = excluded.updated_at
-    `);
-
-    for (const u of users) {
-      upsert.run(
+async function saveUsersToDisk(): Promise<string[]> {
+  writeSnapshot(USERS_FILE, users);
+  return await userRows.save(() =>
+    users.map((u) => {
+      return { id: u.id, values: [
         u.id, u.name, u.email.toLowerCase(), u.password_hash, u.role, u.is_verified ? 1 : 0,
         u.verification_token || null, u.verification_token_expires || null,
         u.reset_token_hash || null, u.reset_token_expires || null,
@@ -755,105 +761,99 @@ function saveUsersToDisk() {
         u.account_active === undefined ? 1 : u.account_active ? 1 : 0,
         u.mobile_verified_at || null,
         u.created_at || new Date().toISOString(), u.updated_at || new Date().toISOString()
-      );
-    }
-  } catch (err) {
-    console.error('Error saving users to disk & SQLite:', err);
-  }
+      ] };
+    })
+  );
 }
 
-function saveProductsToDisk() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(products, null, 2), 'utf-8');
+const productRows = new RowWriter(`
+  INSERT INTO products (
+    id, seller_id, seller_name, title, description, price, old_price, category,
+    stock, status, image_url, image_urls, video_url, vendor_type, sku, brand, badge,
+    is_featured, special_offer_id, weight_kg, moq, country_source, import_cost_bdt,
+    origin_country, packaging_type, unit_weight, carton_weight, pieces_per_carton,
+    unit_cbm, carton_cbm, cbm_input_mode, dim_length_cm, dim_width_cm, dim_height_cm,
+    minimum_order_quantity, minimum_order_unit,
+    air_shipping_enabled, air_calculation_method, air_rate_per_kg, air_rate_per_cbm, air_fixed_cost,
+    sea_shipping_enabled, sea_calculation_method, sea_rate_per_kg, sea_rate_per_cbm, sea_fixed_cost,
+    supplier_location, meta_title, meta_keywords, meta_description, courier_status,
+    attributes_enabled, colors_json, sizes_json, views_count,
+    created_at, updated_at
+  ) VALUES (
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?,
+    ?, ?
+  )
+  ON CONFLICT(id) DO UPDATE SET
+    seller_id = excluded.seller_id,
+    seller_name = excluded.seller_name,
+    title = excluded.title,
+    description = excluded.description,
+    price = excluded.price,
+    old_price = excluded.old_price,
+    category = excluded.category,
+    stock = excluded.stock,
+    status = excluded.status,
+    image_url = excluded.image_url,
+    image_urls = excluded.image_urls,
+    video_url = excluded.video_url,
+    vendor_type = excluded.vendor_type,
+    sku = excluded.sku,
+    brand = excluded.brand,
+    badge = excluded.badge,
+    is_featured = excluded.is_featured,
+    special_offer_id = excluded.special_offer_id,
+    weight_kg = excluded.weight_kg,
+    moq = excluded.moq,
+    country_source = excluded.country_source,
+    import_cost_bdt = excluded.import_cost_bdt,
+    origin_country = excluded.origin_country,
+    packaging_type = excluded.packaging_type,
+    unit_weight = excluded.unit_weight,
+    carton_weight = excluded.carton_weight,
+    pieces_per_carton = excluded.pieces_per_carton,
+    unit_cbm = excluded.unit_cbm,
+    carton_cbm = excluded.carton_cbm,
+    cbm_input_mode = excluded.cbm_input_mode,
+    dim_length_cm = excluded.dim_length_cm,
+    dim_width_cm = excluded.dim_width_cm,
+    dim_height_cm = excluded.dim_height_cm,
+    minimum_order_quantity = excluded.minimum_order_quantity,
+    minimum_order_unit = excluded.minimum_order_unit,
+    air_shipping_enabled = excluded.air_shipping_enabled,
+    air_calculation_method = excluded.air_calculation_method,
+    air_rate_per_kg = excluded.air_rate_per_kg,
+    air_rate_per_cbm = excluded.air_rate_per_cbm,
+    air_fixed_cost = excluded.air_fixed_cost,
+    sea_shipping_enabled = excluded.sea_shipping_enabled,
+    sea_calculation_method = excluded.sea_calculation_method,
+    sea_rate_per_kg = excluded.sea_rate_per_kg,
+    sea_rate_per_cbm = excluded.sea_rate_per_cbm,
+    sea_fixed_cost = excluded.sea_fixed_cost,
+    supplier_location = excluded.supplier_location,
+    meta_title = excluded.meta_title,
+    meta_keywords = excluded.meta_keywords,
+    meta_description = excluded.meta_description,
+    courier_status = excluded.courier_status,
+    attributes_enabled = excluded.attributes_enabled,
+    colors_json = excluded.colors_json,
+    sizes_json = excluded.sizes_json,
+    views_count = MAX(products.views_count, excluded.views_count),
+    updated_at = excluded.updated_at
+`);
 
-    const upsert = sqlite.prepare(`
-      INSERT INTO products (
-        id, seller_id, seller_name, title, description, price, old_price, category,
-        stock, status, image_url, image_urls, video_url, vendor_type, sku, brand, badge,
-        is_featured, special_offer_id, weight_kg, moq, country_source, import_cost_bdt,
-        origin_country, packaging_type, unit_weight, carton_weight, pieces_per_carton,
-        unit_cbm, carton_cbm, cbm_input_mode, dim_length_cm, dim_width_cm, dim_height_cm,
-        minimum_order_quantity, minimum_order_unit,
-        air_shipping_enabled, air_calculation_method, air_rate_per_kg, air_rate_per_cbm, air_fixed_cost,
-        sea_shipping_enabled, sea_calculation_method, sea_rate_per_kg, sea_rate_per_cbm, sea_fixed_cost,
-        supplier_location, meta_title, meta_keywords, meta_description, courier_status,
-        attributes_enabled, colors_json, sizes_json, views_count,
-        created_at, updated_at
-      ) VALUES (
-        ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?,
-        ?, ?
-      )
-      ON CONFLICT(id) DO UPDATE SET
-        seller_id = excluded.seller_id,
-        seller_name = excluded.seller_name,
-        title = excluded.title,
-        description = excluded.description,
-        price = excluded.price,
-        old_price = excluded.old_price,
-        category = excluded.category,
-        stock = excluded.stock,
-        status = excluded.status,
-        image_url = excluded.image_url,
-        image_urls = excluded.image_urls,
-        video_url = excluded.video_url,
-        vendor_type = excluded.vendor_type,
-        sku = excluded.sku,
-        brand = excluded.brand,
-        badge = excluded.badge,
-        is_featured = excluded.is_featured,
-        special_offer_id = excluded.special_offer_id,
-        weight_kg = excluded.weight_kg,
-        moq = excluded.moq,
-        country_source = excluded.country_source,
-        import_cost_bdt = excluded.import_cost_bdt,
-        origin_country = excluded.origin_country,
-        packaging_type = excluded.packaging_type,
-        unit_weight = excluded.unit_weight,
-        carton_weight = excluded.carton_weight,
-        pieces_per_carton = excluded.pieces_per_carton,
-        unit_cbm = excluded.unit_cbm,
-        carton_cbm = excluded.carton_cbm,
-        cbm_input_mode = excluded.cbm_input_mode,
-        dim_length_cm = excluded.dim_length_cm,
-        dim_width_cm = excluded.dim_width_cm,
-        dim_height_cm = excluded.dim_height_cm,
-        minimum_order_quantity = excluded.minimum_order_quantity,
-        minimum_order_unit = excluded.minimum_order_unit,
-        air_shipping_enabled = excluded.air_shipping_enabled,
-        air_calculation_method = excluded.air_calculation_method,
-        air_rate_per_kg = excluded.air_rate_per_kg,
-        air_rate_per_cbm = excluded.air_rate_per_cbm,
-        air_fixed_cost = excluded.air_fixed_cost,
-        sea_shipping_enabled = excluded.sea_shipping_enabled,
-        sea_calculation_method = excluded.sea_calculation_method,
-        sea_rate_per_kg = excluded.sea_rate_per_kg,
-        sea_rate_per_cbm = excluded.sea_rate_per_cbm,
-        sea_fixed_cost = excluded.sea_fixed_cost,
-        supplier_location = excluded.supplier_location,
-        meta_title = excluded.meta_title,
-        meta_keywords = excluded.meta_keywords,
-        meta_description = excluded.meta_description,
-        courier_status = excluded.courier_status,
-        attributes_enabled = excluded.attributes_enabled,
-        colors_json = excluded.colors_json,
-        sizes_json = excluded.sizes_json,
-        views_count = MAX(products.views_count, excluded.views_count),
-        updated_at = excluded.updated_at
-    `);
-
-    for (const p of products) {
+async function saveProductsToDisk(): Promise<string[]> {
+  writeSnapshot(PRODUCTS_FILE, products);
+  return await productRows.save(() =>
+    products.map((p) => {
       const hasColors = Array.isArray(p.colors) && p.colors.length > 0;
       const hasSizes = Array.isArray(p.sizes) && p.sizes.length > 0;
       const attrsEnabled = Boolean(p.attributes_enabled) && (hasColors || hasSizes);
@@ -865,7 +865,7 @@ function saveProductsToDisk() {
         image_url: p.image_url,
         image_urls: p.image_urls,
       });
-      upsert.run(
+      return { id: p.id, values: [
         p.id, p.seller_id || '', p.seller_name || null, p.title || '', p.description || '',
         Number(p.price || 0), p.old_price ? Number(p.old_price) : null,
         p.category || 'General', Number(p.stock || 0), p.status || 'active',
@@ -906,11 +906,9 @@ function saveProductsToDisk() {
         attrsEnabled && hasSizes ? JSON.stringify(p.sizes) : null,
         Number(p.views_count || 0),
         p.created_at || new Date().toISOString(), p.updated_at || new Date().toISOString()
-      );
-    }
-  } catch (err) {
-    console.error('Error saving products to disk & SQLite:', err);
-  }
+      ] };
+    })
+  );
 }
 
 export class InventoryError extends Error {
@@ -952,29 +950,10 @@ export interface LowStockNotificationMeta {
   updated_at: string;
 }
 
-function runInImmediateTransaction<T>(fn: () => T): T {
-  if (sqlite.isTransaction) {
-    return fn();
-  }
-  sqlite.exec('BEGIN IMMEDIATE');
-  try {
-    const result = fn();
-    sqlite.exec('COMMIT');
-    return result;
-  } catch (err) {
-    try {
-      sqlite.exec('ROLLBACK');
-    } catch (_) {
-      // Ignore rollback errors if transaction already rolled back
-    }
-    throw err;
-  }
-}
-
-function getLowStockNotificationMap(): Map<string, LowStockNotificationMeta> {
+async function getLowStockNotificationMap(): Promise<Map<string, LowStockNotificationMeta>> {
   const map = new Map<string, LowStockNotificationMeta>();
   try {
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT product_id, seller_id, last_notified_stock, last_notified_at, last_notified_by, last_source, notification_count, updated_at
          FROM low_stock_notifications`
@@ -989,15 +968,15 @@ function getLowStockNotificationMap(): Map<string, LowStockNotificationMeta> {
   return map;
 }
 
-function clearLowStockNotificationLog(productId: string) {
+async function clearLowStockNotificationLog(productId: string) {
   try {
-    sqlite.prepare('DELETE FROM low_stock_notifications WHERE product_id = ?').run(productId);
+    await database.prepare('DELETE FROM low_stock_notifications WHERE product_id = ?').run(productId);
   } catch (err) {
     console.warn('low_stock_notifications delete notice:', err);
   }
 }
 
-function upsertLowStockNotificationLog(params: {
+async function upsertLowStockNotificationLog(params: {
   productId: string;
   sellerId: string;
   stock: number;
@@ -1006,12 +985,12 @@ function upsertLowStockNotificationLog(params: {
   nowIso: string;
 }) {
   try {
-    const existing = sqlite
+    const existing = await database
       .prepare('SELECT product_id, notification_count FROM low_stock_notifications WHERE product_id = ?')
       .get(params.productId) as { product_id: string; notification_count: number } | undefined;
 
     if (existing) {
-      sqlite
+      await database
         .prepare(
           `UPDATE low_stock_notifications
            SET seller_id = ?,
@@ -1034,7 +1013,7 @@ function upsertLowStockNotificationLog(params: {
           params.productId
         );
     } else {
-      sqlite
+      await database
         .prepare(
           `INSERT INTO low_stock_notifications (
             product_id, seller_id, last_notified_stock, last_notified_at,
@@ -1056,7 +1035,7 @@ function upsertLowStockNotificationLog(params: {
   }
 }
 
-function syncProductInventoryNotifications(
+async function syncProductInventoryNotifications(
   prod: Product,
   prevStock?: number,
   options?: {
@@ -1065,7 +1044,7 @@ function syncProductInventoryNotifications(
     adminName?: string;
     forceNotify?: boolean;
   }
-): { notified: boolean; cleared: boolean; meta?: LowStockNotificationMeta | null } {
+): Promise<{ notified: boolean; cleared: boolean; meta?: LowStockNotificationMeta | null }> {
   const source: 'auto' | 'admin_manual' = options?.source === 'admin_manual' ? 'admin_manual' : 'auto';
   const stock = getProductStockCount(prod);
   const seller = users.find((u) => u.id === prod.seller_id);
@@ -1073,14 +1052,14 @@ function syncProductInventoryNotifications(
 
   // Inactive drafts / archived items do not participate in live low-stock alerts
   if (prod.status === 'draft' || prod.status === 'archived') {
-    clearLowStockNotificationLog(prod.id);
+    await clearLowStockNotificationLog(prod.id);
     if (seller && Array.isArray(seller.notifications)) {
       const beforeLen = seller.notifications.length;
       seller.notifications = seller.notifications.filter(
         (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === prod.id)
       );
       if (seller.notifications.length !== beforeLen) {
-        saveUsersToDisk();
+        await saveUsersToDisk();
         return { notified: false, cleared: true, meta: null };
       }
     }
@@ -1089,14 +1068,14 @@ function syncProductInventoryNotifications(
 
   // Case 1: Stock > threshold (10) -> Immediately clear low-stock / out-of-stock notifications
   if (stock > LOW_STOCK_THRESHOLD) {
-    clearLowStockNotificationLog(prod.id);
+    await clearLowStockNotificationLog(prod.id);
     if (seller && Array.isArray(seller.notifications)) {
       const beforeLen = seller.notifications.length;
       seller.notifications = seller.notifications.filter(
         (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === prod.id)
       );
       if (seller.notifications.length !== beforeLen) {
-        saveUsersToDisk();
+        await saveUsersToDisk();
         return { notified: false, cleared: true, meta: null };
       }
     }
@@ -1107,7 +1086,7 @@ function syncProductInventoryNotifications(
   if (stock > 0 && stock <= LOW_STOCK_THRESHOLD) {
     if (!seller) {
       if (source === 'admin_manual' || prevStock === undefined || prevStock > LOW_STOCK_THRESHOLD || prevStock <= 0 || prevStock !== stock) {
-        upsertLowStockNotificationLog({
+        await upsertLowStockNotificationLog({
           productId: prod.id,
           sellerId: prod.seller_id,
           stock,
@@ -1116,7 +1095,7 @@ function syncProductInventoryNotifications(
           nowIso,
         });
       }
-      const meta = getLowStockNotificationMap().get(prod.id) || null;
+      const meta = (await getLowStockNotificationMap()).get(prod.id) || null;
       return { notified: true, cleared: false, meta };
     }
 
@@ -1145,9 +1124,9 @@ function syncProductInventoryNotifications(
       if (existingLow.product_title !== prod.title || existingLow.current_stock !== stock) {
         existingLow.product_title = prod.title;
         existingLow.current_stock = stock;
-        saveUsersToDisk();
+        await saveUsersToDisk();
       }
-      const meta = getLowStockNotificationMap().get(prod.id) || null;
+      const meta = (await getLowStockNotificationMap()).get(prod.id) || null;
       return { notified: false, cleared: false, meta };
     }
 
@@ -1180,8 +1159,8 @@ function syncProductInventoryNotifications(
       updated_at: nowIso,
     } as NotificationItem);
 
-    saveUsersToDisk();
-    upsertLowStockNotificationLog({
+    await saveUsersToDisk();
+    await upsertLowStockNotificationLog({
       productId: prod.id,
       sellerId: prod.seller_id,
       stock,
@@ -1189,12 +1168,12 @@ function syncProductInventoryNotifications(
       notifiedBy: options?.adminName || options?.adminId || (source === 'auto' ? 'system' : null),
       nowIso,
     });
-    const meta = getLowStockNotificationMap().get(prod.id) || null;
+    const meta = (await getLowStockNotificationMap()).get(prod.id) || null;
     return { notified: true, cleared: false, meta };
   }
 
   // Case 3: Out of Stock (stock <= 0)
-  clearLowStockNotificationLog(prod.id);
+  await clearLowStockNotificationLog(prod.id);
   if (seller) {
     if (!Array.isArray(seller.notifications)) seller.notifications = [];
     const existingOut = seller.notifications.find(
@@ -1225,7 +1204,7 @@ function syncProductInventoryNotifications(
         created_at: nowIso,
         updated_at: nowIso,
       } as NotificationItem);
-      saveUsersToDisk();
+      await saveUsersToDisk();
       return { notified: true, cleared: false, meta: null };
     }
   }
@@ -1244,104 +1223,100 @@ const ORDER_CALL_FIELDS = [
   'cancellation_reason',
 ] as const;
 
-function saveOrdersToDisk() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(ORDERS_FILE, JSON.stringify(orders, null, 2), 'utf-8');
+const orderRows = new RowWriter(`
+  INSERT INTO orders (
+    id, buyer_id, buyer_name, buyer_customer_id, buyer_phone, buyer_address, buyer_district, buyer_thana,
+    items, total_amount, total_product_price, total_import_shipping_cost, total_bd_delivery_charge, grand_total,
+    sale_amount, marketplace_commission_type, marketplace_commission_percent,
+    marketplace_commission_amount, commission_free_applied, cod_fee, cod_commission_amount, seller_earnings, is_cod,
+    payment_method, payment_gateway, is_advance_paid, requires_advance, advance_percent,
+    advance_amount, paid_amount, due_amount, payment_choice, sender_number, payment_sender_account,
+    sender_phone, transaction_id, trx_id, payment_status, payment_verified_at, payment_verified_by,
+    order_segment, coupon_code, coupon_discount, applied_discount, is_free_shipping, coupon_funded_by,
+    commission_rate, commission_amount, status, status_history, invoice_number, invoice_url,
+    delivery_partner, tracking_code, estimated_delivery, shipping_cost, shipping_address,
+    idempotency_key, courier_dispatch, call_state, created_at, updated_at
+  ) VALUES (
+    ?, ?, ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?
+  )
+  ON CONFLICT(id) DO UPDATE SET
+    buyer_id = excluded.buyer_id,
+    buyer_name = excluded.buyer_name,
+    buyer_customer_id = excluded.buyer_customer_id,
+    buyer_phone = excluded.buyer_phone,
+    buyer_address = excluded.buyer_address,
+    buyer_district = excluded.buyer_district,
+    buyer_thana = excluded.buyer_thana,
+    items = excluded.items,
+    total_amount = excluded.total_amount,
+    total_product_price = excluded.total_product_price,
+    total_import_shipping_cost = excluded.total_import_shipping_cost,
+    total_bd_delivery_charge = excluded.total_bd_delivery_charge,
+    grand_total = excluded.grand_total,
+    sale_amount = excluded.sale_amount,
+    marketplace_commission_type = excluded.marketplace_commission_type,
+    marketplace_commission_percent = excluded.marketplace_commission_percent,
+    marketplace_commission_amount = excluded.marketplace_commission_amount,
+    commission_free_applied = excluded.commission_free_applied,
+    cod_fee = excluded.cod_fee,
+    cod_commission_amount = excluded.cod_commission_amount,
+    seller_earnings = excluded.seller_earnings,
+    is_cod = excluded.is_cod,
+    payment_method = excluded.payment_method,
+    payment_gateway = excluded.payment_gateway,
+    is_advance_paid = excluded.is_advance_paid,
+    requires_advance = excluded.requires_advance,
+    advance_percent = excluded.advance_percent,
+    advance_amount = excluded.advance_amount,
+    paid_amount = excluded.paid_amount,
+    due_amount = excluded.due_amount,
+    payment_choice = excluded.payment_choice,
+    sender_number = excluded.sender_number,
+    payment_sender_account = excluded.payment_sender_account,
+    sender_phone = excluded.sender_phone,
+    transaction_id = excluded.transaction_id,
+    trx_id = excluded.trx_id,
+    payment_status = excluded.payment_status,
+    payment_verified_at = excluded.payment_verified_at,
+    payment_verified_by = excluded.payment_verified_by,
+    order_segment = excluded.order_segment,
+    coupon_code = excluded.coupon_code,
+    coupon_discount = excluded.coupon_discount,
+    applied_discount = excluded.applied_discount,
+    is_free_shipping = excluded.is_free_shipping,
+    coupon_funded_by = excluded.coupon_funded_by,
+    commission_rate = excluded.commission_rate,
+    commission_amount = excluded.commission_amount,
+    status = excluded.status,
+    status_history = excluded.status_history,
+    invoice_number = excluded.invoice_number,
+    invoice_url = excluded.invoice_url,
+    delivery_partner = excluded.delivery_partner,
+    tracking_code = excluded.tracking_code,
+    estimated_delivery = excluded.estimated_delivery,
+    shipping_cost = excluded.shipping_cost,
+    shipping_address = excluded.shipping_address,
+    idempotency_key = COALESCE(excluded.idempotency_key, orders.idempotency_key),
+    courier_dispatch = excluded.courier_dispatch,
+    call_state = excluded.call_state,
+    updated_at = excluded.updated_at
+`);
 
-    const upsert = sqlite.prepare(`
-      INSERT INTO orders (
-        id, buyer_id, buyer_name, buyer_customer_id, buyer_phone, buyer_address, buyer_district, buyer_thana,
-        items, total_amount, total_product_price, total_import_shipping_cost, total_bd_delivery_charge, grand_total,
-        sale_amount, marketplace_commission_type, marketplace_commission_percent,
-        marketplace_commission_amount, commission_free_applied, cod_fee, cod_commission_amount, seller_earnings, is_cod,
-        payment_method, payment_gateway, is_advance_paid, requires_advance, advance_percent,
-        advance_amount, paid_amount, due_amount, payment_choice, sender_number, payment_sender_account,
-        sender_phone, transaction_id, trx_id, payment_status, payment_verified_at, payment_verified_by,
-        order_segment, coupon_code, coupon_discount, applied_discount, is_free_shipping, coupon_funded_by,
-        commission_rate, commission_amount, status, status_history, invoice_number, invoice_url,
-        delivery_partner, tracking_code, estimated_delivery, shipping_cost, shipping_address,
-        idempotency_key, courier_dispatch, call_state, created_at, updated_at
-      ) VALUES (
-        ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?
-      )
-      ON CONFLICT(id) DO UPDATE SET
-        buyer_id = excluded.buyer_id,
-        buyer_name = excluded.buyer_name,
-        buyer_customer_id = excluded.buyer_customer_id,
-        buyer_phone = excluded.buyer_phone,
-        buyer_address = excluded.buyer_address,
-        buyer_district = excluded.buyer_district,
-        buyer_thana = excluded.buyer_thana,
-        items = excluded.items,
-        total_amount = excluded.total_amount,
-        total_product_price = excluded.total_product_price,
-        total_import_shipping_cost = excluded.total_import_shipping_cost,
-        total_bd_delivery_charge = excluded.total_bd_delivery_charge,
-        grand_total = excluded.grand_total,
-        sale_amount = excluded.sale_amount,
-        marketplace_commission_type = excluded.marketplace_commission_type,
-        marketplace_commission_percent = excluded.marketplace_commission_percent,
-        marketplace_commission_amount = excluded.marketplace_commission_amount,
-        commission_free_applied = excluded.commission_free_applied,
-        cod_fee = excluded.cod_fee,
-        cod_commission_amount = excluded.cod_commission_amount,
-        seller_earnings = excluded.seller_earnings,
-        is_cod = excluded.is_cod,
-        payment_method = excluded.payment_method,
-        payment_gateway = excluded.payment_gateway,
-        is_advance_paid = excluded.is_advance_paid,
-        requires_advance = excluded.requires_advance,
-        advance_percent = excluded.advance_percent,
-        advance_amount = excluded.advance_amount,
-        paid_amount = excluded.paid_amount,
-        due_amount = excluded.due_amount,
-        payment_choice = excluded.payment_choice,
-        sender_number = excluded.sender_number,
-        payment_sender_account = excluded.payment_sender_account,
-        sender_phone = excluded.sender_phone,
-        transaction_id = excluded.transaction_id,
-        trx_id = excluded.trx_id,
-        payment_status = excluded.payment_status,
-        payment_verified_at = excluded.payment_verified_at,
-        payment_verified_by = excluded.payment_verified_by,
-        order_segment = excluded.order_segment,
-        coupon_code = excluded.coupon_code,
-        coupon_discount = excluded.coupon_discount,
-        applied_discount = excluded.applied_discount,
-        is_free_shipping = excluded.is_free_shipping,
-        coupon_funded_by = excluded.coupon_funded_by,
-        commission_rate = excluded.commission_rate,
-        commission_amount = excluded.commission_amount,
-        status = excluded.status,
-        status_history = excluded.status_history,
-        invoice_number = excluded.invoice_number,
-        invoice_url = excluded.invoice_url,
-        delivery_partner = excluded.delivery_partner,
-        tracking_code = excluded.tracking_code,
-        estimated_delivery = excluded.estimated_delivery,
-        shipping_cost = excluded.shipping_cost,
-        shipping_address = excluded.shipping_address,
-        idempotency_key = COALESCE(excluded.idempotency_key, orders.idempotency_key),
-        courier_dispatch = excluded.courier_dispatch,
-        call_state = excluded.call_state,
-        updated_at = excluded.updated_at
-    `);
-
-    for (const o of orders) {
-      upsert.run(
+async function saveOrdersToDisk(): Promise<string[]> {
+  writeSnapshot(ORDERS_FILE, orders);
+  return await orderRows.save(() =>
+    orders.map((o) => {
+      return { id: o.id, values: [
         o.id, o.buyer_id, o.buyer_name || 'Customer', o.buyer_customer_id || null,
         o.buyer_phone || null, o.buyer_address || null, o.buyer_district || null, o.buyer_thana || null,
         JSON.stringify(o.items || []), Number(o.total_amount || 0),
@@ -1386,61 +1361,55 @@ function saveOrdersToDisk() {
         o.courier_dispatch ? JSON.stringify(o.courier_dispatch) : null,
         JSON.stringify(Object.fromEntries(ORDER_CALL_FIELDS.map((field) => [field, o[field]]))),
         o.created_at || new Date().toISOString(), o.updated_at || new Date().toISOString()
-      );
-    }
-  } catch (err) {
-    console.error('Error saving orders to disk & SQLite:', err);
-  }
+      ] };
+    })
+  );
 }
 
-function saveCouponsToDisk() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(COUPONS_FILE, JSON.stringify(coupons, null, 2), 'utf-8');
+const couponRows = new RowWriter(`
+  INSERT INTO coupons (
+    id, code, discount_type, value, first_order_only, giftable_system,
+    intention_strategy, funded_by, seller_type, category_restriction, min_purchase,
+    max_discount, total_usage_limit, per_user_limit, start_date, expiry_date,
+    popup_deadline_hours, promote_banner_popup, banner_image, status, times_used,
+    created_at, updated_at
+  ) VALUES (
+    ?, ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?, ?, ?, ?,
+    ?, ?
+  )
+  ON CONFLICT(id) DO UPDATE SET
+    code = excluded.code,
+    discount_type = excluded.discount_type,
+    value = excluded.value,
+    first_order_only = excluded.first_order_only,
+    giftable_system = excluded.giftable_system,
+    intention_strategy = excluded.intention_strategy,
+    funded_by = excluded.funded_by,
+    seller_type = excluded.seller_type,
+    category_restriction = excluded.category_restriction,
+    min_purchase = excluded.min_purchase,
+    max_discount = excluded.max_discount,
+    total_usage_limit = excluded.total_usage_limit,
+    per_user_limit = excluded.per_user_limit,
+    start_date = excluded.start_date,
+    expiry_date = excluded.expiry_date,
+    popup_deadline_hours = excluded.popup_deadline_hours,
+    promote_banner_popup = excluded.promote_banner_popup,
+    banner_image = excluded.banner_image,
+    status = excluded.status,
+    times_used = excluded.times_used,
+    updated_at = excluded.updated_at
+`);
 
-    const upsert = sqlite.prepare(`
-      INSERT INTO coupons (
-        id, code, discount_type, value, first_order_only, giftable_system,
-        intention_strategy, funded_by, seller_type, category_restriction, min_purchase,
-        max_discount, total_usage_limit, per_user_limit, start_date, expiry_date,
-        popup_deadline_hours, promote_banner_popup, banner_image, status, times_used,
-        created_at, updated_at
-      ) VALUES (
-        ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?
-      )
-      ON CONFLICT(id) DO UPDATE SET
-        code = excluded.code,
-        discount_type = excluded.discount_type,
-        value = excluded.value,
-        first_order_only = excluded.first_order_only,
-        giftable_system = excluded.giftable_system,
-        intention_strategy = excluded.intention_strategy,
-        funded_by = excluded.funded_by,
-        seller_type = excluded.seller_type,
-        category_restriction = excluded.category_restriction,
-        min_purchase = excluded.min_purchase,
-        max_discount = excluded.max_discount,
-        total_usage_limit = excluded.total_usage_limit,
-        per_user_limit = excluded.per_user_limit,
-        start_date = excluded.start_date,
-        expiry_date = excluded.expiry_date,
-        popup_deadline_hours = excluded.popup_deadline_hours,
-        promote_banner_popup = excluded.promote_banner_popup,
-        banner_image = excluded.banner_image,
-        status = excluded.status,
-        times_used = excluded.times_used,
-        updated_at = excluded.updated_at
-    `);
-
-    for (const c of coupons) {
+async function saveCouponsToDisk(): Promise<string[]> {
+  writeSnapshot(COUPONS_FILE, coupons);
+  return await couponRows.save(() =>
+    coupons.map((c) => {
       const isFirstOrder = Boolean(c.first_order_only || c.firstOrderOnly);
-      upsert.run(
+      return { id: c.id, values: [
         c.id,
         c.code.trim().toUpperCase(),
         c.discount_type || c.discountType || 'percentage',
@@ -1464,45 +1433,39 @@ function saveCouponsToDisk() {
         Number(c.times_used ?? c.timesUsed ?? 0),
         c.created_at || new Date().toISOString(),
         c.updated_at || new Date().toISOString()
-      );
-    }
-  } catch (err) {
-    console.error('Error saving coupons to disk & SQLite:', err);
-  }
+      ] };
+    })
+  );
 }
 
-function saveReviewsToDisk() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(REVIEWS_FILE, JSON.stringify(reviews, null, 2), 'utf-8');
+const reviewRows = new RowWriter(`
+  INSERT INTO reviews (
+    id, user_id, user_name, product_id, product_title, seller_id, order_id, rating, comment,
+    image_urls, status, seller_reply, seller_reply_at, admin_reply, admin_reply_at, created_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET
+    user_id = excluded.user_id,
+    user_name = excluded.user_name,
+    product_id = excluded.product_id,
+    product_title = excluded.product_title,
+    seller_id = excluded.seller_id,
+    order_id = excluded.order_id,
+    rating = excluded.rating,
+    comment = excluded.comment,
+    image_urls = excluded.image_urls,
+    status = excluded.status,
+    seller_reply = excluded.seller_reply,
+    seller_reply_at = excluded.seller_reply_at,
+    admin_reply = excluded.admin_reply,
+    admin_reply_at = excluded.admin_reply_at,
+    updated_at = excluded.updated_at
+`);
 
-    const upsert = sqlite.prepare(`
-      INSERT INTO reviews (
-        id, user_id, user_name, product_id, product_title, seller_id, order_id, rating, comment,
-        image_urls, status, seller_reply, seller_reply_at, admin_reply, admin_reply_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        user_id = excluded.user_id,
-        user_name = excluded.user_name,
-        product_id = excluded.product_id,
-        product_title = excluded.product_title,
-        seller_id = excluded.seller_id,
-        order_id = excluded.order_id,
-        rating = excluded.rating,
-        comment = excluded.comment,
-        image_urls = excluded.image_urls,
-        status = excluded.status,
-        seller_reply = excluded.seller_reply,
-        seller_reply_at = excluded.seller_reply_at,
-        admin_reply = excluded.admin_reply,
-        admin_reply_at = excluded.admin_reply_at,
-        updated_at = excluded.updated_at
-    `);
-
-    for (const r of reviews) {
-      upsert.run(
+async function saveReviewsToDisk(): Promise<string[]> {
+  writeSnapshot(REVIEWS_FILE, reviews);
+  return await reviewRows.save(() =>
+    reviews.map((r) => {
+      return { id: r.id, values: [
         r.id,
         r.user_id,
         r.user_name || null,
@@ -1520,38 +1483,32 @@ function saveReviewsToDisk() {
         r.admin_reply_at || null,
         r.created_at || new Date().toISOString(),
         r.updated_at || new Date().toISOString()
-      );
-    }
-  } catch (err) {
-    console.error('Error saving reviews to disk & SQLite:', err);
-  }
+      ] };
+    })
+  );
 }
 
-function saveTicketsToDisk() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(TICKETS_FILE, JSON.stringify(tickets, null, 2), 'utf-8');
+const ticketRows = new RowWriter(`
+  INSERT INTO tickets (
+    id, user_id, user_name, user_email, subject, category, message, attachment_url, status, created_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET
+    user_id = excluded.user_id,
+    user_name = excluded.user_name,
+    user_email = excluded.user_email,
+    subject = excluded.subject,
+    category = excluded.category,
+    message = excluded.message,
+    attachment_url = excluded.attachment_url,
+    status = excluded.status,
+    updated_at = excluded.updated_at
+`);
 
-    const upsert = sqlite.prepare(`
-      INSERT INTO tickets (
-        id, user_id, user_name, user_email, subject, category, message, attachment_url, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        user_id = excluded.user_id,
-        user_name = excluded.user_name,
-        user_email = excluded.user_email,
-        subject = excluded.subject,
-        category = excluded.category,
-        message = excluded.message,
-        attachment_url = excluded.attachment_url,
-        status = excluded.status,
-        updated_at = excluded.updated_at
-    `);
-
-    for (const t of tickets) {
-      upsert.run(
+async function saveTicketsToDisk(): Promise<string[]> {
+  writeSnapshot(TICKETS_FILE, tickets);
+  return await ticketRows.save(() =>
+    tickets.map((t) => {
+      return { id: t.id, values: [
         t.id,
         t.user_id,
         t.user_name,
@@ -1563,11 +1520,9 @@ function saveTicketsToDisk() {
         t.status,
         t.created_at,
         t.updated_at
-      );
-    }
-  } catch (err) {
-    console.error('Error saving tickets to disk & SQLite:', err);
-  }
+      ] };
+    })
+  );
 }
 
 function generateWithdrawalRequestCode(): string {
@@ -1583,31 +1538,27 @@ function generateWithdrawalRequestCode(): string {
   return `WR-${highestNum + 1}`;
 }
 
-function saveWithdrawalsToDisk() {
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    fs.writeFileSync(WITHDRAWALS_FILE, JSON.stringify(sellerWithdrawals, null, 2), 'utf-8');
+const withdrawalRows = new RowWriter(`
+  INSERT INTO seller_withdrawals (
+    id, request_code, seller_id, seller_name, shop_id, amount, status,
+    payment_method_id, payment_provider, account_type, account_number,
+    account_holder_name, bank_name, branch_name, routing_code,
+    note, admin_note, paid_at, processed_at, created_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET
+    request_code = COALESCE(excluded.request_code, seller_withdrawals.request_code),
+    status = excluded.status,
+    admin_note = excluded.admin_note,
+    paid_at = excluded.paid_at,
+    processed_at = excluded.processed_at,
+    updated_at = excluded.updated_at
+`);
 
-    const upsert = sqlite.prepare(`
-      INSERT INTO seller_withdrawals (
-        id, request_code, seller_id, seller_name, shop_id, amount, status,
-        payment_method_id, payment_provider, account_type, account_number,
-        account_holder_name, bank_name, branch_name, routing_code,
-        note, admin_note, paid_at, processed_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        request_code = COALESCE(excluded.request_code, seller_withdrawals.request_code),
-        status = excluded.status,
-        admin_note = excluded.admin_note,
-        paid_at = excluded.paid_at,
-        processed_at = excluded.processed_at,
-        updated_at = excluded.updated_at
-    `);
-
-    for (const w of sellerWithdrawals) {
-      upsert.run(
+async function saveWithdrawalsToDisk(): Promise<string[]> {
+  writeSnapshot(WITHDRAWALS_FILE, sellerWithdrawals);
+  return await withdrawalRows.save(() =>
+    sellerWithdrawals.map((w) => {
+      return { id: w.id, values: [
         w.id,
         w.request_code || null,
         w.seller_id,
@@ -1629,23 +1580,19 @@ function saveWithdrawalsToDisk() {
         w.processed_at || null,
         w.created_at,
         w.updated_at
-      );
-    }
-  } catch (err) {
-    console.error('Error saving seller withdrawals to disk & SQLite:', err);
-  }
+      ] };
+    })
+  );
 }
 
-function ensureStorage() {
+async function ensureStorage() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
 
-    initializeDatabase();
-
     // 1. Users Initialization (Dual-source recovery: SQLite + disk merge)
-    const dbUsers = sqlite.prepare('SELECT * FROM users').all().map(parseUserRow);
+    const dbUsers = (await database.prepare('SELECT * FROM users').all()).map(parseUserRow);
     const userMap = new Map<string, User>();
     for (const u of dbUsers) {
       if (u && u.id) userMap.set(u.id, u);
@@ -1741,10 +1688,10 @@ function ensureStorage() {
     }
 
     // Save updated users to both disk & SQLite
-    saveUsersToDisk();
+    await saveUsersToDisk();
 
     // 2. Products Initialization
-    const dbProducts = sqlite.prepare('SELECT * FROM products').all();
+    const dbProducts = await database.prepare('SELECT * FROM products').all();
     if (dbProducts && dbProducts.length > 0) {
       products = dbProducts.map(parseProductRow);
     } else if (fs.existsSync(PRODUCTS_FILE)) {
@@ -1795,7 +1742,7 @@ function ensureStorage() {
           updated_at: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
         },
       ];
-      saveProductsToDisk();
+      await saveProductsToDisk();
     }
 
     // Normalize existing product inventory states (stock <= 0 -> 'out_of_stock')
@@ -1804,14 +1751,14 @@ function ensureStorage() {
       if (normalizeProductInventoryState(p)) {
         productsNormalized = true;
       }
-      syncProductInventoryNotifications(p, getProductStockCount(p), { source: 'auto' });
+      await syncProductInventoryNotifications(p, getProductStockCount(p), { source: 'auto' });
     }
     if (productsNormalized) {
-      saveProductsToDisk();
+      await saveProductsToDisk();
     }
 
     // 4. Reviews Initialization (Dual-source recovery: SQLite + disk merge)
-    const dbReviews = sqlite.prepare('SELECT * FROM reviews').all();
+    const dbReviews = await database.prepare('SELECT * FROM reviews').all();
     const reviewMap = new Map<string, Review>();
     for (const r of dbReviews) {
       const review: Review = {
@@ -1854,7 +1801,7 @@ function ensureStorage() {
     reviews = Array.from(reviewMap.values());
 
     // 5. Tickets Initialization
-    const dbTickets = sqlite.prepare('SELECT * FROM tickets').all();
+    const dbTickets = await database.prepare('SELECT * FROM tickets').all();
     const ticketMap = new Map<string, Ticket>();
     for (const t of dbTickets) {
       ticketMap.set(t.id as string, t as unknown as Ticket);
@@ -1876,7 +1823,7 @@ function ensureStorage() {
     tickets = Array.from(ticketMap.values());
 
     // 3. Orders Initialization (Dual-source recovery: SQLite + disk merge)
-    const dbOrders = sqlite.prepare('SELECT * FROM orders').all().map(parseOrderRow);
+    const dbOrders = (await database.prepare('SELECT * FROM orders').all()).map(parseOrderRow);
     const orderMap = new Map<string, Order>();
     for (const o of dbOrders) {
       if (o && o.id) orderMap.set(o.id, o);
@@ -1932,7 +1879,8 @@ function ensureStorage() {
         const validIds = new Set(orders.map((o) => o.id));
         for (const oldId of orderMap.keys()) {
           if (!validIds.has(oldId)) {
-            sqlite.prepare('DELETE FROM orders WHERE id = ?').run(oldId);
+            await database.prepare('DELETE FROM orders WHERE id = ?').run(oldId);
+            orderRows.forget(oldId);
           }
         }
       } catch (cleanupErr) {
@@ -1977,7 +1925,7 @@ function ensureStorage() {
     });
 
     if (ordersDirty) {
-      saveOrdersToDisk();
+      await saveOrdersToDisk();
     }
 
     // Prune orphaned notifications that reference non-existent/deleted/test orders and sync read/unread flags
@@ -2019,11 +1967,11 @@ function ensureStorage() {
       }
     }
     if (userNotifsSanitized) {
-      saveUsersToDisk();
+      await saveUsersToDisk();
     }
 
     // 4. Commission Settings Initialization (Dual-source: SQLite + JSON)
-    const dbCommRow = sqlite.prepare("SELECT * FROM commission_settings WHERE id = 'singleton'").get() as any;
+    const dbCommRow = await database.prepare("SELECT * FROM commission_settings WHERE id = 'singleton'").get() as any;
     if (dbCommRow) {
       let parsedCats: any[] = [];
       let parsedSellers: any[] = [];
@@ -2065,7 +2013,7 @@ function ensureStorage() {
     }
 
     // 5. Coupons Initialization (Dual-source recovery: SQLite + disk merge)
-    const dbCoupons = sqlite.prepare('SELECT * FROM coupons').all().map(parseCouponRow);
+    const dbCoupons = (await database.prepare('SELECT * FROM coupons').all()).map(parseCouponRow);
     const couponMap = new Map<string, Coupon>();
     for (const c of dbCoupons) {
       if (c && c.id) couponMap.set(c.id, c);
@@ -2085,10 +2033,10 @@ function ensureStorage() {
       }
     }
     coupons = Array.from(couponMap.values());
-    saveCouponsToDisk();
+    await saveCouponsToDisk();
 
     // 6. Seller Withdrawals Initialization (Dual-source recovery: SQLite + disk merge)
-    const dbWithdrawals = sqlite.prepare('SELECT * FROM seller_withdrawals').all();
+    const dbWithdrawals = await database.prepare('SELECT * FROM seller_withdrawals').all();
     const withdrawalMap = new Map<string, SellerWithdrawal>();
     for (const w of dbWithdrawals) {
       withdrawalMap.set(w.id as string, {
@@ -2143,18 +2091,19 @@ function ensureStorage() {
           }
         }
       }
-      if (usersAdjusted) saveUsersToDisk();
+      if (usersAdjusted) await saveUsersToDisk();
     }
-    saveWithdrawalsToDisk();
+    await saveWithdrawalsToDisk();
   } catch (err) {
-    console.error('Error initializing data storage:', err);
+    // Running on with empty collections would look like lost data, so startup stops here.
+    throw new Error(`Could not load the stored data: ${(err as Error).message}`, { cause: err });
   }
 }
 
 // Initialize on module load
-ensureStorage();
+await ensureStorage();
 
-export function saveReview(review: Review) {
+export async function saveReview(review: Review) {
   const existingIdx = reviews.findIndex(
     (r) => r.id === review.id || (r.order_id === review.order_id && r.product_id === review.product_id)
   );
@@ -2171,7 +2120,7 @@ export function saveReview(review: Review) {
       status: review.status || 'published',
     });
   }
-  saveReviewsToDisk();
+  await saveReviewsToDisk();
 }
 
 export function getAllReviews(): Review[] {
@@ -2186,21 +2135,21 @@ export function findReviewById(id: string): Review | undefined {
   return reviews.find((r) => r.id === id);
 }
 
-export function updateReviewStatus(id: string, status: 'published' | 'unpublished'): Review | undefined {
+export async function updateReviewStatus(id: string, status: 'published' | 'unpublished'): Promise<Review | undefined> {
   const rev = reviews.find((r) => r.id === id);
   if (!rev) return undefined;
   rev.status = status;
   rev.updated_at = new Date().toISOString();
-  saveReviewsToDisk();
+  await saveReviewsToDisk();
   return rev;
 }
 
-export function addReviewReply(
+export async function addReviewReply(
   id: string,
   reply: string,
   role: 'admin' | 'seller',
   sellerId?: string
-): { success: boolean; review?: Review; error?: string } {
+): Promise<{ success: boolean; review?: Review; error?: string }> {
   const rev = reviews.find((r) => r.id === id);
   if (!rev) {
     return { success: false, error: 'Review not found.' };
@@ -2220,16 +2169,17 @@ export function addReviewReply(
   }
 
   rev.updated_at = now;
-  saveReviewsToDisk();
+  await saveReviewsToDisk();
   return { success: true, review: rev };
 }
 
-export function deleteReview(id: string): boolean {
+export async function deleteReview(id: string): Promise<boolean> {
   const idx = reviews.findIndex((r) => r.id === id);
   if (idx === -1) return false;
   reviews.splice(idx, 1);
   try {
-    sqlite.prepare('DELETE FROM reviews WHERE id = ?').run(id);
+    await database.prepare('DELETE FROM reviews WHERE id = ?').run(id);
+    reviewRows.forget(id);
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(REVIEWS_FILE, JSON.stringify(reviews, null, 2), 'utf-8');
   } catch (err) {
@@ -2250,10 +2200,10 @@ export function getReviewsBySellerId(sellerId: string): Review[] {
 }
 
 export interface OrderDeductionHooks {
-  onOrderConfirmed?: (orderId: string) => void;
-  onOrderCancelled?: (orderId: string, reason?: string) => void;
-  onOrderDelivered?: (orderId: string) => void;
-  onOrderStatusChanged?: (orderId: string, newStatus: string, prevStatus: string) => void;
+  onOrderConfirmed?: (orderId: string) => void | Promise<void>;
+  onOrderCancelled?: (orderId: string, reason?: string) => void | Promise<void>;
+  onOrderDelivered?: (orderId: string) => void | Promise<void>;
+  onOrderStatusChanged?: (orderId: string, newStatus: string, prevStatus: string) => void | Promise<void>;
 }
 
 let orderDeductionHooks: OrderDeductionHooks = {};
@@ -2262,7 +2212,7 @@ export function registerOrderDeductionHooks(hooks: OrderDeductionHooks): void {
   orderDeductionHooks = { ...orderDeductionHooks, ...hooks };
 }
 
-type OrderStatusListener = (orderId: string, status: string) => void;
+type OrderStatusListener = (orderId: string, status: string) => void | Promise<void>;
 const orderStatusListeners: OrderStatusListener[] = [];
 
 /** Runs the listener after an order's status has changed and been saved. */
@@ -2270,19 +2220,29 @@ export function onOrderStatusChange(listener: OrderStatusListener): void {
   orderStatusListeners.push(listener);
 }
 
-function notifyOrderStatusChange(orderId: string, status: string): void {
+async function notifyOrderStatusChange(orderId: string, status: string): Promise<void> {
   for (const listener of orderStatusListeners) {
     try {
-      listener(orderId, status);
+      await listener(orderId, status);
     } catch (err) {
       console.error('Order status listener error:', err);
     }
   }
 }
 
+type UserListField =
+  | 'addresses'
+  | 'following_sellers'
+  | 'joined_groups'
+  | 'moderation_warnings'
+  | 'notifications'
+  | 'payment_methods'
+  | 'posts'
+  | 'tickets';
+
 export const db = {
   drizzle: drizzleDb,
-  sqlite,
+  database,
   schema,
   saveReview,
   getAllReviews,
@@ -2293,17 +2253,18 @@ export const db = {
   deleteReview,
   getReviewsBySellerId,
   // User queries
-  findUserByEmail(email: string): User | undefined {
+  async findUserByEmail(email: string): Promise<User | undefined> {
     const normalized = email.trim().toLowerCase();
     let user = users.find((u) => u.email.toLowerCase() === normalized);
     if (!user) {
       try {
-        const row = sqlite.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(normalized);
+        const row = await database.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(normalized);
         if (row) {
           const parsed = parseUserRow(row);
           if (parsed) {
-            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
-            user = parsed;
+            const loaded = users.find((u) => u.id === parsed.id);
+            if (!loaded) users.push(parsed);
+            user = loaded || parsed;
           }
         }
       } catch (err) {
@@ -2313,17 +2274,18 @@ export const db = {
     return user;
   },
 
-  findUserByEmailAndRole(email: string, role: string): User | undefined {
+  async findUserByEmailAndRole(email: string, role: string): Promise<User | undefined> {
     const normalized = email.trim().toLowerCase();
     let user = users.find((u) => u.email.toLowerCase() === normalized && u.role === role);
     if (!user) {
       try {
-        const row = sqlite.prepare('SELECT * FROM users WHERE LOWER(email) = ? AND role = ?').get(normalized, role);
+        const row = await database.prepare('SELECT * FROM users WHERE LOWER(email) = ? AND role = ?').get(normalized, role);
         if (row) {
           const parsed = parseUserRow(row);
           if (parsed) {
-            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
-            user = parsed;
+            const loaded = users.find((u) => u.id === parsed.id);
+            if (!loaded) users.push(parsed);
+            user = loaded || parsed;
           }
         }
       } catch (err) {
@@ -2333,12 +2295,12 @@ export const db = {
     return user;
   },
 
-  findUserByPhone(phone: string): User | undefined {
+  async findUserByPhone(phone: string): Promise<User | undefined> {
     const cleanPhone = phone.replace(/[\s\-\(\)]/g, '').trim();
     let user = users.find((u) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
     if (!user && cleanPhone) {
       try {
-        const rows = sqlite.prepare("SELECT * FROM users WHERE phone IS NOT NULL AND phone != ''").all().map(parseUserRow);
+        const rows = (await database.prepare("SELECT * FROM users WHERE phone IS NOT NULL AND phone != ''").all()).map(parseUserRow);
         user = rows.find((u: any) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
         if (user && !users.some((u) => u.id === user!.id)) {
           users.push(user);
@@ -2350,14 +2312,14 @@ export const db = {
     return user;
   },
 
-  findUserByPhoneAndRole(phone: string, role: string): User | undefined {
+  async findUserByPhoneAndRole(phone: string, role: string): Promise<User | undefined> {
     const cleanPhone = phone.replace(/[\s\-\(\)]/g, '').trim();
     let user = users.find(
       (u) => u.role === role && u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone
     );
     if (!user && cleanPhone) {
       try {
-        const rows = sqlite.prepare("SELECT * FROM users WHERE role = ? AND phone IS NOT NULL AND phone != ''").all(role).map(parseUserRow);
+        const rows = (await database.prepare("SELECT * FROM users WHERE role = ? AND phone IS NOT NULL AND phone != ''").all(role)).map(parseUserRow);
         user = rows.find((u: any) => u.phone && u.phone.replace(/[\s\-\(\)]/g, '').trim() === cleanPhone);
         if (user && !users.some((u) => u.id === user!.id)) {
           users.push(user);
@@ -2369,16 +2331,17 @@ export const db = {
     return user;
   },
 
-  findUserById(id: string): User | undefined {
+  async findUserById(id: string): Promise<User | undefined> {
     let user = users.find((u) => u.id === id);
     if (!user) {
       try {
-        const row = sqlite.prepare('SELECT * FROM users WHERE id = ?').get(id);
+        const row = await database.prepare('SELECT * FROM users WHERE id = ?').get(id);
         if (row) {
           const parsed = parseUserRow(row);
           if (parsed) {
-            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
-            user = parsed;
+            const loaded = users.find((u) => u.id === parsed.id);
+            if (!loaded) users.push(parsed);
+            user = loaded || parsed;
           }
         }
       } catch (err) {
@@ -2388,16 +2351,17 @@ export const db = {
     return user;
   },
 
-  findUserByVerificationToken(token: string): User | undefined {
+  async findUserByVerificationToken(token: string): Promise<User | undefined> {
     let user = users.find((u) => u.verification_token === token);
     if (!user && token) {
       try {
-        const row = sqlite.prepare('SELECT * FROM users WHERE verification_token = ?').get(token);
+        const row = await database.prepare('SELECT * FROM users WHERE verification_token = ?').get(token);
         if (row) {
           const parsed = parseUserRow(row);
           if (parsed) {
-            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
-            user = parsed;
+            const loaded = users.find((u) => u.id === parsed.id);
+            if (!loaded) users.push(parsed);
+            user = loaded || parsed;
           }
         }
       } catch (err) {
@@ -2407,16 +2371,17 @@ export const db = {
     return user;
   },
 
-  findUserByResetTokenHash(tokenHash: string): User | undefined {
+  async findUserByResetTokenHash(tokenHash: string): Promise<User | undefined> {
     let user = users.find((u) => u.reset_token_hash === tokenHash);
     if (!user && tokenHash) {
       try {
-        const row = sqlite.prepare('SELECT * FROM users WHERE reset_token_hash = ?').get(tokenHash);
+        const row = await database.prepare('SELECT * FROM users WHERE reset_token_hash = ?').get(tokenHash);
         if (row) {
           const parsed = parseUserRow(row);
           if (parsed) {
-            if (!users.some((u) => u.id === parsed.id)) users.push(parsed);
-            user = parsed;
+            const loaded = users.find((u) => u.id === parsed.id);
+            if (!loaded) users.push(parsed);
+            user = loaded || parsed;
           }
         }
       } catch (err) {
@@ -2426,7 +2391,7 @@ export const db = {
     return user;
   },
 
-  createUser(userData: Omit<User, 'id' | 'created_at' | 'updated_at'>): User {
+  async createUser(userData: Omit<User, 'id' | 'created_at' | 'updated_at'>): Promise<User> {
     const id = `usr_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const now = new Date().toISOString();
     
@@ -2464,7 +2429,7 @@ export const db = {
           commission_free_duration_unit: userData.commission_free_duration_unit ?? null,
         };
       } else {
-        const commSettings = this.getCommissionSettings();
+        const commSettings = await this.getCommissionSettings();
         if (commSettings?.new_seller_commission_free_enabled) {
           const window = computeCommissionFreeWindow(
             now,
@@ -2502,11 +2467,27 @@ export const db = {
       updated_at: now,
     };
     users.push(newUser);
-    saveUsersToDisk();
+    if ((await saveUsersToDisk()).includes(newUser.id)) {
+      users = users.filter((user) => user !== newUser);
+      throw new Error('The database refused the account.');
+    }
     return newUser;
   },
 
-  updateUser(id: string, updates: Partial<User>): User | undefined {
+  /**
+   * Changes one list on a user, such as addresses. `change` gets the list as it is under the write lock,
+   * so two requests that change the same list at once both take effect. Returns the new list.
+   */
+  async changeUserList<T = any>(id: string, field: UserListField, change: (current: T[]) => T[]): Promise<T[]> {
+    const user = users.find((u) => u.id === id);
+    if (!user) return [];
+    const current = user[field];
+    const next = change(Array.isArray(current) ? ([...current] as T[]) : []);
+    await this.updateUser(id, { [field]: next } as Partial<User>);
+    return next;
+  },
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
     const index = users.findIndex((u) => u.id === id);
     if (index === -1) return undefined;
 
@@ -2528,7 +2509,7 @@ export const db = {
       customer_id,
       updated_at: new Date().toISOString(),
     };
-    saveUsersToDisk();
+    await saveUsersToDisk();
 
     // Sync seller_name in products if store_name or name was updated
     const updatedStoreName = updates.store_name || (existing.role === 'seller' ? updates.name : undefined);
@@ -2541,21 +2522,22 @@ export const db = {
         }
       });
       if (productsModified) {
-        saveProductsToDisk();
+        await saveProductsToDisk();
       }
     }
 
     return users[index];
   },
 
-  deleteUser(id: string): boolean {
+  async deleteUser(id: string): Promise<boolean> {
     const idx = users.findIndex((u) => u.id === id);
     if (idx !== -1) {
       users.splice(idx, 1);
     }
     try {
-      const info = sqlite.prepare('DELETE FROM users WHERE id = ?').run(id) as { changes?: number };
-      saveUsersToDisk();
+      const info = await database.prepare('DELETE FROM users WHERE id = ?').run(id) as { changes?: number };
+      userRows.forget(id);
+      await saveUsersToDisk();
       return idx !== -1 || Number(info?.changes || 0) > 0;
     } catch (err) {
       console.error('Error deleting user from SQLite:', err);
@@ -2637,39 +2619,39 @@ export const db = {
     });
   },
 
-  updateSellerStatus(id: string, status: 'approved' | 'suspended' | 'rejected' | 'pending' | 'unverified' | 'need_docs'): User | undefined {
+  async updateSellerStatus(id: string, status: 'approved' | 'suspended' | 'rejected' | 'pending' | 'unverified' | 'need_docs'): Promise<User | undefined> {
     const seller = users.find((u) => u.id === id && u.role === 'seller');
     if (!seller) return undefined;
 
     seller.seller_status = status;
     seller.updated_at = new Date().toISOString();
-    saveUsersToDisk();
+    await saveUsersToDisk();
     return seller;
   },
 
-  transferSellerRole(id: string, newBusinessType: 'Retailer' | 'Wholesaler' | 'Importer' | string): User | undefined {
+  async transferSellerRole(id: string, newBusinessType: 'Retailer' | 'Wholesaler' | 'Importer' | string): Promise<User | undefined> {
     const seller = users.find((u) => u.id === id && u.role === 'seller');
     if (!seller) return undefined;
 
     seller.business_type = newBusinessType;
     seller.shop_id = generateShopId(newBusinessType);
     seller.updated_at = new Date().toISOString();
-    saveUsersToDisk();
+    await saveUsersToDisk();
     return seller;
   },
 
-  lockSellerAccount(id: string, is_locked: boolean, reason?: string): User | undefined {
+  async lockSellerAccount(id: string, is_locked: boolean, reason?: string): Promise<User | undefined> {
     const seller = users.find((u) => u.id === id && u.role === 'seller');
     if (!seller) return undefined;
 
     seller.is_locked = is_locked;
     if (reason !== undefined) seller.lock_reason = reason;
     seller.updated_at = new Date().toISOString();
-    saveUsersToDisk();
+    await saveUsersToDisk();
     return seller;
   },
 
-  updateSellerAdmin(id: string, data: Partial<User> & { present_address?: string; permanent_address?: string }): User | undefined {
+  async updateSellerAdmin(id: string, data: Partial<User> & { present_address?: string; permanent_address?: string }): Promise<User | undefined> {
     const seller = users.find((u) => u.id === id && u.role === 'seller');
     if (!seller) return undefined;
 
@@ -2708,20 +2690,21 @@ export const db = {
     }
 
     seller.updated_at = new Date().toISOString();
-    saveUsersToDisk();
+    await saveUsersToDisk();
     return seller;
   },
 
-  deleteSellerAccount(id: string): boolean {
+  async deleteSellerAccount(id: string): Promise<boolean> {
     const index = users.findIndex((u) => u.id === id && u.role === 'seller');
     if (index === -1) return false;
     users.splice(index, 1);
     try {
-      sqlite.prepare('DELETE FROM users WHERE id = ?').run(id);
+      await database.prepare('DELETE FROM users WHERE id = ?').run(id);
+      userRows.forget(id);
     } catch (err) {
       console.error('Error deleting user from SQLite:', err);
     }
-    saveUsersToDisk();
+    await saveUsersToDisk();
     return true;
   },
 
@@ -2794,7 +2777,7 @@ export const db = {
       });
   },
 
-  addUserNotification(
+  async addUserNotification(
     userId: string,
     message: string,
     type: 'info' | 'success' | 'warning' | 'error' = 'info',
@@ -2828,21 +2811,21 @@ export const db = {
       unread: true,
       created_at: new Date().toISOString(),
     } as any);
-    saveUsersToDisk();
+    await saveUsersToDisk();
   },
 
-  markUserNotificationsRead(userId: string, id?: string): boolean {
+  async markUserNotificationsRead(userId: string, id?: string): Promise<boolean> {
     const user = users.find((u) => u.id === userId);
     if (!user) return false;
     if (!Array.isArray(user.notifications) || user.notifications.length === 0) return true;
     user.notifications = user.notifications.map((n: any) =>
       !id || n.id === id ? { ...n, read: true, unread: false } : n
     );
-    saveUsersToDisk();
+    await saveUsersToDisk();
     return true;
   },
 
-  notifyAdmins(
+  async notifyAdmins(
     title: string,
     message: string,
     category: 'verification' | 'order' | 'alert' | 'payment' = 'order',
@@ -2865,10 +2848,10 @@ export const db = {
         created_at: now,
       } as any);
     });
-    saveUsersToDisk();
+    await saveUsersToDisk();
   },
 
-  notifyChatStaff(
+  async notifyChatStaff(
     targetUserIds: string[],
     title: string,
     message: string,
@@ -2898,12 +2881,12 @@ export const db = {
       createdNotifications.push({ userId: user.id, notification: notif });
     }
     if (createdNotifications.length > 0) {
-      saveUsersToDisk();
+      await saveUsersToDisk();
     }
     return createdNotifications;
   },
 
-  updateUserKyc(id: string, kycData: KycData): User | undefined {
+  async updateUserKyc(id: string, kycData: KycData): Promise<User | undefined> {
     const user = users.find((u) => u.id === id);
     if (!user) return undefined;
 
@@ -2915,11 +2898,11 @@ export const db = {
     };
     user.seller_status = 'pending';
     user.updated_at = new Date().toISOString();
-    saveUsersToDisk();
+    await saveUsersToDisk();
     return user;
   },
 
-  updateUserKycPaths(id: string, kycUpdates: Partial<KycData>): User | undefined {
+  async updateUserKycPaths(id: string, kycUpdates: Partial<KycData>): Promise<User | undefined> {
     const user = users.find((u) => u.id === id);
     if (!user) return undefined;
 
@@ -2929,7 +2912,7 @@ export const db = {
       updated_at: new Date().toISOString(),
     };
     user.updated_at = new Date().toISOString();
-    saveUsersToDisk();
+    await saveUsersToDisk();
     return user;
   },
 
@@ -2977,7 +2960,7 @@ export const db = {
     return products.filter((p) => p.seller_id === sellerId);
   },
 
-  createProduct(productData: Omit<Product, 'id' | 'created_at' | 'updated_at'>): Product {
+  async createProduct(productData: Omit<Product, 'id' | 'created_at' | 'updated_at'>): Promise<Product> {
     const id = `prod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
     const media = normalizeProductMediaInput({
@@ -2995,15 +2978,15 @@ export const db = {
       updated_at: now,
     };
     normalizeProductInventoryState(newProduct);
-    runInImmediateTransaction(() => {
+    await database.transaction(async () => {
       products.unshift(newProduct);
-      saveProductsToDisk();
+      await saveProductsToDisk();
     });
-    syncProductInventoryNotifications(newProduct, undefined, { source: 'auto' });
+    await syncProductInventoryNotifications(newProduct, undefined, { source: 'auto' });
     return newProduct;
   },
 
-  updateProduct(id: string, updates: Partial<Product>): Product | undefined {
+  async updateProduct(id: string, updates: Partial<Product>): Promise<Product | undefined> {
     const index = products.findIndex((p) => p.id === id);
     if (index === -1) return undefined;
     const prevProduct = { ...products[index] };
@@ -3045,26 +3028,26 @@ export const db = {
     normalizeProductInventoryState(nextProduct);
 
     try {
-      runInImmediateTransaction(() => {
+      await database.transaction(async () => {
         products[index] = nextProduct;
-        saveProductsToDisk();
+        await saveProductsToDisk();
       });
     } catch (err) {
       products[index] = prevProduct;
       throw err;
     }
 
-    syncProductInventoryNotifications(nextProduct, prevStock, { source: 'auto' });
+    await syncProductInventoryNotifications(nextProduct, prevStock, { source: 'auto' });
     return products[index];
   },
 
-  deleteProduct(id: string, sellerId: string): boolean {
+  async deleteProduct(id: string, sellerId: string): Promise<boolean> {
     const index = products.findIndex((p) => p.id === id && p.seller_id === sellerId);
     if (index === -1) return false;
-    runInImmediateTransaction(() => {
+    await database.transaction(async () => {
       products.splice(index, 1);
-      saveProductsToDisk();
-      clearLowStockNotificationLog(id);
+      await saveProductsToDisk();
+      await clearLowStockNotificationLog(id);
     });
     const seller = users.find((u) => u.id === sellerId);
     if (seller && Array.isArray(seller.notifications)) {
@@ -3072,19 +3055,19 @@ export const db = {
       seller.notifications = seller.notifications.filter(
         (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === id)
       );
-      if (seller.notifications.length !== before) saveUsersToDisk();
+      if (seller.notifications.length !== before) await saveUsersToDisk();
     }
     return true;
   },
 
-  deleteProductAdmin(id: string): boolean {
+  async deleteProductAdmin(id: string): Promise<boolean> {
     const index = products.findIndex((p) => p.id === id);
     if (index === -1) return false;
     const removed = products[index];
-    runInImmediateTransaction(() => {
+    await database.transaction(async () => {
       products.splice(index, 1);
-      saveProductsToDisk();
-      clearLowStockNotificationLog(id);
+      await saveProductsToDisk();
+      await clearLowStockNotificationLog(id);
     });
     const seller = users.find((u) => u.id === removed.seller_id);
     if (seller && Array.isArray(seller.notifications)) {
@@ -3092,13 +3075,13 @@ export const db = {
       seller.notifications = seller.notifications.filter(
         (n: any) => !((n.category === 'low_stock' || n.category === 'out_of_stock') && n.product_id === id)
       );
-      if (seller.notifications.length !== before) saveUsersToDisk();
+      if (seller.notifications.length !== before) await saveUsersToDisk();
     }
     return true;
   },
 
-  getLowStockProductsWithSellers() {
-    const notifMap = getLowStockNotificationMap();
+  async getLowStockProductsWithSellers() {
+    const notifMap = await getLowStockNotificationMap();
     return products
       .filter((p) => isProductLowStock(p))
       .map((p) => {
@@ -3140,16 +3123,16 @@ export const db = {
       .sort((a, b) => a.stock - b.stock || new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
   },
 
-  sendManualLowStockNotification(
+  async sendManualLowStockNotification(
     productId: string,
     adminActor?: { id?: string; name?: string }
-  ): {
+  ): Promise<{
     success: boolean;
     error?: string;
     statusCode?: number;
     product?: Product;
     meta?: LowStockNotificationMeta | null;
-  } {
+  }> {
     const product = products.find((p) => p.id === productId);
     if (!product) {
       return { success: false, error: 'Product not found.', statusCode: 404 };
@@ -3164,7 +3147,7 @@ export const db = {
       };
     }
     if (stock > LOW_STOCK_THRESHOLD) {
-      syncProductInventoryNotifications(product, stock, { source: 'auto' });
+      await syncProductInventoryNotifications(product, stock, { source: 'auto' });
       return {
         success: false,
         error: `Product stock (${stock} units) is above the low-stock threshold (<= ${LOW_STOCK_THRESHOLD}).`,
@@ -3173,7 +3156,7 @@ export const db = {
       };
     }
 
-    const result = syncProductInventoryNotifications(product, stock, {
+    const result = await syncProductInventoryNotifications(product, stock, {
       source: 'admin_manual',
       adminId: adminActor?.id,
       adminName: adminActor?.name || 'Admin',
@@ -3187,10 +3170,10 @@ export const db = {
     };
   },
 
-  computeSellerFinancialSnapshot(sellerId: string) {
+  async computeSellerFinancialSnapshot(sellerId: string) {
     const sellerUser = users.find((u) => u.id === sellerId);
     const sellerProducts = products.filter((p) => p.seller_id === sellerId);
-    const commSettings = this.getCommissionSettings();
+    const commSettings = await this.getCommissionSettings();
 
     const sellerOrders = orders.filter((o) => {
       const isDirectSeller = (o as any).seller_id === sellerId;
@@ -3274,7 +3257,7 @@ export const db = {
     // Parcels that came back, or are still being reviewed, must not release earnings.
     const parcelReviews = new Map(
       (
-        sqlite
+        await database
           .prepare(
             `SELECT order_id, review_status, review_outcome FROM courier_shipments
              WHERE seller_id = ? AND status <> 'cancelled' AND review_status IS NOT NULL`
@@ -3438,7 +3421,7 @@ export const db = {
     let totalOutstandingDeduction = 0;
     let totalAdjustedDeduction = 0;
     try {
-      const dedRow = sqlite
+      const dedRow = await database
         .prepare(
           'SELECT total_outstanding, total_deducted_amount, total_adjusted_amount FROM seller_outstanding_balances WHERE seller_id = ?'
         )
@@ -3506,8 +3489,8 @@ export const db = {
     };
   },
 
-  getSellerOverviewStats(sellerId: string) {
-    const snap = this.computeSellerFinancialSnapshot(sellerId);
+  async getSellerOverviewStats(sellerId: string) {
+    const snap = await this.computeSellerFinancialSnapshot(sellerId);
     const activeProducts = snap.sellerProducts.filter((p) => p.status === 'active').length;
     const totalProducts = snap.sellerProducts.length;
 
@@ -3548,14 +3531,14 @@ export const db = {
    * Respects New Seller Commission-Free Period at order placement timestamp (0% platform/category/seller commission),
    * while applying COD Commission & Delivery Charges normally, and automatically activating standard priority after expiry.
    */
-  calculateOrderCommissionBreakdown(params: {
+  async calculateOrderCommissionBreakdown(params: {
     items: OrderItem[];
     orderCreatedAt?: string;
     isCod: boolean;
     deliveryFee?: number;
     fallbackTotalAmount?: number;
   }) {
-    const commSettings = this.getCommissionSettings();
+    const commSettings = await this.getCommissionSettings();
     const createdAtIso = params.orderCreatedAt || new Date().toISOString();
     const items = Array.isArray(params.items) ? params.items : [];
 
@@ -3738,13 +3721,13 @@ export const db = {
     );
   },
 
-  findOrderByIdempotencyKey(key?: string): Order | undefined {
+  async findOrderByIdempotencyKey(key?: string): Promise<Order | undefined> {
     const cleanKey = String(key || '').trim();
     if (!cleanKey) return undefined;
     const memMatch = orders.find((o) => o.idempotency_key === cleanKey);
     if (memMatch) return memMatch;
     try {
-      const row = sqlite.prepare('SELECT * FROM orders WHERE idempotency_key = ? LIMIT 1').get(cleanKey);
+      const row = await database.prepare('SELECT * FROM orders WHERE idempotency_key = ? LIMIT 1').get(cleanKey);
       if (row) {
         const parsed = parseOrderRow(row) as Order;
         if (parsed && parsed.id && !orders.some((o) => o.id === parsed.id)) {
@@ -3794,7 +3777,7 @@ export const db = {
     });
   },
 
-  createOrder(orderData: Partial<Order>): Order {
+  async createOrder(orderData: Partial<Order>): Promise<Order> {
     const random8 = Math.floor(10000000 + Math.random() * 90000000);
     const id = orderData.id || `#AR${random8}`;
     if (this.isSyntheticOrderId(id)) {
@@ -3890,10 +3873,13 @@ export const db = {
       updated_at: now,
     };
     orders.unshift(newOrder);
-    saveOrdersToDisk();
+    if ((await saveOrdersToDisk()).includes(newOrder.id)) {
+      orders = orders.filter((order) => order !== newOrder);
+      throw new Error('The database refused the order.');
+    }
     if (String(newOrder.status || '').toLowerCase() === 'confirmed') {
       try {
-        orderDeductionHooks.onOrderConfirmed?.(newOrder.id);
+        await orderDeductionHooks.onOrderConfirmed?.(newOrder.id);
       } catch (hookErr) {
         console.error('Order deduction create-confirmed hook error:', hookErr);
       }
@@ -3901,7 +3887,7 @@ export const db = {
     return newOrder;
   },
 
-  createOrderWithInventoryStrict(orderData: Partial<Order>): { order: Order; duplicatePrevented: boolean } {
+  async createOrderWithInventoryStrict(orderData: Partial<Order>): Promise<{ order: Order; duplicatePrevented: boolean }> {
     const items = Array.isArray(orderData.items) ? orderData.items : [];
     if (items.length === 0) {
       throw new InventoryError('Cannot create an order with empty cart items.', 'EMPTY_ORDER_ITEMS', 400);
@@ -3933,13 +3919,12 @@ export const db = {
     const now = new Date().toISOString();
     const matchedProducts: { product: Product; prevStock: number; prevStatus: Product['status']; nextStock: number }[] = [];
 
-    sqlite.exec('BEGIN IMMEDIATE');
+    let createdOrderId = '';
     try {
-      // Phase 0: Atomic 1-to-1 Idempotency & Duplicate Check inside SQLite transaction lock
+      // Phase 0: 1-to-1 idempotency and duplicate check, under the write lock
       if (cleanIdemKey) {
-        const existingByKey = this.findOrderByIdempotencyKey(cleanIdemKey);
+        const existingByKey = await this.findOrderByIdempotencyKey(cleanIdemKey);
         if (existingByKey) {
-          sqlite.exec('COMMIT');
           return { order: existingByKey, duplicatePrevented: true };
         }
       }
@@ -3948,7 +3933,6 @@ export const db = {
         const existingById = this.findOrderById(orderData.id);
         if (existingById) {
           if (existingById.buyer_id === orderData.buyer_id) {
-            sqlite.exec('COMMIT');
             return { order: existingById, duplicatePrevented: true };
           }
           // Generate fresh collision-free ID if same random ID happened to belong to another buyer
@@ -3972,7 +3956,6 @@ export const db = {
         windowMs: 20000,
       });
       if (recentDup) {
-        sqlite.exec('COMMIT');
         return { order: recentDup, duplicatePrevented: true };
       }
 
@@ -4014,12 +3997,12 @@ export const db = {
         });
       }
 
-      // Phase 1.5: Atomic coupon usage lock inside SQLite transaction
+      // Phase 1.5: Atomic coupon usage lock under the same lock
       const txCouponCode = String(orderData.coupon_code || (orderData as any).couponCode || '')
         .trim()
         .toUpperCase();
       if (txCouponCode) {
-        const txUser = orderData.buyer_id ? this.findUserById(orderData.buyer_id) : undefined;
+        const txUser = orderData.buyer_id ? await this.findUserById(orderData.buyer_id) : undefined;
         const txValidation = this.validateCouponForUser({
           code: txCouponCode,
           user: txUser || {
@@ -4048,14 +4031,14 @@ export const db = {
       }
 
       if (matchedProducts.length > 0) {
-        saveProductsToDisk();
+        await saveProductsToDisk();
       }
 
-      const createdOrder = this.createOrder(orderData);
-      sqlite.exec('COMMIT');
+      const createdOrder = await this.createOrder(orderData);
+      createdOrderId = createdOrder.id;
 
       for (const entry of matchedProducts) {
-        syncProductInventoryNotifications(entry.product, entry.prevStock, { source: 'auto' });
+        await syncProductInventoryNotifications(entry.product, entry.prevStock, { source: 'auto' });
       }
 
       return { order: createdOrder, duplicatePrevented: false };
@@ -4064,20 +4047,16 @@ export const db = {
         entry.product.stock = entry.prevStock;
         entry.product.status = entry.prevStatus;
       }
-      try {
-        sqlite.exec('ROLLBACK');
-      } catch (_) {
-        // Ignore rollback failure if already rolled back
-      }
+      if (createdOrderId) orders = orders.filter((order) => order.id !== createdOrderId);
       throw err;
     }
   },
 
-  createOrderWithInventory(orderData: Partial<Order>): Order {
-    return this.createOrderWithInventoryStrict(orderData).order;
+  async createOrderWithInventory(orderData: Partial<Order>): Promise<Order> {
+    return (await this.createOrderWithInventoryStrict(orderData)).order;
   },
 
-  restoreOrderInventory(orderId: string): boolean {
+  async restoreOrderInventory(orderId: string): Promise<boolean> {
     const order = this.findOrderById(orderId);
     if (!order || (order as any).stock_restored) return false;
 
@@ -4085,7 +4064,7 @@ export const db = {
     const now = new Date().toISOString();
     const restoredEntries: Array<{ product: Product; prevStock: number; prevStatus: Product['status'] }> = [];
 
-    const changed = runInImmediateTransaction(() => {
+    const changed = await database.transaction(async () => {
       let productsChanged = false;
       try {
         for (const item of items) {
@@ -4106,7 +4085,7 @@ export const db = {
 
         (order as any).stock_restored = true;
         if (productsChanged) {
-          saveProductsToDisk();
+          await saveProductsToDisk();
         }
         return productsChanged;
       } catch (err) {
@@ -4120,13 +4099,13 @@ export const db = {
     });
 
     for (const entry of restoredEntries) {
-      syncProductInventoryNotifications(entry.product, entry.prevStock, { source: 'auto' });
+      await syncProductInventoryNotifications(entry.product, entry.prevStock, { source: 'auto' });
     }
 
     return changed;
   },
 
-  updateOrder(orderId: string, updates: Partial<Order>): Order | undefined {
+  async updateOrder(orderId: string, updates: Partial<Order>): Promise<Order | undefined> {
     if (!orderId) return undefined;
     const cleanId = String(orderId).trim();
     const withHash = cleanId.startsWith('#') ? cleanId : `#${cleanId}`;
@@ -4174,37 +4153,37 @@ export const db = {
       prevStatus !== 'returned' &&
       prevStatus !== 'rto';
     if (shouldRestore) {
-      this.restoreOrderInventory(order.id);
+      await this.restoreOrderInventory(order.id);
     }
-    saveOrdersToDisk();
+    await saveOrdersToDisk();
 
     if (nextStatus && nextStatus !== prevStatus) {
       try {
         if (nextStatus === 'confirmed') {
-          orderDeductionHooks.onOrderConfirmed?.(order.id);
+          await orderDeductionHooks.onOrderConfirmed?.(order.id);
         } else if (
           nextStatus === 'cancelled' ||
           nextStatus === 'rejected' ||
           nextStatus === 'returned' ||
           nextStatus === 'rto'
         ) {
-          orderDeductionHooks.onOrderCancelled?.(order.id, `Order transitioned to ${nextStatus}`);
+          await orderDeductionHooks.onOrderCancelled?.(order.id, `Order transitioned to ${nextStatus}`);
         } else if (nextStatus === 'delivered' || nextStatus === 'completed') {
-          orderDeductionHooks.onOrderDelivered?.(order.id);
-          orderDeductionHooks.onOrderStatusChanged?.(order.id, nextStatus, prevStatus);
+          await orderDeductionHooks.onOrderDelivered?.(order.id);
+          await orderDeductionHooks.onOrderStatusChanged?.(order.id, nextStatus, prevStatus);
         } else {
-          orderDeductionHooks.onOrderStatusChanged?.(order.id, nextStatus, prevStatus);
+          await orderDeductionHooks.onOrderStatusChanged?.(order.id, nextStatus, prevStatus);
         }
       } catch (hookErr) {
         console.error('Order deduction lifecycle hook error:', hookErr);
       }
-      notifyOrderStatusChange(order.id, nextStatus);
+      await notifyOrderStatusChange(order.id, nextStatus);
     }
 
     return order;
   },
 
-  updateOrderStatus(orderId: string, status: Order['status']): Order | undefined {
+  async updateOrderStatus(orderId: string, status: Order['status']): Promise<Order | undefined> {
     const order = this.findOrderById(orderId);
     if (!order) return undefined;
     const prevStatus = String(order.status || '').toLowerCase();
@@ -4244,33 +4223,33 @@ export const db = {
         prevStatus !== 'returned' &&
         prevStatus !== 'rto'
       ) {
-        this.restoreOrderInventory(order.id);
+        await this.restoreOrderInventory(order.id);
       }
     }
 
-    saveOrdersToDisk();
+    await saveOrdersToDisk();
 
     try {
       // Automatic Deduction Lifecycle Hooks (ESM-safe registered callbacks)
       if (s === 'confirmed' && prevStatus !== 'confirmed') {
-        orderDeductionHooks.onOrderConfirmed?.(order.id);
+        await orderDeductionHooks.onOrderConfirmed?.(order.id);
       } else if (s === 'cancelled' || s === 'rejected' || s === 'returned' || s === 'rto') {
-        orderDeductionHooks.onOrderCancelled?.(order.id, `Order transitioned to ${s}`);
+        await orderDeductionHooks.onOrderCancelled?.(order.id, `Order transitioned to ${s}`);
       } else if ((s === 'delivered' || s === 'completed') && prevStatus !== 'delivered' && prevStatus !== 'completed') {
-        orderDeductionHooks.onOrderDelivered?.(order.id);
-        orderDeductionHooks.onOrderStatusChanged?.(order.id, s, prevStatus);
+        await orderDeductionHooks.onOrderDelivered?.(order.id);
+        await orderDeductionHooks.onOrderStatusChanged?.(order.id, s, prevStatus);
       } else if (s !== prevStatus) {
-        orderDeductionHooks.onOrderStatusChanged?.(order.id, s, prevStatus);
+        await orderDeductionHooks.onOrderStatusChanged?.(order.id, s, prevStatus);
       }
     } catch (hookErr) {
       console.error('Order deduction lifecycle hook error:', hookErr);
     }
-    if (s !== prevStatus) notifyOrderStatusChange(order.id, s);
+    if (s !== prevStatus) await notifyOrderStatusChange(order.id, s);
 
     return order;
   },
 
-  getCommissionSettings() {
+  async getCommissionSettings() {
     if (!commissionSettings) {
       commissionSettings = {
         platform_commission_enabled: true,
@@ -4297,7 +4276,7 @@ export const db = {
         ],
         updated_at: new Date().toISOString(),
       };
-      saveCommissionToDisk();
+      await saveCommissionToDisk();
     } else {
       commissionSettings.new_seller_commission_free_enabled = Boolean(
         commissionSettings.new_seller_commission_free_enabled
@@ -4313,8 +4292,8 @@ export const db = {
     return commissionSettings;
   },
 
-  updateCommissionSettings(newSettings: any) {
-    const current = this.getCommissionSettings();
+  async updateCommissionSettings(newSettings: any) {
+    const current = await this.getCommissionSettings();
     const merged = {
       ...current,
       ...newSettings,
@@ -4333,11 +4312,11 @@ export const db = {
       updated_at: new Date().toISOString(),
     };
     commissionSettings = merged;
-    saveCommissionToDisk();
+    await saveCommissionToDisk();
     return commissionSettings;
   },
 
-  recordActivityLog(entry: {
+  async recordActivityLog(entry: {
     action: string;
     category?: string;
     actor_id?: string;
@@ -4351,7 +4330,7 @@ export const db = {
   }) {
     const id = `log_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const createdAt = new Date().toISOString();
-    sqlite
+    await database
       .prepare(
         `INSERT INTO activity_logs (
           id, action, category, actor_id, actor_name, actor_email, actor_role, ip, status, details, metadata, created_at
@@ -4388,13 +4367,13 @@ export const db = {
     };
   },
 
-  getActivityLogs(options?: { category?: string; limit?: number }) {
+  async getActivityLogs(options?: { category?: string; limit?: number }) {
     const limit = Math.min(500, Math.max(1, Number(options?.limit || 100)));
     const rows = options?.category
-      ? (sqlite
+      ? (await database
           .prepare('SELECT * FROM activity_logs WHERE category = ? ORDER BY created_at DESC LIMIT ?')
           .all(options.category, limit) as any[])
-      : (sqlite
+      : (await database
           .prepare('SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT ?')
           .all(limit) as any[]);
 
@@ -4514,7 +4493,7 @@ export const db = {
     );
   },
 
-  createCoupon(data: Partial<Coupon>): Coupon {
+  async createCoupon(data: Partial<Coupon>): Promise<Coupon> {
     const cleanCode = (data.code || '').trim().toUpperCase();
     const id = data.id || `cpn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const now = new Date().toISOString();
@@ -4589,11 +4568,11 @@ export const db = {
       updated_at: now,
     };
     coupons.unshift(newCoupon);
-    saveCouponsToDisk();
+    await saveCouponsToDisk();
     return newCoupon;
   },
 
-  updateCoupon(id: string, updates: Partial<Coupon>): Coupon | undefined {
+  async updateCoupon(id: string, updates: Partial<Coupon>): Promise<Coupon | undefined> {
     const idx = coupons.findIndex((c) => c.id === id);
     if (idx === -1) return undefined;
     const existing = coupons[idx];
@@ -4653,11 +4632,11 @@ export const db = {
       updated_at: new Date().toISOString(),
     };
     coupons[idx] = updated;
-    saveCouponsToDisk();
+    await saveCouponsToDisk();
     return this.findCouponById(id) || updated;
   },
 
-  toggleCouponStatus(id: string): Coupon | undefined {
+  async toggleCouponStatus(id: string): Promise<Coupon | undefined> {
     const idx = coupons.findIndex((c) => c.id === id);
     if (idx === -1) return undefined;
     const existing = coupons[idx];
@@ -4676,16 +4655,17 @@ export const db = {
     }
     existing.status = newStatus;
     existing.updated_at = new Date().toISOString();
-    saveCouponsToDisk();
+    await saveCouponsToDisk();
     return this.findCouponById(id) || existing;
   },
 
-  deleteCoupon(id: string): boolean {
+  async deleteCoupon(id: string): Promise<boolean> {
     const idx = coupons.findIndex((c) => c.id === id);
     if (idx === -1) return false;
     coupons.splice(idx, 1);
     try {
-      sqlite.prepare('DELETE FROM coupons WHERE id = ?').run(id);
+      await database.prepare('DELETE FROM coupons WHERE id = ?').run(id);
+      couponRows.forget(id);
       if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
       fs.writeFileSync(COUPONS_FILE, JSON.stringify(coupons, null, 2), 'utf-8');
     } catch (err) {
@@ -4694,14 +4674,14 @@ export const db = {
     return true;
   },
 
-  recordCouponUsage(code: string): boolean {
+  async recordCouponUsage(code: string): Promise<boolean> {
     const clean = code.trim().toUpperCase();
     const c = coupons.find((cp) => cp.code.trim().toUpperCase() === clean);
     if (c) {
       c.times_used = (c.times_used || c.timesUsed || 0) + 1;
       c.timesUsed = c.times_used;
       c.updated_at = new Date().toISOString();
-      saveCouponsToDisk();
+      await saveCouponsToDisk();
       return true;
     }
     return false;
@@ -4985,7 +4965,7 @@ export const db = {
     return tickets;
   },
 
-  createTicket(data: Partial<Ticket>): Ticket {
+  async createTicket(data: Partial<Ticket>): Promise<Ticket> {
     const id = `tkt_${Date.now()}`;
     const now = new Date().toISOString();
     const finalSubject = (data.subject || data.title || '').trim();
@@ -5005,24 +4985,24 @@ export const db = {
       updated_at: now,
     };
     tickets.unshift(newTicket);
-    saveTicketsToDisk();
+    await saveTicketsToDisk();
     return newTicket;
   },
 
-  updateTicketStatus(id: string, status: string): Ticket | undefined {
+  async updateTicketStatus(id: string, status: string): Promise<Ticket | undefined> {
     const t = tickets.find((t) => t.id === id);
     if (!t) return undefined;
     t.status = status;
     t.updated_at = new Date().toISOString();
-    saveTicketsToDisk();
+    await saveTicketsToDisk();
     return t;
   },
 
-  deleteTicket(id: string): boolean {
+  async deleteTicket(id: string): Promise<boolean> {
     const idx = tickets.findIndex((t) => t.id === id);
     if (idx === -1) return false;
     tickets.splice(idx, 1);
-    saveTicketsToDisk();
+    await saveTicketsToDisk();
     return true;
   },
 
@@ -5114,7 +5094,7 @@ export const db = {
     return null;
   },
 
-  updatePostModeration(
+  async updatePostModeration(
     postId: string,
     updates: {
       status?: 'published' | 'unpublished';
@@ -5164,10 +5144,10 @@ export const db = {
     };
 
     existingPosts[found.index] = updatedRawPost;
-    this.updateUser(found.user.id, { posts: existingPosts });
+    await this.updateUser(found.user.id, { posts: existingPosts });
 
     try {
-      sqlite
+      await database
         .prepare(
           `UPDATE feed_posts
            SET status = ?, moderation_status = ?, is_pinned = ?, updated_at = ?
@@ -5188,21 +5168,21 @@ export const db = {
     };
   },
 
-  deleteFeedPost(postId: string): boolean {
+  async deleteFeedPost(postId: string): Promise<boolean> {
     const found = this.findPostById(postId);
     if (!found) return false;
 
     const existingPosts = Array.isArray(found.user.posts) ? [...found.user.posts] : [];
     existingPosts.splice(found.index, 1);
-    this.updateUser(found.user.id, { posts: existingPosts });
+    await this.updateUser(found.user.id, { posts: existingPosts });
 
     try {
-      sqlite.prepare('DELETE FROM feed_posts WHERE id = ?').run(String(postId));
-      sqlite.prepare('DELETE FROM feed_reactions WHERE post_id = ?').run(String(postId));
-      sqlite.prepare('DELETE FROM feed_saves WHERE post_id = ?').run(String(postId));
-      sqlite.prepare('DELETE FROM feed_shares WHERE post_id = ?').run(String(postId));
-      sqlite.prepare('DELETE FROM feed_hides WHERE post_id = ?').run(String(postId));
-      sqlite.prepare('DELETE FROM feed_impressions WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_posts WHERE id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_reactions WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_saves WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_shares WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_hides WHERE post_id = ?').run(String(postId));
+      await database.prepare('DELETE FROM feed_impressions WHERE post_id = ?').run(String(postId));
     } catch {}
 
     return true;
@@ -5233,13 +5213,13 @@ export const db = {
       });
   },
 
-  executeSellerWithdrawalTransaction(params: {
+  async executeSellerWithdrawalTransaction(params: {
     sellerId: string;
     amount: number;
     availableNetRevenue: number;
     paymentMethod: any;
     note?: string;
-  }): { success: boolean; error?: string; withdrawal?: SellerWithdrawal; withdrawnAmount?: number; currentAmount?: number } {
+  }): Promise<{ success: boolean; error?: string; withdrawal?: SellerWithdrawal; withdrawnAmount?: number; currentAmount?: number }> {
     const sellerIndex = users.findIndex((u) => u.id === params.sellerId);
     if (sellerIndex === -1) {
       return { success: false, error: 'Seller account not found.' };
@@ -5255,7 +5235,7 @@ export const db = {
     let totalDeductionsPaid = 0;
     let totalOutstanding = 0;
     try {
-      const dedRow = sqlite
+      const dedRow = await database
         .prepare('SELECT total_outstanding, total_deducted_amount, total_adjusted_amount FROM seller_outstanding_balances WHERE seller_id = ?')
         .get(params.sellerId) as { total_outstanding?: number; total_deducted_amount?: number; total_adjusted_amount?: number } | undefined;
       if (dedRow) {
@@ -5311,22 +5291,24 @@ export const db = {
     const newWithdrawnAmount = Math.round((previousWithdrawn + requestedAmount) * 100) / 100;
     const newCurrentAmount = Math.max(0, Math.round((Number(params.availableNetRevenue || 0) - newWithdrawnAmount - totalDeductionsPaid) * 100) / 100);
 
-    // Atomic SQLite transaction updating both user balance and inserting withdrawal record
+    // The balance and the withdrawal are stored together or not at all
     try {
-      sqlite.exec('BEGIN IMMEDIATE;');
       users[sellerIndex] = {
         ...seller,
         withdrawn_amount: newWithdrawnAmount,
         updated_at: now,
       };
       sellerWithdrawals.unshift(newWithdrawal);
-      saveUsersToDisk();
-      saveWithdrawalsToDisk();
-      sqlite.exec('COMMIT;');
+      await database.transaction(async () => {
+        const refused = [...await saveUsersToDisk(), ...await saveWithdrawalsToDisk()];
+        if (refused.includes(seller.id) || refused.includes(newWithdrawal.id)) {
+          throw new Error('The database refused the withdrawal.');
+        }
+      });
     } catch (txErr) {
-      try {
-        sqlite.exec('ROLLBACK;');
-      } catch {}
+      const failedIndex = users.findIndex((u) => u.id === seller.id);
+      if (failedIndex !== -1) users[failedIndex] = seller;
+      sellerWithdrawals = sellerWithdrawals.filter((w) => w.id !== newWithdrawal.id);
       console.error('Seller withdrawal transaction failed:', txErr);
       return { success: false, error: 'Database transaction failed while processing withdrawal.' };
     }
@@ -5339,12 +5321,12 @@ export const db = {
     };
   },
 
-  updateSellerWithdrawalStatus(params: {
+  async updateSellerWithdrawalStatus(params: {
     id: string;
     status: 'pending' | 'ready' | 'completed' | 'rejected';
     adminNote?: string;
     availableNetRevenue?: number;
-  }): { success: boolean; error?: string; withdrawal?: SellerWithdrawal } {
+  }): Promise<{ success: boolean; error?: string; withdrawal?: SellerWithdrawal }> {
     const idx = sellerWithdrawals.findIndex((w) => w.id === params.id);
     if (idx === -1) {
       return { success: false, error: 'Withdrawal request not found.' };
@@ -5376,7 +5358,7 @@ export const db = {
         const prevWithdrawn = Number(users[sellerIndex].withdrawn_amount || 0);
         let dedPaid = 0;
         try {
-          const dedRow = sqlite
+          const dedRow = await database
             .prepare('SELECT total_deducted_amount, total_adjusted_amount FROM seller_outstanding_balances WHERE seller_id = ?')
             .get(existing.seller_id) as { total_deducted_amount?: number; total_adjusted_amount?: number } | undefined;
           if (dedRow) {
@@ -5403,8 +5385,8 @@ export const db = {
       updated_at: now,
     };
 
+    const previousSeller = sellerIndex === -1 ? undefined : users[sellerIndex];
     try {
-      sqlite.exec('BEGIN IMMEDIATE;');
       sellerWithdrawals[idx] = updated;
 
       if (balanceDelta && sellerIndex !== -1) {
@@ -5419,15 +5401,17 @@ export const db = {
           withdrawn_amount: nextWithdrawn,
           updated_at: now,
         };
-        saveUsersToDisk();
       }
 
-      saveWithdrawalsToDisk();
-      sqlite.exec('COMMIT;');
+      await database.transaction(async () => {
+        const refused = [...await saveUsersToDisk(), ...await saveWithdrawalsToDisk()];
+        if (refused.includes(existing.id) || refused.includes(existing.seller_id)) {
+          throw new Error('The database refused the withdrawal update.');
+        }
+      });
     } catch (txErr) {
-      try {
-        sqlite.exec('ROLLBACK;');
-      } catch {}
+      sellerWithdrawals[idx] = existing;
+      if (previousSeller) users[sellerIndex] = previousSeller;
       console.error('Error updating withdrawal status:', txErr);
       return { success: false, error: 'Database transaction failed while updating withdrawal status.' };
     }
@@ -5435,14 +5419,14 @@ export const db = {
     const reqCode = updated.request_code || updated.id;
     const formattedAmt = Number(updated.amount || 0).toLocaleString('en-BD');
     if (params.status === 'completed') {
-      this.addUserNotification(
+      await this.addUserNotification(
         updated.seller_id,
         `Your withdrawal request ${reqCode} of ৳${formattedAmt} to ${updated.payment_provider} (${updated.account_number}) has been marked as Paid.`,
         'success',
         `Withdrawal Paid (${reqCode})`
       );
     } else if (params.status === 'ready') {
-      this.addUserNotification(
+      await this.addUserNotification(
         updated.seller_id,
         `Your withdrawal request ${reqCode} of ৳${formattedAmt} to ${updated.payment_provider} (${updated.account_number}) is now Ready for payout settlement.`,
         'info',
@@ -5450,14 +5434,14 @@ export const db = {
       );
     } else if (params.status === 'rejected') {
       const reasonSuffix = updated.admin_note ? ` Reason: ${updated.admin_note}` : '';
-      this.addUserNotification(
+      await this.addUserNotification(
         updated.seller_id,
         `Your withdrawal request ${reqCode} of ৳${formattedAmt} was Rejected and refunded to your available balance.${reasonSuffix}`,
         'warning',
         `Withdrawal Rejected (${reqCode})`
       );
     } else {
-      this.addUserNotification(
+      await this.addUserNotification(
         updated.seller_id,
         `Your withdrawal request ${reqCode} of ৳${formattedAmt} status has been updated to Pending review.`,
         'info',
@@ -5470,9 +5454,9 @@ export const db = {
   },
 
   // --- Platform Expenses Ledger & Lightweight Telemetry Events ---
-  getPlatformExpenses(): PlatformExpense[] {
+  async getPlatformExpenses(): Promise<PlatformExpense[]> {
     try {
-      const rows = sqlite
+      const rows = await database
         .prepare('SELECT * FROM platform_expenses ORDER BY expense_date DESC, created_at DESC')
         .all() as any[];
       return rows.map((r) => ({
@@ -5492,14 +5476,14 @@ export const db = {
     }
   },
 
-  createPlatformExpense(input: {
+  async createPlatformExpense(input: {
     category: 'operational' | 'marketing' | 'refund' | 'other';
     title: string;
     amount: number;
     expense_date: string;
     notes?: string;
     created_by?: string;
-  }): PlatformExpense {
+  }): Promise<PlatformExpense> {
     const id = `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const now = new Date().toISOString();
     const record: PlatformExpense = {
@@ -5513,7 +5497,7 @@ export const db = {
       created_at: now,
       updated_at: now,
     };
-    sqlite
+    await database
       .prepare(
         `INSERT INTO platform_expenses (id, category, title, amount, expense_date, notes, created_by, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -5532,12 +5516,12 @@ export const db = {
     return record;
   },
 
-  deletePlatformExpense(id: string): boolean {
-    const info = sqlite.prepare('DELETE FROM platform_expenses WHERE id = ?').run(id);
+  async deletePlatformExpense(id: string): Promise<boolean> {
+    const info = await database.prepare('DELETE FROM platform_expenses WHERE id = ?').run(id);
     return Number(info.changes || 0) > 0;
   },
 
-  recordAnalyticsEvent(input: {
+  async recordAnalyticsEvent(input: {
     event_type: 'product_view' | 'page_view' | 'checkout_start';
     product_id?: string;
     seller_id?: string;
@@ -5546,7 +5530,7 @@ export const db = {
     referrer_source?: 'direct' | 'search' | 'social' | 'referral' | 'campaign';
     device_type?: 'desktop' | 'mobile' | 'tablet';
     session_id?: string;
-  }): AnalyticsEventRecord {
+  }): Promise<AnalyticsEventRecord> {
     const id = `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const now = new Date().toISOString();
     const allowedSources = ['direct', 'search', 'social', 'referral', 'campaign'];
@@ -5568,7 +5552,7 @@ export const db = {
         prod.views_count = Number(prod.views_count || 0) + 1;
       }
       try {
-        sqlite
+        await database
           .prepare('UPDATE products SET views_count = COALESCE(views_count, 0) + 1 WHERE id = ?')
           .run(input.product_id);
       } catch {}
@@ -5588,7 +5572,7 @@ export const db = {
     };
 
     try {
-      sqlite
+      await database
         .prepare(
           `INSERT INTO analytics_events (id, event_type, product_id, seller_id, category, page_path, referrer_source, device_type, session_id, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -5611,13 +5595,13 @@ export const db = {
     return record;
   },
 
-  getAnalyticsEvents(sinceIso?: string): AnalyticsEventRecord[] {
+  async getAnalyticsEvents(sinceIso?: string): Promise<AnalyticsEventRecord[]> {
     try {
       const rows = sinceIso
-        ? (sqlite
+        ? (await database
             .prepare('SELECT * FROM analytics_events WHERE created_at >= ? ORDER BY created_at DESC LIMIT 50000')
             .all(sinceIso) as any[])
-        : (sqlite
+        : (await database
             .prepare('SELECT * FROM analytics_events ORDER BY created_at DESC LIMIT 50000')
             .all() as any[]);
       return rows.map((r) => ({
@@ -5639,4 +5623,44 @@ export const db = {
   },
 };
 
-
+withAtomicMethods(db, [
+  'changeUserList',
+  'createUser',
+  'updateUser',
+  'deleteUser',
+  'updateSellerStatus',
+  'transferSellerRole',
+  'lockSellerAccount',
+  'updateSellerAdmin',
+  'deleteSellerAccount',
+  'addUserNotification',
+  'markUserNotificationsRead',
+  'notifyAdmins',
+  'notifyChatStaff',
+  'updateUserKyc',
+  'updateUserKycPaths',
+  'createProduct',
+  'updateProduct',
+  'deleteProduct',
+  'deleteProductAdmin',
+  'sendManualLowStockNotification',
+  'createOrder',
+  'createOrderWithInventoryStrict',
+  'createOrderWithInventory',
+  'restoreOrderInventory',
+  'updateOrder',
+  'updateOrderStatus',
+  'updateCommissionSettings',
+  'createCoupon',
+  'updateCoupon',
+  'toggleCouponStatus',
+  'deleteCoupon',
+  'recordCouponUsage',
+  'createTicket',
+  'updateTicketStatus',
+  'deleteTicket',
+  'updatePostModeration',
+  'deleteFeedPost',
+  'executeSellerWithdrawalTransaction',
+  'updateSellerWithdrawalStatus',
+]);

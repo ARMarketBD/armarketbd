@@ -28,7 +28,7 @@ import {
 } from '../app/Services/marketFeedPollService';
 import { evaluateUserLevel, getCustomerLevelProgress } from '../app/Services/levelService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
-import { sqlite } from '../database/drizzle';
+import { database } from '../database/drizzle';
 import { classifyFeedContentType } from '../src/utils/feedContentClassifier';
 import { createFeedNotification } from '../app/Services/marketFeedNotificationService';
 import {
@@ -89,9 +89,9 @@ function sanitizeUserProfile(user: User) {
  * GET /api/user/profile
  * Returns the current authenticated user's profile details
  */
-userRouter.get('/profile', (req: Request, res: Response): void => {
+userRouter.get('/profile', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({
         error: 'User profile not found.',
@@ -115,7 +115,7 @@ userRouter.get('/profile', (req: Request, res: Response): void => {
  * PUT /api/user/profile
  * Updates allowed profile fields for the authenticated user
  */
-userRouter.put('/profile', (req: Request, res: Response): void => {
+userRouter.put('/profile', async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.user!.id;
     const { name, email, phone, avatar, cover_photo, address, bio, store_name, store_description } = req.body;
@@ -141,7 +141,7 @@ userRouter.put('/profile', (req: Request, res: Response): void => {
         });
         return;
       }
-      const existing = db.findUserByEmail(normalizedEmail);
+      const existing = await db.findUserByEmail(normalizedEmail);
       if (existing && existing.id !== userId) {
         res.status(409).json({
           error: 'This email address is already in use by another account.',
@@ -192,7 +192,7 @@ userRouter.put('/profile', (req: Request, res: Response): void => {
       updates.store_description = String(store_description).trim();
     }
 
-    const updatedUser = db.updateUser(userId, updates);
+    const updatedUser = await db.updateUser(userId, updates);
     if (!updatedUser) {
       res.status(404).json({
         error: 'User account not found.',
@@ -222,7 +222,7 @@ userRouter.put('/security', async (req: Request, res: Response): Promise<void> =
     const userId = req.user!.id;
     const { email, current_password, new_password } = req.body;
 
-    const user = db.findUserById(userId);
+    const user = await db.findUserById(userId);
     if (!user) {
       res.status(404).json({ error: 'User account not found.' });
       return;
@@ -238,7 +238,7 @@ userRouter.put('/security', async (req: Request, res: Response): Promise<void> =
         res.status(400).json({ error: 'Please enter a valid email address.' });
         return;
       }
-      const existing = db.findUserByEmail(normalizedEmail);
+      const existing = await db.findUserByEmail(normalizedEmail);
       if (existing && existing.id !== userId) {
         res.status(409).json({ error: 'This email is already in use by another account.' });
         return;
@@ -271,7 +271,7 @@ userRouter.put('/security', async (req: Request, res: Response): Promise<void> =
       return;
     }
 
-    const updatedUser = db.updateUser(userId, updates);
+    const updatedUser = await db.updateUser(userId, updates);
     res.json({
       success: true,
       message: 'Security credentials updated successfully.',
@@ -348,9 +348,9 @@ userRouter.get('/orders', async (req: Request, res: Response): Promise<void> => 
 });
 
 // GET /api/user/cart - Returns logged-in user's saved cart items
-userRouter.get('/cart', (req: Request, res: Response): void => {
+userRouter.get('/cart', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ error: 'User not found.' });
       return;
@@ -366,7 +366,7 @@ userRouter.get('/cart', (req: Request, res: Response): void => {
 });
 
 // PUT /api/user/cart - Saves logged-in user's cart items in database
-userRouter.put('/cart', (req: Request, res: Response): void => {
+userRouter.put('/cart', async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.user!.id;
     const { cart } = req.body;
@@ -374,7 +374,7 @@ userRouter.put('/cart', (req: Request, res: Response): void => {
       res.status(400).json({ error: 'Cart must be an array of items.' });
       return;
     }
-    const updatedUser = db.updateUser(userId, { cart });
+    const updatedUser = await db.updateUser(userId, { cart });
     res.json({
       success: true,
       cart: updatedUser?.cart || [],
@@ -386,9 +386,9 @@ userRouter.put('/cart', (req: Request, res: Response): void => {
 });
 
 // GET /api/user/wishlist - Returns logged-in user's saved wishlist product IDs
-userRouter.get('/wishlist', (req: Request, res: Response): void => {
+userRouter.get('/wishlist', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ error: 'User not found.' });
       return;
@@ -404,7 +404,7 @@ userRouter.get('/wishlist', (req: Request, res: Response): void => {
 });
 
 // PUT /api/user/wishlist - Saves logged-in user's wishlist in database
-userRouter.put('/wishlist', (req: Request, res: Response): void => {
+userRouter.put('/wishlist', async (req: Request, res: Response): Promise<void> => {
   try {
     const userId = req.user!.id;
     const { wishlist } = req.body;
@@ -412,7 +412,7 @@ userRouter.put('/wishlist', (req: Request, res: Response): void => {
       res.status(400).json({ error: 'Wishlist must be an array of product IDs.' });
       return;
     }
-    const updatedUser = db.updateUser(userId, { wishlist });
+    const updatedUser = await db.updateUser(userId, { wishlist });
     res.json({
       success: true,
       wishlist: updatedUser?.wishlist || [],
@@ -424,9 +424,9 @@ userRouter.put('/wishlist', (req: Request, res: Response): void => {
 });
 
 // GET /api/user/notifications - Returns real notifications from database
-userRouter.get('/notifications', (req: Request, res: Response): void => {
+userRouter.get('/notifications', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -436,8 +436,7 @@ userRouter.get('/notifications', (req: Request, res: Response): void => {
 
     // If dummy or orphaned notifications were purged, persist the clean real-only list
     if (rawNotifs.length !== realNotifs.length) {
-      user.notifications = realNotifs;
-      db.updateUser(user.id, { notifications: realNotifs });
+      await db.changeUserList(user.id, 'notifications', (current) => db.sanitizeUserNotifications(current));
     }
 
     const notifs = realNotifs;
@@ -470,7 +469,8 @@ userRouter.get('/notifications', (req: Request, res: Response): void => {
     });
 
     if (hasNonEnglish) {
-      db.updateUser(user.id, { notifications: sanitizedNotifs });
+      const cleaned = new Map(sanitizedNotifs.map((n) => [n.id, n]));
+      await db.changeUserList(user.id, 'notifications', (current) => current.map((n) => cleaned.get(n.id) || n));
     }
 
     res.json({
@@ -484,15 +484,14 @@ userRouter.get('/notifications', (req: Request, res: Response): void => {
 });
 
 // PATCH /api/user/notifications/mark-read - Marks notifications read
-userRouter.patch('/notifications/mark-read', (req: Request, res: Response): void => {
+userRouter.patch('/notifications/mark-read', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (user && Array.isArray(user.notifications)) {
       const { id } = req.body;
-      const updated = user.notifications.map((n: any) =>
-        !id || n.id === id ? { ...n, read: true, unread: false } : n
+      const updated = await db.changeUserList(user.id, 'notifications', (current) =>
+        current.map((n) => (!id || n.id === id ? { ...n, read: true, unread: false } : n))
       );
-      db.updateUser(user.id, { notifications: updated });
       res.json({ success: true, notifications: updated });
       return;
     }
@@ -504,9 +503,9 @@ userRouter.patch('/notifications/mark-read', (req: Request, res: Response): void
 });
 
 // GET /api/user/support-tickets - Returns customer's real support tickets
-userRouter.get('/support-tickets', (req: Request, res: Response): void => {
+userRouter.get('/support-tickets', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -549,7 +548,7 @@ userRouter.get('/support-tickets', (req: Request, res: Response): void => {
 // POST /api/user/support-tickets - Files a new support ticket in database with 100% persistence
 userRouter.post('/support-tickets', uploadTicket.single('attachment'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -607,7 +606,7 @@ userRouter.post('/support-tickets', uploadTicket.single('attachment'), async (re
     }
 
     // 1. Strictly persist in central SQLite database & disk storage for Super Admin visibility
-    const created = db.createTicket({
+    const created = await db.createTicket({
       user_id: user.id,
       user_name: user.name || 'Customer',
       user_email: user.email || '',
@@ -632,9 +631,7 @@ userRouter.post('/support-tickets', uploadTicket.single('attachment'), async (re
     };
 
     // 2. Also keep user profile ticket history updated
-    const existingTickets = Array.isArray(user.tickets) ? user.tickets : [];
-    const updatedUserTickets = [newTicketItem, ...existingTickets.filter((t: any) => t.id !== created.id)];
-    db.updateUser(user.id, { tickets: updatedUserTickets });
+    const updatedUserTickets = await db.changeUserList(user.id, 'tickets', (current) => [newTicketItem, ...current.filter((t) => t.id !== created.id)]);
 
     // 3. Return full updated list
     const centralTickets = db.getAllTickets().filter(
@@ -665,9 +662,9 @@ userRouter.post('/support-tickets', uploadTicket.single('attachment'), async (re
 });
 
 // GET /api/user/addresses - Returns customer's real delivery addresses
-userRouter.get('/addresses', (req: Request, res: Response): void => {
+userRouter.get('/addresses', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     let addresses = Array.isArray(user?.addresses) ? user!.addresses : [];
     // If user has a default address in profile but no address book list, provide primary address
     if (addresses.length === 0 && user?.address) {
@@ -692,9 +689,9 @@ userRouter.get('/addresses', (req: Request, res: Response): void => {
 });
 
 // POST /api/user/addresses - Adds a new delivery address
-userRouter.post('/addresses', (req: Request, res: Response): void => {
+userRouter.post('/addresses', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -724,9 +721,7 @@ userRouter.post('/addresses', (req: Request, res: Response): void => {
       created_at: new Date().toISOString(),
     };
 
-    const existing = Array.isArray(user.addresses) ? user.addresses : [];
-    const updated = [...existing, newAddr];
-    db.updateUser(user.id, { addresses: updated });
+    const updated = await db.changeUserList(user.id, 'addresses', (current) => [...current, newAddr]);
     res.json({ success: true, address: newAddr, addresses: updated });
   } catch (error) {
     console.error('Error saving address:', error);
@@ -735,17 +730,15 @@ userRouter.post('/addresses', (req: Request, res: Response): void => {
 });
 
 // DELETE /api/user/addresses/:id - Removes a delivery address
-userRouter.delete('/addresses/:id', (req: Request, res: Response): void => {
+userRouter.delete('/addresses/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
     const { id } = req.params;
-    const existing = Array.isArray(user.addresses) ? user.addresses : [];
-    const updated = existing.filter((a: any) => a.id !== id);
-    db.updateUser(user.id, { addresses: updated });
+    const updated = await db.changeUserList(user.id, 'addresses', (current) => current.filter((a) => a.id !== id));
     res.json({ success: true, addresses: updated });
   } catch (error) {
     console.error('Error deleting address:', error);
@@ -754,9 +747,9 @@ userRouter.delete('/addresses/:id', (req: Request, res: Response): void => {
 });
 
 // GET /api/user/payment-methods - Returns customer's real payment methods
-userRouter.get('/payment-methods', (req: Request, res: Response): void => {
+userRouter.get('/payment-methods', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     res.json({
       success: true,
       paymentMethods: Array.isArray(user?.payment_methods) ? user!.payment_methods : [],
@@ -768,9 +761,9 @@ userRouter.get('/payment-methods', (req: Request, res: Response): void => {
 });
 
 // POST /api/user/payment-methods - Adds a new payment method
-userRouter.post('/payment-methods', (req: Request, res: Response): void => {
+userRouter.post('/payment-methods', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -786,9 +779,7 @@ userRouter.post('/payment-methods', (req: Request, res: Response): void => {
       number: String(number).trim(),
       logo: type || 'bKash',
     };
-    const existing = Array.isArray(user.payment_methods) ? user.payment_methods : [];
-    const updated = [...existing, newMethod];
-    db.updateUser(user.id, { payment_methods: updated });
+    const updated = await db.changeUserList(user.id, 'payment_methods', (current) => [...current, newMethod]);
     res.json({ success: true, paymentMethod: newMethod, paymentMethods: updated });
   } catch (error) {
     console.error('Error saving payment method:', error);
@@ -797,17 +788,15 @@ userRouter.post('/payment-methods', (req: Request, res: Response): void => {
 });
 
 // DELETE /api/user/payment-methods/:id - Removes a payment method
-userRouter.delete('/payment-methods/:id', (req: Request, res: Response): void => {
+userRouter.delete('/payment-methods/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
     const { id } = req.params;
-    const existing = Array.isArray(user.payment_methods) ? user.payment_methods : [];
-    const updated = existing.filter((pm: any) => pm.id !== id);
-    db.updateUser(user.id, { payment_methods: updated });
+    const updated = await db.changeUserList(user.id, 'payment_methods', (current) => current.filter((pm) => pm.id !== id));
     res.json({ success: true, paymentMethods: updated });
   } catch (error) {
     console.error('Error deleting payment method:', error);
@@ -816,9 +805,9 @@ userRouter.delete('/payment-methods/:id', (req: Request, res: Response): void =>
 });
 
 // GET /api/user/following - Returns followed sellers
-userRouter.get('/following', (req: Request, res: Response): void => {
+userRouter.get('/following', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     res.json({
       success: true,
       following: Array.isArray(user?.following_sellers) ? user!.following_sellers : [],
@@ -830,9 +819,9 @@ userRouter.get('/following', (req: Request, res: Response): void => {
 });
 
 // POST /api/user/following - Mutual-free 4-way follow (Seller↔Seller, Seller→Customer, Customer→Seller, Customer→Customer)
-userRouter.post('/following', (req: Request, res: Response): void => {
+userRouter.post('/following', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -844,7 +833,7 @@ userRouter.post('/following', (req: Request, res: Response): void => {
       return;
     }
 
-    const target = db.findUserById(rawTargetId) || db.getAllUsers().find((u) => u.shop_id === rawTargetId || u.customer_id === rawTargetId);
+    const target = await db.findUserById(rawTargetId) || db.getAllUsers().find((u) => u.shop_id === rawTargetId || u.customer_id === rawTargetId);
     if (!target || target.is_banned) {
       res.status(404).json({ success: false, error: 'Account not found.' });
       return;
@@ -855,12 +844,13 @@ userRouter.post('/following', (req: Request, res: Response): void => {
     }
 
     const existing = Array.isArray(user.following_sellers) ? [...user.following_sellers] : [];
-    const alreadyFollowing = existing.some((s: any) => {
+    const isTarget = (s: any) => {
       const entryId = typeof s === 'string' ? s : String(s?.id || s?.seller_id || '');
-      return entryId === target.id || (target.shop_id && entryId === target.shop_id);
-    });
+      return entryId === target.id || Boolean(target.shop_id && entryId === target.shop_id);
+    };
+    const alreadyFollowing = existing.some(isTarget);
 
-    syncUserFollowRecord(user.id, target.id, 'follow');
+    await syncUserFollowRecord(user.id, target.id, 'follow');
     invalidateFeedRankingCache(user.id);
 
     if (alreadyFollowing) {
@@ -878,16 +868,17 @@ userRouter.post('/following', (req: Request, res: Response): void => {
       customer_id: target.customer_id || '',
       followed_at: new Date().toISOString(),
     };
-    const updated = [newEntry, ...existing];
-    db.updateUser(user.id, { following_sellers: updated });
+    const updated = await db.changeUserList(user.id, 'following_sellers', (current) =>
+      current.some(isTarget) ? current : [newEntry, ...current]
+    );
 
-    recordUserInterestSignal(user.id, 'seller', `seller:${target.id}`, 2.5);
+    await recordUserInterestSignal(user.id, 'seller', `seller:${target.id}`, 2.5);
     if (target.business_type) {
-      recordUserInterestSignal(user.id, 'topic', target.business_type, 1.4);
+      await recordUserInterestSignal(user.id, 'topic', target.business_type, 1.4);
     }
 
     const actorDisplay = user.role === 'seller' ? user.store_name || user.name : user.name;
-    createFeedNotification({
+    await createFeedNotification({
       userId: target.id,
       actorId: user.id,
       actorName: actorDisplay,
@@ -909,24 +900,24 @@ userRouter.post('/following', (req: Request, res: Response): void => {
 });
 
 // DELETE /api/user/following/:id - Unfollows a seller or customer
-userRouter.delete('/following/:id', (req: Request, res: Response): void => {
+userRouter.delete('/following/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
     const { id } = req.params;
-    const target = db.findUserById(id) || db.getAllUsers().find((u) => u.shop_id === id || u.customer_id === id);
-    const existing = Array.isArray(user.following_sellers) ? user.following_sellers : [];
-    const updated = existing.filter((s: any) => {
-      const entryId = typeof s === 'string' ? s : String(s?.id || s?.seller_id || '');
-      if (entryId === String(id)) return false;
-      if (target && (entryId === target.id || (target.shop_id && entryId === target.shop_id))) return false;
-      return true;
-    });
-    db.updateUser(user.id, { following_sellers: updated });
-    syncUserFollowRecord(user.id, target?.id || String(id), 'unfollow');
+    const target = await db.findUserById(id) || db.getAllUsers().find((u) => u.shop_id === id || u.customer_id === id);
+    const updated = await db.changeUserList(user.id, 'following_sellers', (current) =>
+      current.filter((s) => {
+        const entryId = typeof s === 'string' ? s : String(s?.id || s?.seller_id || '');
+        if (entryId === String(id)) return false;
+        if (target && (entryId === target.id || (target.shop_id && entryId === target.shop_id))) return false;
+        return true;
+      })
+    );
+    await syncUserFollowRecord(user.id, target?.id || String(id), 'unfollow');
     invalidateFeedRankingCache(user.id);
     res.json({ success: true, following: updated });
   } catch (error) {
@@ -936,9 +927,9 @@ userRouter.delete('/following/:id', (req: Request, res: Response): void => {
 });
 
 // GET /api/user/reviews - Returns reviews submitted by the user
-userRouter.get('/reviews', (req: Request, res: Response): void => {
+userRouter.get('/reviews', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     res.json({
       success: true,
       reviews: Array.isArray(user?.reviews) ? user!.reviews : [],
@@ -950,9 +941,9 @@ userRouter.get('/reviews', (req: Request, res: Response): void => {
 });
 
 // GET /api/user/reviews/eligibility/:productId - Checks if user can review a product
-userRouter.get('/reviews/eligibility/:productId', (req: Request, res: Response): void => {
+userRouter.get('/reviews/eligibility/:productId', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(401).json({ success: false, error: 'Authentication required.' });
       return;
@@ -1024,9 +1015,9 @@ userRouter.get('/reviews/eligibility/:productId', (req: Request, res: Response):
 });
 
 // POST /api/user/reviews - Submits or updates a verified review
-userRouter.post('/reviews', (req: Request, res: Response): void => {
+userRouter.post('/reviews', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -1098,9 +1089,9 @@ userRouter.post('/reviews', (req: Request, res: Response): void => {
       if (!existingReview.product_title) existingReview.product_title = productTitle;
       if (!existingReview.seller_id) existingReview.seller_id = sellerId;
       existingReview.updated_at = new Date().toISOString();
-      db.saveReview(existingReview);
+      await db.saveReview(existingReview);
       if (sellerId) {
-        evaluateUserLevel(sellerId);
+        await evaluateUserLevel(sellerId);
       }
 
       res.json({
@@ -1129,9 +1120,9 @@ userRouter.post('/reviews', (req: Request, res: Response): void => {
       updated_at: new Date().toISOString(),
     };
 
-    db.saveReview(newRev);
+    await db.saveReview(newRev);
     if (sellerId) {
-      evaluateUserLevel(sellerId);
+      await evaluateUserLevel(sellerId);
     }
 
     res.json({
@@ -1147,9 +1138,9 @@ userRouter.post('/reviews', (req: Request, res: Response): void => {
 });
 
 // GET /api/user/groups - Returns followed groups/channels from database
-userRouter.get('/groups', (req: Request, res: Response): void => {
+userRouter.get('/groups', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     res.json({
       success: true,
       groups: Array.isArray(user?.joined_groups) ? user!.joined_groups : [],
@@ -1161,9 +1152,9 @@ userRouter.get('/groups', (req: Request, res: Response): void => {
 });
 
 // POST /api/user/groups - Joins or creates a community group in database
-userRouter.post('/groups', (req: Request, res: Response): void => {
+userRouter.post('/groups', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -1196,21 +1187,22 @@ userRouter.post('/groups', (req: Request, res: Response): void => {
       created_at: new Date().toISOString(),
     };
 
-    const updated = [...existing, newGroup];
-    db.updateUser(user.id, { joined_groups: updated });
+    const updated = await db.changeUserList(user.id, 'joined_groups', (current) =>
+      current.some((g) => g.name === cleanName) ? current : [...current, newGroup]
+    );
 
-    const syncedGroupId = syncGroupMembershipRecord(user.id, newGroup, 'join');
-    recordUserInterestSignal(user.id, 'group', cleanName, 3.0);
+    const syncedGroupId = await syncGroupMembershipRecord(user.id, newGroup, 'join');
+    await recordUserInterestSignal(user.id, 'group', cleanName, 3.0);
     if (newGroup.category) {
-      recordUserInterestSignal(user.id, 'topic', String(newGroup.category), 2.0);
+      await recordUserInterestSignal(user.id, 'topic', String(newGroup.category), 2.0);
     }
     invalidateFeedRankingCache(user.id);
 
     if (syncedGroupId && !isNewGroup) {
-      const grpRow = sqlite.prepare('SELECT created_by FROM feed_groups WHERE id = ?').get(syncedGroupId) as { created_by?: string } | undefined;
+      const grpRow = await database.prepare('SELECT created_by FROM feed_groups WHERE id = ?').get(syncedGroupId) as { created_by?: string } | undefined;
       if (grpRow?.created_by && grpRow.created_by !== user.id) {
         const actorDisplay = user.role === 'seller' ? user.store_name || user.name : user.name;
-        createFeedNotification({
+        await createFeedNotification({
           userId: grpRow.created_by,
           actorId: user.id,
           actorName: actorDisplay,
@@ -1240,9 +1232,9 @@ userRouter.post('/groups', (req: Request, res: Response): void => {
 });
 
 // DELETE /api/user/groups/:id - Leaves or permanently deletes a group
-userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
+userRouter.delete('/groups/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -1262,10 +1254,11 @@ userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
       }
     }
 
-    const updated = existing.filter((g: any) => String(g.id) !== String(groupId) && g.name !== groupId);
-    db.updateUser(user.id, { joined_groups: updated });
+    const updated = await db.changeUserList(user.id, 'joined_groups', (current) =>
+      current.filter((g) => String(g.id) !== String(groupId) && g.name !== groupId)
+    );
 
-    syncGroupMembershipRecord(
+    await syncGroupMembershipRecord(
       user.id,
       { id: String(targetGroup?.id || groupId), name: String(targetGroup?.name || groupId) },
       isPermanent ? 'delete' : 'leave'
@@ -1280,8 +1273,9 @@ userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
           if (u.id !== user.id && Array.isArray(u.joined_groups)) {
             const hasGroup = u.joined_groups.some((g: any) => String(g.id) === String(groupId) || g.name === targetGroup.name);
             if (hasGroup) {
-              const uUpdated = u.joined_groups.filter((g: any) => String(g.id) !== String(groupId) && g.name !== targetGroup.name);
-              db.updateUser(u.id, { joined_groups: uUpdated });
+              await db.changeUserList(u.id, 'joined_groups', (current) =>
+                current.filter((g) => String(g.id) !== String(groupId) && g.name !== targetGroup.name)
+              );
             }
           }
         }
@@ -1302,9 +1296,9 @@ userRouter.delete('/groups/:id', (req: Request, res: Response): void => {
 });
 
 // GET /api/user/posts - Returns posts authored by the user from database
-userRouter.get('/posts', (req: Request, res: Response): void => {
+userRouter.get('/posts', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     const rawPosts = Array.isArray(user?.posts)
       ? user!.posts.map((p: any) => ({
           ...p,
@@ -1315,7 +1309,7 @@ userRouter.get('/posts', (req: Request, res: Response): void => {
           is_pinned: Boolean(p?.is_pinned),
         }))
       : [];
-    const posts = hydratePollStateForPosts(rawPosts, user?.id);
+    const posts = await hydratePollStateForPosts(rawPosts, user?.id);
     res.json({
       success: true,
       posts,
@@ -1327,9 +1321,9 @@ userRouter.get('/posts', (req: Request, res: Response): void => {
 });
 
 // POST /api/user/posts - Publishes a new post in market feed in database (Published immediately; admin can hide anytime)
-userRouter.post('/posts', (req: Request, res: Response): void => {
+userRouter.post('/posts', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -1535,14 +1529,12 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
       created_at: now,
       updated_at: now,
     };
-    const existing = Array.isArray(user.posts) ? user.posts : [];
-    const updated = [newPost, ...existing];
-    db.updateUser(user.id, { posts: updated });
-    upsertFeedPostRecord(newPost, user);
-    recordUserInterestSignal(user.id, 'tag', cleanTag, 1.2);
+    const updated = await db.changeUserList(user.id, 'posts', (current) => [newPost, ...current]);
+    await upsertFeedPostRecord(newPost, user);
+    await recordUserInterestSignal(user.id, 'tag', cleanTag, 1.2);
     invalidateFeedRankingCache();
 
-    const [hydratedPost] = hydratePollStateForPosts([newPost], user.id);
+    const [hydratedPost] = await hydratePollStateForPosts([newPost], user.id);
     res.json({ success: true, post: hydratedPost || newPost, posts: updated });
   } catch (error) {
     console.error('Error creating post:', error);
@@ -1554,10 +1546,10 @@ userRouter.post('/posts', (req: Request, res: Response): void => {
  * PUT /api/user/posts/:id
  * Updates an existing feed post authored by the user
  */
-userRouter.put('/posts/:id', (req: Request, res: Response): void => {
+userRouter.put('/posts/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const postId = req.params.id;
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -1710,12 +1702,13 @@ userRouter.put('/posts/:id', (req: Request, res: Response): void => {
       updated_at: now,
     };
 
-    existingPosts[found.index] = updatedPost;
-    db.updateUser(found.user.id, { posts: existingPosts });
-    upsertFeedPostRecord({ ...updatedPost, author_id: found.user.id }, found.user);
+    await db.changeUserList(found.user.id, 'posts', (current) =>
+      current.map((post) => (String(post.id) === String(currentPost?.id) ? updatedPost : post))
+    );
+    await upsertFeedPostRecord({ ...updatedPost, author_id: found.user.id }, found.user);
     invalidateFeedRankingCache();
 
-    const [hydratedUpdated] = hydratePollStateForPosts(
+    const [hydratedUpdated] = await hydratePollStateForPosts(
       [
         {
           ...updatedPost,
@@ -1742,10 +1735,10 @@ userRouter.put('/posts/:id', (req: Request, res: Response): void => {
  * DELETE /api/user/posts/:id
  * Deletes a feed post authored by the user
  */
-userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
+userRouter.delete('/posts/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const postId = req.params.id;
-    const user = req.user ? db.findUserById(req.user.id) : null;
+    const user = req.user ? await db.findUserById(req.user.id) : null;
 
     const found = db.findPostById(postId);
     if (!found) {
@@ -1758,8 +1751,8 @@ userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
       return;
     }
 
-    const deleted = db.deleteFeedPost(postId);
-    deleteFeedPostRecord(postId);
+    const deleted = await db.deleteFeedPost(postId);
+    await deleteFeedPostRecord(postId);
     invalidateFeedRankingCache();
     if (deleted) {
       res.json({ success: true, message: 'Post deleted successfully.' });
@@ -1776,37 +1769,37 @@ userRouter.delete('/posts/:id', (req: Request, res: Response): void => {
  * POST /api/user/posts/:postId/react
  * Toggles like reaction on a Market Feed post with feed notification & cache invalidation
  */
-userRouter.post('/posts/:postId/react', (req: Request, res: Response): void => {
+userRouter.post('/posts/:postId/react', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
     const postId = String(req.params.postId || '').trim();
-    const existing = sqlite
+    const existing = await database
       .prepare('SELECT post_id FROM feed_reactions WHERE post_id = ? AND user_id = ?')
       .get(postId, user.id);
 
     let liked = false;
     if (existing) {
-      sqlite.prepare('DELETE FROM feed_reactions WHERE post_id = ? AND user_id = ?').run(postId, user.id);
+      await database.prepare('DELETE FROM feed_reactions WHERE post_id = ? AND user_id = ?').run(postId, user.id);
       liked = false;
     } else {
-      sqlite
+      await database
         .prepare('INSERT OR IGNORE INTO feed_reactions (post_id, user_id, reaction_type, created_at) VALUES (?, ?, ?, ?)')
         .run(postId, user.id, 'like', new Date().toISOString());
       liked = true;
 
       const found = db.findPostById(postId);
-      recordUserInterestSignal(user.id, 'interaction', 'like', 1.2);
-      if (found?.post?.tag) recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 1.4);
-      if (found?.user?.id) recordUserInterestSignal(user.id, 'seller', `seller:${found.user.id}`, 1.1);
+      await recordUserInterestSignal(user.id, 'interaction', 'like', 1.2);
+      if (found?.post?.tag) await recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 1.4);
+      if (found?.user?.id) await recordUserInterestSignal(user.id, 'seller', `seller:${found.user.id}`, 1.1);
 
       if (found?.user && found.user.id !== user.id) {
         const actorDisplay = user.role === 'seller' ? user.store_name || user.name : user.name;
         const isGroupPost = Boolean(found.post.group && String(found.post.group).trim() !== 'General Discussion');
-        createFeedNotification({
+        await createFeedNotification({
           userId: found.user.id,
           actorId: user.id,
           actorName: actorDisplay,
@@ -1823,9 +1816,9 @@ userRouter.post('/posts/:postId/react', (req: Request, res: Response): void => {
       }
     }
 
-    updatePostEngagementCounters(postId);
+    await updatePostEngagementCounters(postId);
     invalidateFeedRankingCache(user.id);
-    const cntRow = sqlite.prepare('SELECT COUNT(*) as cnt FROM feed_reactions WHERE post_id = ?').get(postId) as { cnt?: number };
+    const cntRow = await database.prepare('SELECT COUNT(*) as cnt FROM feed_reactions WHERE post_id = ?').get(postId) as { cnt?: number };
     res.json({ success: true, liked, likes_count: Number(cntRow?.cnt || 0) });
   } catch (error) {
     console.error('Error toggling post reaction:', error);
@@ -1837,33 +1830,33 @@ userRouter.post('/posts/:postId/react', (req: Request, res: Response): void => {
  * POST /api/user/posts/:postId/save
  * Toggles bookmark save state on a Market Feed post
  */
-userRouter.post('/posts/:postId/save', (req: Request, res: Response): void => {
+userRouter.post('/posts/:postId/save', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
     const postId = String(req.params.postId || '').trim();
-    const existing = sqlite
+    const existing = await database
       .prepare('SELECT post_id FROM feed_saves WHERE post_id = ? AND user_id = ?')
       .get(postId, user.id);
 
     let saved = false;
     if (existing) {
-      sqlite.prepare('DELETE FROM feed_saves WHERE post_id = ? AND user_id = ?').run(postId, user.id);
+      await database.prepare('DELETE FROM feed_saves WHERE post_id = ? AND user_id = ?').run(postId, user.id);
       saved = false;
     } else {
-      sqlite
+      await database
         .prepare('INSERT OR IGNORE INTO feed_saves (post_id, user_id, created_at) VALUES (?, ?, ?)')
         .run(postId, user.id, new Date().toISOString());
       saved = true;
       const found = db.findPostById(postId);
-      if (found?.post?.tag) recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 2.0);
-      if (found?.user?.id) recordUserInterestSignal(user.id, 'seller', `seller:${found.user.id}`, 1.6);
+      if (found?.post?.tag) await recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 2.0);
+      if (found?.user?.id) await recordUserInterestSignal(user.id, 'seller', `seller:${found.user.id}`, 1.6);
     }
 
-    updatePostEngagementCounters(postId);
+    await updatePostEngagementCounters(postId);
     invalidateFeedRankingCache(user.id);
     res.json({ success: true, saved });
   } catch (error) {
@@ -1876,28 +1869,28 @@ userRouter.post('/posts/:postId/save', (req: Request, res: Response): void => {
  * POST /api/user/posts/:postId/share
  * Records post share telemetry and triggers feed notification
  */
-userRouter.post('/posts/:postId/share', (req: Request, res: Response): void => {
+userRouter.post('/posts/:postId/share', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
     const postId = String(req.params.postId || '').trim();
     const shareId = `fsh_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    sqlite
+    await database
       .prepare('INSERT INTO feed_shares (id, post_id, user_id, created_at) VALUES (?, ?, ?, ?)')
       .run(shareId, postId, user.id, new Date().toISOString());
 
-    updatePostEngagementCounters(postId);
+    await updatePostEngagementCounters(postId);
     invalidateFeedRankingCache(user.id);
 
     const found = db.findPostById(postId);
-    if (found?.post?.tag) recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 1.8);
+    if (found?.post?.tag) await recordUserInterestSignal(user.id, 'tag', String(found.post.tag), 1.8);
     if (found?.user && found.user.id !== user.id) {
       const actorDisplay = user.role === 'seller' ? user.store_name || user.name : user.name;
       const isGroupPost = Boolean(found.post.group && String(found.post.group).trim() !== 'General Discussion');
-      createFeedNotification({
+      await createFeedNotification({
         userId: found.user.id,
         actorId: user.id,
         actorName: actorDisplay,
@@ -1913,7 +1906,7 @@ userRouter.post('/posts/:postId/share', (req: Request, res: Response): void => {
       });
     }
 
-    const cntRow = sqlite.prepare('SELECT COUNT(*) as cnt FROM feed_shares WHERE post_id = ?').get(postId) as { cnt?: number };
+    const cntRow = await database.prepare('SELECT COUNT(*) as cnt FROM feed_shares WHERE post_id = ?').get(postId) as { cnt?: number };
     res.json({ success: true, shares_count: Number(cntRow?.cnt || 0) });
   } catch (error) {
     console.error('Error recording share:', error);
@@ -1925,15 +1918,15 @@ userRouter.post('/posts/:postId/share', (req: Request, res: Response): void => {
  * POST /api/user/posts/:postId/hide
  * Hides a post permanently from this viewer's feed
  */
-userRouter.post('/posts/:postId/hide', (req: Request, res: Response): void => {
+userRouter.post('/posts/:postId/hide', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
     const postId = String(req.params.postId || '').trim();
-    sqlite
+    await database
       .prepare('INSERT OR IGNORE INTO feed_hides (post_id, user_id, created_at) VALUES (?, ?, ?)')
       .run(postId, user.id, new Date().toISOString());
     invalidateFeedRankingCache(user.id);
@@ -1948,16 +1941,16 @@ userRouter.post('/posts/:postId/hide', (req: Request, res: Response): void => {
  * POST /api/user/posts/:postId/poll-vote
  * Casts or switches a single-choice vote on a Market Feed poll
  */
-userRouter.post('/posts/:postId/poll-vote', (req: Request, res: Response): void => {
+userRouter.post('/posts/:postId/poll-vote', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
 
     const optionId = String(req.body?.optionId || req.body?.option_id || '').trim();
-    const poll = castPollVote({
+    const poll = await castPollVote({
       postId: req.params.postId,
       user,
       optionId,
@@ -1981,9 +1974,9 @@ userRouter.post('/posts/:postId/poll-vote', (req: Request, res: Response): void 
  * POST /api/user/posts/:postId/comments
  * Persists a comment on a Market Feed post (blocks feed_restricted users, phone numbers & external links)
  */
-userRouter.post('/posts/:postId/comments', (req: Request, res: Response): void => {
+userRouter.post('/posts/:postId/comments', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
@@ -1991,7 +1984,7 @@ userRouter.post('/posts/:postId/comments', (req: Request, res: Response): void =
 
     const content = String(req.body?.content || '').trim();
     const linkContext = resolveAllowedLinkContextFromRequest(req);
-    const comment = marketFeedReportService.createComment({
+    const comment = await marketFeedReportService.createComment({
       postId: req.params.postId,
       user,
       content,
@@ -2016,15 +2009,15 @@ userRouter.post('/posts/:postId/comments', (req: Request, res: Response): void =
  * DELETE /api/user/posts/:postId/comments/:commentId
  * Deletes the authenticated user's own comment
  */
-userRouter.delete('/posts/:postId/comments/:commentId', (req: Request, res: Response): void => {
+userRouter.delete('/posts/:postId/comments/:commentId', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'User not found.' });
       return;
     }
 
-    const deleted = marketFeedReportService.deleteOwnComment(req.params.commentId, user);
+    const deleted = await marketFeedReportService.deleteOwnComment(req.params.commentId, user);
     if (!deleted) {
       res.status(404).json({ success: false, error: 'Comment not found.' });
       return;
@@ -2044,9 +2037,9 @@ userRouter.delete('/posts/:postId/comments/:commentId', (req: Request, res: Resp
  * POST /api/user/market-feed-reports
  * Submits a real-time Post or Comment report to the database & broadcasts via SSE to Admin Dashboard
  */
-userRouter.post('/market-feed-reports', (req: Request, res: Response): void => {
+userRouter.post('/market-feed-reports', async (req: Request, res: Response): Promise<void> => {
   try {
-    const user = db.findUserById(req.user!.id);
+    const user = await db.findUserById(req.user!.id);
     if (!user) {
       res.status(404).json({ success: false, error: 'Reporter account not found.' });
       return;
@@ -2055,7 +2048,7 @@ userRouter.post('/market-feed-reports', (req: Request, res: Response): void => {
     const body = req.body || {};
     const reportType = body.report_type === 'comment' ? 'comment' : 'post';
 
-    const report = marketFeedReportService.submitReport({
+    const report = await marketFeedReportService.submitReport({
       reporterUser: user,
       reportType,
       postId: String(body.post_id || ''),
@@ -2091,9 +2084,9 @@ userRouter.post('/market-feed-reports', (req: Request, res: Response): void => {
  * GET /api/user/level-progress
  * Strictly private endpoint for the authenticated customer's own Level Progress Card.
  */
-userRouter.get('/level-progress', (req: Request, res: Response): void => {
+userRouter.get('/level-progress', async (req: Request, res: Response): Promise<void> => {
   try {
-    const progress = getCustomerLevelProgress(req.user!.id);
+    const progress = await getCustomerLevelProgress(req.user!.id);
     if (!progress) {
       res.status(404).json({ success: false, error: 'Customer level progress is only available for buyer accounts.' });
       return;

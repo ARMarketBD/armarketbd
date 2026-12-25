@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import net from 'net';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db } from '../Repositories/db';
 import {
   EMAIL_DEFAULT_PROVIDER,
@@ -181,10 +181,10 @@ function normalizeEmailProvider(val: unknown): EmailProviderKey {
   return VALID_EMAIL_PROVIDERS.includes(s) ? s : 'custom_smtp';
 }
 
-function ensureSettingsRow(): any {
+async function ensureSettingsRow(): Promise<any> {
   if (cachedRow) return cachedRow;
 
-  const existing = sqlite.prepare("SELECT * FROM communication_settings WHERE id = 'default'").get() as any;
+  const existing = await database.prepare("SELECT * FROM communication_settings WHERE id = 'default'").get() as any;
   if (existing) {
     cachedRow = existing;
     return existing;
@@ -194,7 +194,7 @@ function ensureSettingsRow(): any {
   const defaultSmsProvider = normalizeSmsProvider(SMS_DEFAULT_PROVIDER);
   const defaultEmailProvider = normalizeEmailProvider(EMAIL_DEFAULT_PROVIDER);
 
-  sqlite
+  await database
     .prepare(
       `INSERT OR IGNORE INTO communication_settings (
         id, sms_enabled, sms_provider, sms_api_url, sms_api_key_enc, sms_api_secret_enc,
@@ -221,7 +221,7 @@ function ensureSettingsRow(): any {
       nowIso
     );
 
-  const created = sqlite.prepare("SELECT * FROM communication_settings WHERE id = 'default'").get() as any;
+  const created = await database.prepare("SELECT * FROM communication_settings WHERE id = 'default'").get() as any;
   cachedRow = created;
   return created;
 }
@@ -230,8 +230,8 @@ export function invalidateCommunicationSettingsCache(): void {
   cachedRow = null;
 }
 
-export function getCommunicationRuntimeConfig(): CommunicationRuntimeConfig {
-  const row = ensureSettingsRow();
+export async function getCommunicationRuntimeConfig(): Promise<CommunicationRuntimeConfig> {
+  const row = await ensureSettingsRow();
   return {
     sms_enabled: Boolean(row.sms_enabled),
     sms_provider: normalizeSmsProvider(row.sms_provider),
@@ -269,8 +269,8 @@ export function getCommunicationRuntimeConfig(): CommunicationRuntimeConfig {
   };
 }
 
-export function getCommunicationSettingsMasked(): CommunicationSettingsMaskedView {
-  const row = ensureSettingsRow();
+export async function getCommunicationSettingsMasked(): Promise<CommunicationSettingsMaskedView> {
+  const row = await ensureSettingsRow();
   const smsKeyEnc = String(row.sms_api_key_enc || '');
   const smsSecretEnc = String(row.sms_api_secret_enc || '');
   const emailSmtpPassEnc = String(row.email_smtp_pass_enc || '');
@@ -326,7 +326,7 @@ function isMaskedOrUnchangedSecretInput(rawInput: unknown, existingEnc: string):
   return false;
 }
 
-export function saveSmsGatewaySettings(
+export async function saveSmsGatewaySettings(
   payload: {
     sms_enabled?: boolean;
     sms_provider?: string;
@@ -341,95 +341,97 @@ export function saveSmsGatewaySettings(
     sms_sandbox_mode?: boolean;
   },
   actor?: { id?: string; name?: string; email?: string; role?: string; ip?: string }
-): CommunicationSettingsMaskedView {
-  const current = ensureSettingsRow();
-  const provider = payload.sms_provider ? normalizeSmsProvider(payload.sms_provider) : normalizeSmsProvider(current.sms_provider);
-  const apiUrl =
-    payload.sms_api_url !== undefined
-      ? validateExternalGatewayUrl(payload.sms_api_url, true)
-      : String(current.sms_api_url || '');
+): Promise<CommunicationSettingsMaskedView> {
+  return database.transaction(async () => {
+    const current = await ensureSettingsRow();
+    const provider = payload.sms_provider ? normalizeSmsProvider(payload.sms_provider) : normalizeSmsProvider(current.sms_provider);
+    const apiUrl =
+      payload.sms_api_url !== undefined
+        ? validateExternalGatewayUrl(payload.sms_api_url, true)
+        : String(current.sms_api_url || '');
 
-  let nextKeyEnc = String(current.sms_api_key_enc || '');
-  if (payload.clear_sms_api_key) {
-    nextKeyEnc = '';
-  } else if (!isMaskedOrUnchangedSecretInput(payload.sms_api_key, nextKeyEnc)) {
-    nextKeyEnc = encryptSecret(payload.sms_api_key);
-  }
+    let nextKeyEnc = String(current.sms_api_key_enc || '');
+    if (payload.clear_sms_api_key) {
+      nextKeyEnc = '';
+    } else if (!isMaskedOrUnchangedSecretInput(payload.sms_api_key, nextKeyEnc)) {
+      nextKeyEnc = encryptSecret(payload.sms_api_key);
+    }
 
-  let nextSecretEnc = String(current.sms_api_secret_enc || '');
-  if (payload.clear_sms_api_secret) {
-    nextSecretEnc = '';
-  } else if (!isMaskedOrUnchangedSecretInput(payload.sms_api_secret, nextSecretEnc)) {
-    nextSecretEnc = encryptSecret(payload.sms_api_secret);
-  }
+    let nextSecretEnc = String(current.sms_api_secret_enc || '');
+    if (payload.clear_sms_api_secret) {
+      nextSecretEnc = '';
+    } else if (!isMaskedOrUnchangedSecretInput(payload.sms_api_secret, nextSecretEnc)) {
+      nextSecretEnc = encryptSecret(payload.sms_api_secret);
+    }
 
-  const smsEnabled = payload.sms_enabled !== undefined ? (payload.sms_enabled ? 1 : 0) : Number(current.sms_enabled || 0);
-  const smsSandbox = payload.sms_sandbox_mode !== undefined ? (payload.sms_sandbox_mode ? 1 : 0) : Number(current.sms_sandbox_mode || 0);
-  const username = payload.sms_username !== undefined ? String(payload.sms_username).trim().slice(0, 120) : String(current.sms_username || '');
-  const orderUpdates =
-    payload.sms_order_updates_enabled !== undefined
-      ? (payload.sms_order_updates_enabled ? 1 : 0)
-      : Number(current.sms_order_updates_enabled || 0);
-  // A saved balance belongs to one account, so clear it when the account changes.
-  const accountChanged =
-    provider !== current.sms_provider || username !== String(current.sms_username || '') || nextKeyEnc !== current.sms_api_key_enc;
-  const senderId = payload.sms_sender_id !== undefined ? String(payload.sms_sender_id).trim().slice(0, 40) : String(current.sms_sender_id || '');
-  const nowIso = new Date().toISOString();
+    const smsEnabled = payload.sms_enabled !== undefined ? (payload.sms_enabled ? 1 : 0) : Number(current.sms_enabled || 0);
+    const smsSandbox = payload.sms_sandbox_mode !== undefined ? (payload.sms_sandbox_mode ? 1 : 0) : Number(current.sms_sandbox_mode || 0);
+    const username = payload.sms_username !== undefined ? String(payload.sms_username).trim().slice(0, 120) : String(current.sms_username || '');
+    const orderUpdates =
+      payload.sms_order_updates_enabled !== undefined
+        ? (payload.sms_order_updates_enabled ? 1 : 0)
+        : Number(current.sms_order_updates_enabled || 0);
+    // A saved balance belongs to one account, so clear it when the account changes.
+    const accountChanged =
+      provider !== current.sms_provider || username !== String(current.sms_username || '') || nextKeyEnc !== current.sms_api_key_enc;
+    const senderId = payload.sms_sender_id !== undefined ? String(payload.sms_sender_id).trim().slice(0, 40) : String(current.sms_sender_id || '');
+    const nowIso = new Date().toISOString();
 
-  // Reset connection status to 'disconnected' (or 'sandbox') when configuration changes until verified
-  const nextStatus = smsSandbox ? 'sandbox' : 'disconnected';
+    // Reset connection status to 'disconnected' (or 'sandbox') when configuration changes until verified
+    const nextStatus = smsSandbox ? 'sandbox' : 'disconnected';
 
-  sqlite
-    .prepare(
-      `UPDATE communication_settings
+    await database
+      .prepare(
+        `UPDATE communication_settings
        SET sms_enabled = ?, sms_provider = ?, sms_api_url = ?, sms_api_key_enc = ?, sms_api_secret_enc = ?,
            sms_username = ?, sms_order_updates_enabled = ?, sms_sender_id = ?, sms_sandbox_mode = ?, sms_connection_status = ?, sms_last_error = NULL,
            updated_by = ?, updated_at = ?
        WHERE id = 'default'`
-    )
-    .run(
-      smsEnabled,
-      provider,
-      apiUrl,
-      nextKeyEnc,
-      nextSecretEnc,
-      username,
-      orderUpdates,
-      senderId,
-      smsSandbox,
-      nextStatus,
-      actor?.email || actor?.id || 'admin',
-      nowIso
-    );
+      )
+      .run(
+        smsEnabled,
+        provider,
+        apiUrl,
+        nextKeyEnc,
+        nextSecretEnc,
+        username,
+        orderUpdates,
+        senderId,
+        smsSandbox,
+        nextStatus,
+        actor?.email || actor?.id || 'admin',
+        nowIso
+      );
 
-  if (accountChanged) {
-    sqlite
-      .prepare(
-        `UPDATE communication_settings
+    if (accountChanged) {
+      await database
+        .prepare(
+          `UPDATE communication_settings
          SET sms_balance = NULL, sms_balance_expires_at = NULL, sms_balance_checked_at = NULL, sms_balance_alerts = NULL
          WHERE id = 'default'`
-      )
-      .run();
-  }
+        )
+        .run();
+    }
 
-  invalidateCommunicationSettingsCache();
+    invalidateCommunicationSettingsCache();
 
-  db.recordActivityLog({
-    action: 'Updated SMS Gateway Settings',
-    category: 'system',
-    actor_id: actor?.id,
-    actor_name: actor?.name || 'Admin',
-    actor_email: actor?.email,
-    actor_role: actor?.role || 'admin',
-    ip: actor?.ip,
-    status: 'success',
-    details: `Provider=${provider}, Enabled=${Boolean(smsEnabled)}, Sandbox=${Boolean(smsSandbox)}, SenderID=${senderId || 'unset'}`,
+    await db.recordActivityLog({
+      action: 'Updated SMS Gateway Settings',
+      category: 'system',
+      actor_id: actor?.id,
+      actor_name: actor?.name || 'Admin',
+      actor_email: actor?.email,
+      actor_role: actor?.role || 'admin',
+      ip: actor?.ip,
+      status: 'success',
+      details: `Provider=${provider}, Enabled=${Boolean(smsEnabled)}, Sandbox=${Boolean(smsSandbox)}, SenderID=${senderId || 'unset'}`,
+    });
+
+    return await getCommunicationSettingsMasked();
   });
-
-  return getCommunicationSettingsMasked();
 }
 
-export function saveEmailGatewaySettings(
+export async function saveEmailGatewaySettings(
   payload: {
     email_enabled?: boolean;
     email_provider?: string;
@@ -448,8 +450,8 @@ export function saveEmailGatewaySettings(
     email_sandbox_mode?: boolean;
   },
   actor?: { id?: string; name?: string; email?: string; role?: string; ip?: string }
-): CommunicationSettingsMaskedView {
-  const current = ensureSettingsRow();
+): Promise<CommunicationSettingsMaskedView> {
+  const current = await ensureSettingsRow();
   const provider = payload.email_provider
     ? normalizeEmailProvider(payload.email_provider)
     : normalizeEmailProvider(current.email_provider);
@@ -502,7 +504,7 @@ export function saveEmailGatewaySettings(
   const nowIso = new Date().toISOString();
   const nextStatus = emailSandbox ? 'sandbox' : 'disconnected';
 
-  sqlite
+  await database
     .prepare(
       `UPDATE communication_settings
        SET email_enabled = ?, email_provider = ?, email_smtp_host = ?, email_smtp_port = ?, email_smtp_secure = ?,
@@ -532,7 +534,7 @@ export function saveEmailGatewaySettings(
 
   invalidateCommunicationSettingsCache();
 
-  db.recordActivityLog({
+  await db.recordActivityLog({
     action: 'Updated Email Gateway Settings',
     category: 'system',
     actor_id: actor?.id,
@@ -544,13 +546,13 @@ export function saveEmailGatewaySettings(
     details: `Provider=${provider}, Enabled=${Boolean(emailEnabled)}, Sandbox=${Boolean(emailSandbox)}, Sender=${senderAddress || 'unset'}`,
   });
 
-  return getCommunicationSettingsMasked();
+  return await getCommunicationSettingsMasked();
 }
 
-export function updateSmsConnectionTestResult(status: 'connected' | 'error' | 'sandbox' | 'disconnected', errorMessage?: string | null): void {
-  ensureSettingsRow();
+export async function updateSmsConnectionTestResult(status: 'connected' | 'error' | 'sandbox' | 'disconnected', errorMessage?: string | null): Promise<void> {
+  await ensureSettingsRow();
   const nowIso = new Date().toISOString();
-  sqlite
+  await database
     .prepare(
       `UPDATE communication_settings
        SET sms_connection_status = ?, sms_last_tested_at = ?, sms_last_error = ?, updated_at = ?
@@ -560,10 +562,10 @@ export function updateSmsConnectionTestResult(status: 'connected' | 'error' | 's
   invalidateCommunicationSettingsCache();
 }
 
-export function updateEmailConnectionTestResult(status: 'connected' | 'error' | 'sandbox' | 'disconnected', errorMessage?: string | null): void {
-  ensureSettingsRow();
+export async function updateEmailConnectionTestResult(status: 'connected' | 'error' | 'sandbox' | 'disconnected', errorMessage?: string | null): Promise<void> {
+  await ensureSettingsRow();
   const nowIso = new Date().toISOString();
-  sqlite
+  await database
     .prepare(
       `UPDATE communication_settings
        SET email_connection_status = ?, email_last_tested_at = ?, email_last_error = ?, updated_at = ?
@@ -573,7 +575,7 @@ export function updateEmailConnectionTestResult(status: 'connected' | 'error' | 
   invalidateCommunicationSettingsCache();
 }
 
-export function recordCommunicationLog(input: {
+export async function recordCommunicationLog(input: {
   channel: 'sms' | 'email' | 'in_app';
   category: string;
   provider: string;
@@ -583,7 +585,7 @@ export function recordCommunicationLog(input: {
   retryCount?: number;
   metadata?: Record<string, unknown>;
   secretsToScrub?: string[];
-}): CommunicationLogEntry {
+}): Promise<CommunicationLogEntry> {
   const id = `clog_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const nowIso = new Date().toISOString();
 
@@ -603,7 +605,7 @@ export function recordCommunicationLog(input: {
 
   const cleanErr = input.errorMessage ? scrubSensitiveText(input.errorMessage, input.secretsToScrub) : null;
 
-  sqlite
+  await database
     .prepare(
       `INSERT INTO communication_logs (
         id, channel, category, provider, recipient_masked, status, error_message, retry_count, metadata_json, created_at
@@ -636,14 +638,14 @@ export function recordCommunicationLog(input: {
   };
 }
 
-export function listCommunicationLogs(filters?: {
+export async function listCommunicationLogs(filters?: {
   channel?: string;
   category?: string;
   status?: string;
   search?: string;
   limit?: number;
   offset?: number;
-}): { logs: CommunicationLogEntry[]; total: number } {
+}): Promise<{ logs: CommunicationLogEntry[]; total: number }> {
   const conditions: string[] = [];
   const params: any[] = [];
 
@@ -669,8 +671,8 @@ export function listCommunicationLogs(filters?: {
   const limit = Math.min(200, Math.max(1, Number(filters?.limit || 50)));
   const offset = Math.max(0, Number(filters?.offset || 0));
 
-  const countRow = sqlite.prepare(`SELECT COUNT(*) AS cnt FROM communication_logs ${whereClause}`).get(...params) as { cnt?: number };
-  const rows = sqlite
+  const countRow = await database.prepare(`SELECT COUNT(*) AS cnt FROM communication_logs ${whereClause}`).get(...params) as { cnt?: number };
+  const rows = await database
     .prepare(`SELECT * FROM communication_logs ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
     .all(...params, limit, offset) as unknown as CommunicationLogEntry[];
 

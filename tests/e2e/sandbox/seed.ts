@@ -9,11 +9,11 @@ const password_hash = bcrypt.hashSync(E2E.password, 10);
 const add = (name: string, email: string, role: string, extra = {}) =>
   db.createUser({ name, email, password_hash, role, is_verified: true, mobile_verified: true, account_active: true, two_factor_enabled: false, ...extra } as any);
 
-add('E2E Admin', E2E.admin, 'admin', { admin_type: 'super_admin' });
-const seller = add('E2E Seller', E2E.seller, 'seller', { seller_status: 'approved', business_type: 'Retailer', store_name: 'E2E Shop' });
-const buyer = add('E2E Buyer', 'buyer@example.test', 'buyer');
+await add('E2E Admin', E2E.admin, 'admin', { admin_type: 'super_admin' });
+const seller = await add('E2E Seller', E2E.seller, 'seller', { seller_status: 'approved', business_type: 'Retailer', store_name: 'E2E Shop' });
+const buyer = await add('E2E Buyer', 'buyer@example.test', 'buyer');
 for (const id of [E2E.order, E2E.cancelledOrder]) {
-  db.createOrder({
+  await db.createOrder({
     id,
     buyer_id: buyer.id,
     buyer_name: 'E2E Buyer',

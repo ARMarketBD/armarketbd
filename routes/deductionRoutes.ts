@@ -1,6 +1,7 @@
+import { mapAsync } from '../app/Support/asyncCollections';
 import { Router, Request, Response, NextFunction } from 'express';
 import { db } from '../app/Repositories/db';
-import { sqlite } from '../database/drizzle';
+import { database } from '../database/drizzle';
 import { hydrateUserEffectiveAccess } from '../app/Services/staffRbacService';
 import { sellerDeductionService } from '../app/Services/sellerDeductionService';
 import {
@@ -13,13 +14,13 @@ export const adminDeductionRouter = Router();
 export const sellerDeductionRouter = Router();
 
 function requireDeductionPermission(...allowedPerms: DeductionPermissionKey[]) {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.user) {
       res.status(401).json({ success: false, error: 'Authentication required.', code: 'AUTH_REQUIRED' });
       return;
     }
 
-    const actor = hydrateUserEffectiveAccess(req.user) || req.user;
+    const actor = await hydrateUserEffectiveAccess(req.user) || req.user;
     req.user = actor;
 
     if (actor.role !== 'admin') {
@@ -50,10 +51,10 @@ function requireDeductionPermission(...allowedPerms: DeductionPermissionKey[]) {
 adminDeductionRouter.get(
   '/dashboard',
   requireDeductionPermission('deduction:dashboard:view'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const stats = sellerDeductionService.getDeductionDashboardStats();
-      const transactions = sellerDeductionService.getRecentDeductionTransactions({
+      const stats = await sellerDeductionService.getDeductionDashboardStats();
+      const transactions = await sellerDeductionService.getRecentDeductionTransactions({
         dateFrom: typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined,
         dateTo: typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined,
         sellerId: typeof req.query.sellerId === 'string' ? req.query.sellerId : undefined,
@@ -82,13 +83,12 @@ adminDeductionRouter.get(
     'deduction:history:view',
     'deduction:outstanding:view'
   ),
-  (_req: Request, res: Response): void => {
+  async (_req: Request, res: Response): Promise<void> => {
     try {
-      const sellers = db
+      const sellers = (await mapAsync(db
         .getAllUsersSnapshot()
-        .filter((u) => u.role === 'seller')
-        .map((u) => {
-          const fin = sellerDeductionService.getSellerAvailableBalance(u.id);
+        .filter((u) => u.role === 'seller'), async (u) => {
+          const fin = await sellerDeductionService.getSellerAvailableBalance(u.id);
           return {
             id: u.id,
             shopId: u.shop_id || u.id,
@@ -101,7 +101,7 @@ adminDeductionRouter.get(
             availableBalance: fin.availableBalance,
             totalOutstanding: fin.totalOutstanding,
           };
-        })
+        }))
         .sort((a, b) => a.storeName.localeCompare(b.storeName));
 
       res.json({ success: true, sellers });
@@ -115,10 +115,10 @@ adminDeductionRouter.get(
 adminDeductionRouter.get(
   '/seller-preview/:sellerId',
   requireDeductionPermission('deduction:manual:view', 'deduction:manual:create', 'deduction:financial_details:view'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const amount = Number(req.query.amount || 0);
-      const result = sellerDeductionService.getSellerDeductionPreview(String(req.params.sellerId || ''), amount);
+      const result = await sellerDeductionService.getSellerDeductionPreview(String(req.params.sellerId || ''), amount);
       if (!result.success) {
         res.status(404).json(result);
         return;
@@ -134,10 +134,10 @@ adminDeductionRouter.get(
 adminDeductionRouter.get(
   '/settings',
   requireDeductionPermission('deduction:auto_settings:view'),
-  (_req: Request, res: Response): void => {
+  async (_req: Request, res: Response): Promise<void> => {
     try {
-      const settings = sellerDeductionService.getAutomaticDeductionSettings();
-      const schedules = sellerDeductionService.getDeductionSchedules({ limit: 100 });
+      const settings = await sellerDeductionService.getAutomaticDeductionSettings();
+      const schedules = await sellerDeductionService.getDeductionSchedules({ limit: 100 });
       res.json({ success: true, settings, schedules });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to load automatic deduction settings.' });
@@ -148,9 +148,9 @@ adminDeductionRouter.get(
 adminDeductionRouter.post(
   '/settings',
   requireDeductionPermission('deduction:auto_settings:create'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const saved = sellerDeductionService.saveAutomaticDeductionSetting(
+      const saved = await sellerDeductionService.saveAutomaticDeductionSetting(
         {
           name: req.body?.name,
           trigger_type: 'order_confirmed',
@@ -171,9 +171,9 @@ adminDeductionRouter.post(
 adminDeductionRouter.put(
   '/settings/:id',
   requireDeductionPermission('deduction:auto_settings:edit'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const saved = sellerDeductionService.saveAutomaticDeductionSetting(
+      const saved = await sellerDeductionService.saveAutomaticDeductionSetting(
         {
           id: String(req.params.id),
           name: req.body?.name,
@@ -195,10 +195,10 @@ adminDeductionRouter.put(
 adminDeductionRouter.patch(
   '/settings/:id/toggle',
   requireDeductionPermission('deduction:auto_settings:toggle'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const isActive = Boolean(req.body?.is_active);
-      sellerDeductionService.toggleAutomaticDeductionSetting(String(req.params.id), isActive, req.user);
+      await sellerDeductionService.toggleAutomaticDeductionSetting(String(req.params.id), isActive, req.user);
       res.json({ success: true, is_active: isActive });
     } catch (err: any) {
       res.status(400).json({ success: false, error: err?.message || 'Failed to toggle automatic deduction setting.' });
@@ -209,9 +209,9 @@ adminDeductionRouter.patch(
 adminDeductionRouter.delete(
   '/settings/:id',
   requireDeductionPermission('deduction:auto_settings:edit'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const result = sellerDeductionService.deleteAutomaticDeductionSetting(String(req.params.id), req.user);
+      const result = await sellerDeductionService.deleteAutomaticDeductionSetting(String(req.params.id), req.user);
       res.json({ success: true, ...result });
     } catch (err: any) {
       res.status(400).json({ success: false, error: err?.message || 'Failed to delete automatic deduction setting.' });
@@ -222,9 +222,9 @@ adminDeductionRouter.delete(
 adminDeductionRouter.get(
   '/schedules',
   requireDeductionPermission('deduction:auto_settings:view'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const schedules = sellerDeductionService.getDeductionSchedules({
+      const schedules = await sellerDeductionService.getDeductionSchedules({
         status: typeof req.query.status === 'string' ? req.query.status : undefined,
         sellerId: typeof req.query.sellerId === 'string' ? req.query.sellerId : undefined,
         limit: req.query.limit ? Number(req.query.limit) : 100,
@@ -239,9 +239,9 @@ adminDeductionRouter.get(
 adminDeductionRouter.post(
   '/schedules/:id/hold',
   requireDeductionPermission('deduction:auto_settings:edit'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      sellerDeductionService.setScheduleHoldState(
+      await sellerDeductionService.setScheduleHoldState(
         String(req.params.id),
         Boolean(req.body?.is_held),
         String(req.body?.reason || ''),
@@ -257,9 +257,9 @@ adminDeductionRouter.post(
 adminDeductionRouter.post(
   '/process-queue',
   requireDeductionPermission('deduction:auto_settings:edit', 'deduction:auto_settings:toggle'),
-  (_req: Request, res: Response): void => {
+  async (_req: Request, res: Response): Promise<void> => {
     try {
-      const result = sellerDeductionService.processScheduledDeductionQueue();
+      const result = await sellerDeductionService.processScheduledDeductionQueue();
       res.json({ success: true, ...result });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to process scheduled queue.' });
@@ -271,7 +271,7 @@ adminDeductionRouter.post(
 adminDeductionRouter.post(
   '/manual',
   requireDeductionPermission('deduction:manual:create'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const sellerId = String(req.body?.sellerId || '').trim();
       const amount = Number(req.body?.amount);
@@ -296,7 +296,7 @@ adminDeductionRouter.post(
         return;
       }
 
-      const result = sellerDeductionService.executeDeductionAtomic({
+      const result = await sellerDeductionService.executeDeductionAtomic({
         sellerId,
         amount,
         deductionType: 'manual',
@@ -331,9 +331,9 @@ adminDeductionRouter.post(
 adminDeductionRouter.get(
   '/records',
   requireDeductionPermission('deduction:records:view', 'deduction:outstanding:view'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const records = sellerDeductionService.getSellerDeductionRecords({
+      const records = await sellerDeductionService.getSellerDeductionRecords({
         search: typeof req.query.search === 'string' ? req.query.search : undefined,
         status: typeof req.query.status === 'string' ? req.query.status : undefined,
         limit: req.query.limit ? Number(req.query.limit) : 150,
@@ -348,15 +348,15 @@ adminDeductionRouter.get(
 adminDeductionRouter.get(
   '/records/:sellerId',
   requireDeductionPermission('deduction:financial_details:view', 'deduction:outstanding:view'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const sellerId = String(req.params.sellerId || '');
-      const seller = db.findUserById(sellerId);
+      const seller = await db.findUserById(sellerId);
       if (!seller || seller.role !== 'seller') {
         res.status(404).json({ success: false, error: 'Seller account not found.' });
         return;
       }
-      const details = sellerDeductionService.getSellerFinancialDetails(sellerId);
+      const details = await sellerDeductionService.getSellerFinancialDetails(sellerId);
       res.json({ success: true, details });
     } catch (err: any) {
       res.status(500).json({ success: false, error: err?.message || 'Failed to load seller financial details.' });
@@ -367,10 +367,10 @@ adminDeductionRouter.get(
 adminDeductionRouter.post(
   '/records/:sellerId/exemption',
   requireDeductionPermission('deduction:auto_settings:edit', 'deduction:outstanding:manage'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const sellerId = String(req.params.sellerId || '');
-      const exemption = sellerDeductionService.setSellerExemption(
+      const exemption = await sellerDeductionService.setSellerExemption(
         sellerId,
         {
           isExempt: req.body?.isExempt,
@@ -389,7 +389,7 @@ adminDeductionRouter.post(
 adminDeductionRouter.post(
   '/records/:sellerId/adjust',
   requireDeductionPermission('deduction:outstanding:manage'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const sellerId = String(req.params.sellerId || '');
       const amount = Number(req.body?.amount || 0);
@@ -398,7 +398,7 @@ adminDeductionRouter.post(
         res.status(400).json({ success: false, error: 'Adjustment amount must be greater than ৳0.' });
         return;
       }
-      const result = sellerDeductionService.settleOutstandingOnSellerCredit(sellerId, amount, undefined, {
+      const result = await sellerDeductionService.settleOutstandingOnSellerCredit(sellerId, amount, undefined, {
         triggerType: 'manual_settlement',
         note: note || 'Manual outstanding settlement adjustment by authorized staff',
         actor: { id: req.user!.id, name: req.user!.name || req.user!.email },
@@ -418,9 +418,9 @@ adminDeductionRouter.post(
 adminDeductionRouter.get(
   '/history',
   requireDeductionPermission('deduction:history:view'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const transactions = sellerDeductionService.getRecentDeductionTransactions({
+      const transactions = await sellerDeductionService.getRecentDeductionTransactions({
         dateFrom: typeof req.query.dateFrom === 'string' ? req.query.dateFrom : undefined,
         dateTo: typeof req.query.dateTo === 'string' ? req.query.dateTo : undefined,
         sellerId: typeof req.query.sellerId === 'string' ? req.query.sellerId : undefined,
@@ -430,11 +430,11 @@ adminDeductionRouter.get(
         limit: req.query.limit ? Number(req.query.limit) : 250,
       });
 
-      const adjustments = sqlite
+      const adjustments = await database
         .prepare('SELECT * FROM seller_deduction_adjustments ORDER BY created_at DESC LIMIT 200')
         .all() as any[];
 
-      const auditLogs = sellerDeductionService.getDeductionAuditLogs({
+      const auditLogs = await sellerDeductionService.getDeductionAuditLogs({
         sellerId: typeof req.query.sellerId === 'string' ? req.query.sellerId : undefined,
         limit: 150,
       });
@@ -460,9 +460,9 @@ adminDeductionRouter.get(
 adminDeductionRouter.get(
   '/invoices',
   requireDeductionPermission('deduction:invoices:view'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const invoices = sellerDeductionService.getDeductionInvoices({
+      const invoices = await sellerDeductionService.getDeductionInvoices({
         search: typeof req.query.search === 'string' ? req.query.search : undefined,
         type: typeof req.query.type === 'string' ? req.query.type : undefined,
         sellerId: typeof req.query.sellerId === 'string' ? req.query.sellerId : undefined,
@@ -478,9 +478,9 @@ adminDeductionRouter.get(
 adminDeductionRouter.get(
   '/invoices/:invoiceNumber',
   requireDeductionPermission('deduction:invoices:view', 'deduction:invoices:download'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
-      const invoice = sellerDeductionService.getDeductionInvoiceById(String(req.params.invoiceNumber || ''));
+      const invoice = await sellerDeductionService.getDeductionInvoiceById(String(req.params.invoiceNumber || ''));
       if (!invoice) {
         res.status(404).json({ success: false, error: 'Deduction invoice not found.' });
         return;
@@ -496,14 +496,14 @@ adminDeductionRouter.get(
 adminDeductionRouter.post(
   '/:id/reverse',
   requireDeductionPermission('deduction:reverse'),
-  (req: Request, res: Response): void => {
+  async (req: Request, res: Response): Promise<void> => {
     try {
       const reason = String(req.body?.reason || '').trim();
       if (!reason) {
         res.status(400).json({ success: false, error: 'Reversal reason is mandatory.' });
         return;
       }
-      const result = sellerDeductionService.reverseDeduction(String(req.params.id), reason, req.user);
+      const result = await sellerDeductionService.reverseDeduction(String(req.params.id), reason, req.user);
       if (!result.success) {
         res.status(400).json(result);
         return;
@@ -528,10 +528,10 @@ adminDeductionRouter.delete('/:id', (_req: Request, res: Response): void => {
 // SELLER DASHBOARD DEDUCTION ROUTES (/api/seller/deductions)
 // Strictly scoped to req.user!.id
 // =========================================================================
-sellerDeductionRouter.get('/', (req: Request, res: Response): void => {
+sellerDeductionRouter.get('/', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
-    const details = sellerDeductionService.getSellerFinancialDetails(sellerId);
+    const details = await sellerDeductionService.getSellerFinancialDetails(sellerId);
     res.json({ success: true, details });
   } catch (err: any) {
     console.error('Error loading seller deduction details:', err);
@@ -539,10 +539,10 @@ sellerDeductionRouter.get('/', (req: Request, res: Response): void => {
   }
 });
 
-sellerDeductionRouter.get('/invoices/:invoiceNumber', (req: Request, res: Response): void => {
+sellerDeductionRouter.get('/invoices/:invoiceNumber', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
-    const invoice = sellerDeductionService.getDeductionInvoiceById(String(req.params.invoiceNumber || ''));
+    const invoice = await sellerDeductionService.getDeductionInvoiceById(String(req.params.invoiceNumber || ''));
     if (!invoice) {
       res.status(404).json({ success: false, error: 'Deduction invoice not found.' });
       return;

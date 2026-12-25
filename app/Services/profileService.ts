@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, User, Product } from '../Repositories/db';
 import { marketFeedReportService } from './marketFeedReportService';
 import { getPublicSellerLevelInfo, getPublicSellerLevelMap, LevelTierKey } from './levelService';
@@ -57,11 +57,11 @@ export interface ProfilePayload {
   products: Product[];
 }
 
-export function getProfileViewsCount(profileUserId: string): number {
+export async function getProfileViewsCount(profileUserId: string): Promise<number> {
   const uid = String(profileUserId || '').trim();
   if (!uid) return 0;
   try {
-    const row = sqlite
+    const row = await database
       .prepare('SELECT COUNT(*) as cnt FROM profile_views WHERE profile_user_id = ?')
       .get(uid) as { cnt?: number } | undefined;
     return Number(row?.cnt || 0);
@@ -70,47 +70,49 @@ export function getProfileViewsCount(profileUserId: string): number {
   }
 }
 
-export function recordProfileView(
+export async function recordProfileView(
   profileUserId: string,
   viewerId?: string | null,
   sessionKey?: string | null
-): boolean {
-  const targetId = String(profileUserId || '').trim();
-  const cleanViewerId = viewerId ? String(viewerId).trim() : null;
-  const cleanSessionKey = sessionKey ? String(sessionKey).trim().slice(0, 120) : null;
+): Promise<boolean> {
+  return database.transaction(async () => {
+    const targetId = String(profileUserId || '').trim();
+    const cleanViewerId = viewerId ? String(viewerId).trim() : null;
+    const cleanSessionKey = sessionKey ? String(sessionKey).trim().slice(0, 120) : null;
 
-  if (!targetId) return false;
-  if (cleanViewerId && cleanViewerId === targetId) return false;
+    if (!targetId) return false;
+    if (cleanViewerId && cleanViewerId === targetId) return false;
 
-  try {
-    const cutoffIso = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-    if (cleanViewerId) {
-      const recent = sqlite
+    try {
+      const cutoffIso = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+      if (cleanViewerId) {
+        const recent = await database
+          .prepare(
+            'SELECT id FROM profile_views WHERE profile_user_id = ? AND viewer_id = ? AND created_at >= ? LIMIT 1'
+          )
+          .get(targetId, cleanViewerId, cutoffIso);
+        if (recent) return false;
+      } else if (cleanSessionKey) {
+        const recent = await database
+          .prepare(
+            'SELECT id FROM profile_views WHERE profile_user_id = ? AND viewer_id IS NULL AND session_key = ? AND created_at >= ? LIMIT 1'
+          )
+          .get(targetId, cleanSessionKey, cutoffIso);
+        if (recent) return false;
+      }
+
+      const id = `pv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      await database
         .prepare(
-          'SELECT id FROM profile_views WHERE profile_user_id = ? AND viewer_id = ? AND created_at >= ? LIMIT 1'
+          'INSERT INTO profile_views (id, profile_user_id, viewer_id, session_key, created_at) VALUES (?, ?, ?, ?, ?)'
         )
-        .get(targetId, cleanViewerId, cutoffIso);
-      if (recent) return false;
-    } else if (cleanSessionKey) {
-      const recent = sqlite
-        .prepare(
-          'SELECT id FROM profile_views WHERE profile_user_id = ? AND viewer_id IS NULL AND session_key = ? AND created_at >= ? LIMIT 1'
-        )
-        .get(targetId, cleanSessionKey, cutoffIso);
-      if (recent) return false;
+        .run(id, targetId, cleanViewerId, cleanSessionKey, new Date().toISOString());
+      return true;
+    } catch (err) {
+      console.error('[ProfileService] Failed recording profile view:', err);
+      return false;
     }
-
-    const id = `pv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-    sqlite
-      .prepare(
-        'INSERT INTO profile_views (id, profile_user_id, viewer_id, session_key, created_at) VALUES (?, ?, ?, ?, ?)'
-      )
-      .run(id, targetId, cleanViewerId, cleanSessionKey, new Date().toISOString());
-    return true;
-  } catch (err) {
-    console.error('[ProfileService] Failed recording profile view:', err);
-    return false;
-  }
+  });
 }
 
 function extractFollowingEntryId(entry: any): string {
@@ -119,11 +121,11 @@ function extractFollowingEntryId(entry: any): string {
   return String(entry.id || entry.seller_id || entry.user_id || '').trim();
 }
 
-export function resolveUserByIdentifier(identifier: string): User | undefined {
+export async function resolveUserByIdentifier(identifier: string): Promise<User | undefined> {
   const clean = String(identifier || '').trim();
   if (!clean) return undefined;
 
-  const direct = db.findUserById(clean);
+  const direct = await db.findUserById(clean);
   if (direct) return direct;
 
   const lower = clean.toLowerCase();
@@ -162,17 +164,17 @@ function toConnectionItem(
   };
 }
 
-export function buildPublicProfilePayload(
+export async function buildPublicProfilePayload(
   identifier: string,
   viewer?: { id?: string; role?: string } | null
-): ProfilePayload | null {
-  const target = resolveUserByIdentifier(identifier);
+): Promise<ProfilePayload | null> {
+  const target = await resolveUserByIdentifier(identifier);
   if (!target || target.is_banned) {
     return null;
   }
 
   const allUsers = db.getAllUsers();
-  const { sellerLevels } = getPublicSellerLevelMap();
+  const { sellerLevels } = await getPublicSellerLevelMap();
   const targetKeys = new Set<string>(
     [target.id, target.shop_id, target.customer_id]
       .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
@@ -182,11 +184,11 @@ export function buildPublicProfilePayload(
   // 1. Compute real Followers dynamically from user_follows + DB users' following_sellers
   const followersMap = new Map<string, ProfileConnectionItem>();
   try {
-    const dbFollowerRows = sqlite
+    const dbFollowerRows = await database
       .prepare('SELECT follower_id, created_at FROM user_follows WHERE following_id = ?')
       .all(target.id) as Array<{ follower_id: string; created_at: string }>;
     for (const row of dbFollowerRows) {
-      const followerUser = db.findUserById(String(row.follower_id));
+      const followerUser = await db.findUserById(String(row.follower_id));
       if (followerUser && followerUser.id !== target.id && !followerUser.is_banned) {
         followersMap.set(
           followerUser.id,
@@ -222,11 +224,11 @@ export function buildPublicProfilePayload(
   // 2. Compute real Following list from user_follows + target.following_sellers enriched with live DB records
   const followingMap = new Map<string, ProfileConnectionItem>();
   try {
-    const dbFollowingRows = sqlite
+    const dbFollowingRows = await database
       .prepare('SELECT following_id, created_at FROM user_follows WHERE follower_id = ?')
       .all(target.id) as Array<{ following_id: string; created_at: string }>;
     for (const row of dbFollowingRows) {
-      const followedUser = db.findUserById(String(row.following_id));
+      const followedUser = await db.findUserById(String(row.following_id));
       if (followedUser && followedUser.id !== target.id && !followedUser.is_banned) {
         followingMap.set(
           followedUser.id,
@@ -241,7 +243,7 @@ export function buildPublicProfilePayload(
       const entryId = extractFollowingEntryId(entry);
       if (!entryId) continue;
 
-      const matchedUser = resolveUserByIdentifier(entryId);
+      const matchedUser = await resolveUserByIdentifier(entryId);
       if (matchedUser && !matchedUser.is_banned) {
         if (!followingMap.has(matchedUser.id)) {
           followingMap.set(
@@ -288,11 +290,11 @@ export function buildPublicProfilePayload(
 
   const targetSellerLevel =
     target.role === 'seller'
-      ? sellerLevels[target.id] || getPublicSellerLevelInfo(target.id)
+      ? sellerLevels[target.id] || await getPublicSellerLevelInfo(target.id)
       : null;
 
   // 3. Published Market Feed posts authored by this user
-  const moderationState = marketFeedReportService.getPublicModerationState();
+  const moderationState = await marketFeedReportService.getPublicModerationState();
   const hiddenPostSet = new Set(moderationState.hiddenPostIds || []);
   const hiddenCommentSet = new Set(moderationState.hiddenCommentIds || []);
 
@@ -389,7 +391,7 @@ export function buildPublicProfilePayload(
       followingCount: following.length,
       postsCount: userPosts.length,
       productsCount: userProducts.length,
-      profileViewsCount: getProfileViewsCount(target.id),
+      profileViewsCount: await getProfileViewsCount(target.id),
     },
     followers,
     following,

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { db } from '../../app/Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { getCartVariantKey, getCartItemMatchKey } from '../../src/utils/productAttributes';
 
 describe('Product Attributes Persistence, Cart Variants & Order Variants', () => {
-  it('persists attributes_enabled, colors_json, and sizes_json in SQLite and reloads cleanly', () => {
-    const created = db.createProduct({
+  it('persists attributes_enabled, colors_json, and sizes_json in SQLite and reloads cleanly', async () => {
+    const created = await db.createProduct({
       seller_id: 'sel_attr_test',
       seller_name: 'Attr Store',
       title: `Attr Shirt ${Date.now()}`,
@@ -28,7 +28,7 @@ describe('Product Attributes Persistence, Cart Variants & Order Variants', () =>
     expect(created.colors).toHaveLength(2);
     expect(created.sizes).toEqual(['M', 'L', 'XL']);
 
-    const row: any = sqlite
+    const row: any = await database
       .prepare('SELECT attributes_enabled, colors_json, sizes_json FROM products WHERE id = ?')
       .get(created.id);
     expect(row).toBeDefined();
@@ -40,7 +40,7 @@ describe('Product Attributes Persistence, Cart Variants & Order Variants', () =>
     expect(JSON.parse(row.sizes_json)).toEqual(['M', 'L', 'XL']);
 
     // Updating to Size-only clears colors while keeping attributes_enabled = true
-    const updated = db.updateProduct(created.id, {
+    const updated = await db.updateProduct(created.id, {
       attributes_enabled: true,
       colors: [],
       sizes: ['42'],
@@ -65,8 +65,8 @@ describe('Product Attributes Persistence, Cart Variants & Order Variants', () =>
     ).toBe(keyA);
   });
 
-  it('preserves selected_color and selected_size in orders and does not false-positive duplicate different variants', () => {
-    const prod = db.createProduct({
+  it('preserves selected_color and selected_size in orders and does not false-positive duplicate different variants', async () => {
+    const prod = await db.createProduct({
       seller_id: 'sel_attr_order',
       seller_name: 'Order Attr Store',
       title: `Variant Hoodie ${Date.now()}`,
@@ -85,7 +85,7 @@ describe('Product Attributes Persistence, Cart Variants & Order Variants', () =>
       sizes: ['M', 'L'],
     });
 
-    const first = db.createOrderWithInventoryStrict({
+    const first = await db.createOrderWithInventoryStrict({
       buyer_id: 'buyer_var_test',
       buyer_name: 'Buyer One',
       buyer_phone: '01711112222',
@@ -110,7 +110,7 @@ describe('Product Attributes Persistence, Cart Variants & Order Variants', () =>
     expect(first.order.items[0].selected_size).toBe('M');
 
     // Second immediate order with a DIFFERENT Color/Size must create a new order, not be treated as duplicate
-    const second = db.createOrderWithInventoryStrict({
+    const second = await db.createOrderWithInventoryStrict({
       buyer_id: 'buyer_var_test',
       buyer_name: 'Buyer One',
       buyer_phone: '01711112222',
@@ -140,14 +140,14 @@ describe('Product Attributes Persistence, Cart Variants & Order Variants', () =>
     expect(afterProd?.stock).toBe(8);
   });
 
-  it('persists and reloads 28+ colors and 28+ sizes without dropping any options', () => {
+  it('persists and reloads 28+ colors and 28+ sizes without dropping any options', async () => {
     const colors28 = Array.from({ length: 28 }, (_, i) => ({
       name: `Palette ${i + 1}`,
       hex: `#${String((i * 3 + 10) % 90 + 10)}5580`,
     }));
     const sizes28 = Array.from({ length: 28 }, (_, i) => `Size-${i + 1}`);
 
-    const created = db.createProduct({
+    const created = await db.createProduct({
       seller_id: 'sel_many_attr',
       seller_name: 'Many Attr Store',
       title: `Many Attr Product ${Date.now()}`,

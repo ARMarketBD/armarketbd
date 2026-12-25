@@ -1,5 +1,5 @@
 import { db, Product } from '../Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 
 export interface TrendingMetricRecord {
   product_id: string;
@@ -13,39 +13,17 @@ export interface TrendingMetricRecord {
   updated_at: string;
 }
 
-// Ensure trending_metrics table exists in SQLite
-export function ensureTrendingMetricsTable() {
-  try {
-    sqlite.exec(`
-      CREATE TABLE IF NOT EXISTS trending_metrics (
-        product_id TEXT PRIMARY KEY,
-        sales_score REAL NOT NULL DEFAULT 0,
-        views_score REAL NOT NULL DEFAULT 0,
-        cart_score REAL NOT NULL DEFAULT 0,
-        search_click_score REAL NOT NULL DEFAULT 0,
-        wishlist_score REAL NOT NULL DEFAULT 0,
-        total_trend_score REAL NOT NULL DEFAULT 0,
-        observation_days INTEGER NOT NULL DEFAULT 7,
-        updated_at TEXT NOT NULL
-      )
-    `);
-  } catch (err) {
-    console.error('Error creating trending_metrics table:', err);
-  }
-}
-
 /**
  * Automatically recalculate and store 7-day weighted activity scores for all eligible products.
  * Weights: Sales (35%), Views (20%), Cart (15%), Search/Click (20%), Wishlist (10%).
  */
-export function recalculateTrendingMetrics() {
-  ensureTrendingMetricsTable();
+export async function recalculateTrendingMetrics() {
   const now = Date.now();
   const sevenDaysAgoMs = now - 7 * 24 * 60 * 60 * 1000;
 
   const allProducts = db.getAllProducts();
   const allOrders = db.getAllOrders();
-  const analyticsEvents = db.getAnalyticsEvents ? db.getAnalyticsEvents() : [];
+  const analyticsEvents = db.getAnalyticsEvents ? await db.getAnalyticsEvents() : [];
 
   // Filter out stock-out, draft, archived, or unapproved seller products
   const sellers = db.getAllSellers();
@@ -138,10 +116,19 @@ export function recalculateTrendingMetrics() {
   }
 
   const nowIso = new Date().toISOString();
-  const insertStmt = sqlite.prepare(`
-    INSERT OR REPLACE INTO trending_metrics (
+  const insertStmt = database.prepare(`
+    INSERT INTO trending_metrics (
       product_id, sales_score, views_score, cart_score, search_click_score, wishlist_score, total_trend_score, observation_days, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, 7, ?)
+    ON CONFLICT(product_id) DO UPDATE SET
+      sales_score = excluded.sales_score,
+      views_score = excluded.views_score,
+      cart_score = excluded.cart_score,
+      search_click_score = excluded.search_click_score,
+      wishlist_score = excluded.wishlist_score,
+      total_trend_score = excluded.total_trend_score,
+      observation_days = excluded.observation_days,
+      updated_at = excluded.updated_at
   `);
 
   for (const p of eligibleProducts) {
@@ -160,7 +147,7 @@ export function recalculateTrendingMetrics() {
 
     const totalScore = Number((sNorm + vNorm + cNorm + scNorm + wNorm).toFixed(2));
 
-    insertStmt.run(
+    await insertStmt.run(
       p.id,
       sales,
       views,
@@ -192,13 +179,12 @@ function formatRankedProduct(prod: any): any {
   };
 }
 
-export function getTrendingProducts(limit = 20): Product[] {
-  ensureTrendingMetricsTable();
+export async function getTrendingProducts(limit = 20): Promise<Product[]> {
   try {
-    recalculateTrendingMetrics();
+    await recalculateTrendingMetrics();
   } catch {}
 
-  const rows = sqlite.prepare(`
+  const rows = await database.prepare(`
     SELECT product_id, total_trend_score FROM trending_metrics
     WHERE observation_days >= 7
     ORDER BY total_trend_score DESC
@@ -523,7 +509,7 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function getPopularBrands(limit?: number): PopularBrandRecord[] {
+export async function getPopularBrands(limit?: number): Promise<PopularBrandRecord[]> {
   const brandMap = new Map<string, PopularBrandRecord>();
   const aliasToKey = new Map<string, string>();
   const orderIdsByBrand = new Map<string, Set<string>>();
@@ -560,7 +546,7 @@ export function getPopularBrands(limit?: number): PopularBrandRecord[] {
 
   // Merge persisted rows from SQLite brands table if present
   try {
-    const dbBrandRows = sqlite.prepare('SELECT * FROM brands').all() as Array<{
+    const dbBrandRows = await database.prepare('SELECT * FROM brands').all() as Array<{
       id: string;
       name: string;
       slug: string;

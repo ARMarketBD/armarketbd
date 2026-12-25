@@ -3,7 +3,7 @@ import path from 'path';
 import { UPLOADS_DIR } from '../../config/paths';
 import crypto from 'crypto';
 import sharp from 'sharp';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db } from '../Repositories/db';
 import {
   MAX_RICH_CONTENT_LENGTH,
@@ -179,13 +179,13 @@ export function isValidBrandingSlot(value: string): value is BrandingSlot {
   );
 }
 
-function ensureSingletonRow(): SiteBrandingRow {
-  let row = sqlite.prepare("SELECT * FROM site_branding WHERE id = 'singleton'").get() as unknown as
+async function ensureSingletonRow(): Promise<SiteBrandingRow> {
+  let row = await database.prepare("SELECT * FROM site_branding WHERE id = 'singleton'").get() as unknown as
     | SiteBrandingRow
     | undefined;
   if (!row) {
     const nowIso = new Date().toISOString();
-    sqlite
+    await database
       .prepare(
         `INSERT OR IGNORE INTO site_branding (
           id, dashboard_logo_url, storefront_logo_url, invoice_logo_url, favicon_url,
@@ -198,7 +198,7 @@ function ensureSingletonRow(): SiteBrandingRow {
         'Verified multi-vendor marketplace governance & brand identity settings.',
         nowIso
       );
-    row = sqlite.prepare("SELECT * FROM site_branding WHERE id = 'singleton'").get() as unknown as SiteBrandingRow;
+    row = await database.prepare("SELECT * FROM site_branding WHERE id = 'singleton'").get() as unknown as SiteBrandingRow;
   }
   return row;
 }
@@ -551,13 +551,13 @@ function mapRowToGovernance(row: SiteBrandingRow): MarketplaceGovernanceSettings
   };
 }
 
-export function getSiteBranding(): SiteBranding {
-  const row = ensureSingletonRow();
+export async function getSiteBranding(): Promise<SiteBranding> {
+  const row = await ensureSingletonRow();
   return mapRowToBranding(row);
 }
 
-export function getMarketplaceAdminState(): MarketplaceAdminState {
-  const row = ensureSingletonRow();
+export async function getMarketplaceAdminState(): Promise<MarketplaceAdminState> {
+  const row = await ensureSingletonRow();
   return {
     branding: mapRowToBranding(row),
     governance: mapRowToGovernance(row),
@@ -857,7 +857,7 @@ export async function uploadBrandingLogo(params: {
 
   const publicUrl = `/uploads/branding/${filename}`;
   const colName = SLOT_COLUMN_MAP[slot];
-  const previousRow = ensureSingletonRow();
+  const previousRow = await ensureSingletonRow();
   const previousUrl = previousRow[colName] as string | null;
   const nowIso = new Date().toISOString();
   const actorLabel = actor?.email || actor?.name || actor?.id || 'admin';
@@ -865,28 +865,28 @@ export async function uploadBrandingLogo(params: {
   // Parameterized update per validated slot key
   switch (slot) {
     case 'dashboard_logo':
-      sqlite
+      await database
         .prepare(
           "UPDATE site_branding SET dashboard_logo_url = ?, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
         )
         .run(publicUrl, actorLabel, nowIso);
       break;
     case 'storefront_logo':
-      sqlite
+      await database
         .prepare(
           "UPDATE site_branding SET storefront_logo_url = ?, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
         )
         .run(publicUrl, actorLabel, nowIso);
       break;
     case 'invoice_logo':
-      sqlite
+      await database
         .prepare(
           "UPDATE site_branding SET invoice_logo_url = ?, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
         )
         .run(publicUrl, actorLabel, nowIso);
       break;
     case 'favicon':
-      sqlite
+      await database
         .prepare(
           "UPDATE site_branding SET favicon_url = ?, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
         )
@@ -894,11 +894,11 @@ export async function uploadBrandingLogo(params: {
       break;
   }
 
-  const updatedRow = ensureSingletonRow();
+  const updatedRow = await ensureSingletonRow();
   safelyRemoveUnusedBrandingFile(previousUrl, updatedRow);
 
   try {
-    db.recordActivityLog({
+    await db.recordActivityLog({
       action: `${SLOT_LABEL_MAP[slot]} Updated`,
       category: 'marketplace_branding',
       actor_id: actor?.id,
@@ -920,73 +920,75 @@ export async function uploadBrandingLogo(params: {
   };
 }
 
-export function resetBrandingLogo(params: {
+export async function resetBrandingLogo(params: {
   slot: BrandingSlot;
   actor?: { id?: string; name?: string; email?: string; role?: string };
   ip?: string;
-}): SiteBranding {
-  const { slot, actor, ip } = params;
-  const colName = SLOT_COLUMN_MAP[slot];
-  const previousRow = ensureSingletonRow();
-  const previousUrl = previousRow[colName] as string | null;
-  const nowIso = new Date().toISOString();
-  const actorLabel = actor?.email || actor?.name || actor?.id || 'admin';
+}): Promise<SiteBranding> {
+  return database.transaction(async () => {
+    const { slot, actor, ip } = params;
+    const colName = SLOT_COLUMN_MAP[slot];
+    const previousRow = await ensureSingletonRow();
+    const previousUrl = previousRow[colName] as string | null;
+    const nowIso = new Date().toISOString();
+    const actorLabel = actor?.email || actor?.name || actor?.id || 'admin';
 
-  switch (slot) {
-    case 'dashboard_logo':
-      sqlite
-        .prepare(
-          "UPDATE site_branding SET dashboard_logo_url = NULL, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
-        )
-        .run(actorLabel, nowIso);
-      break;
-    case 'storefront_logo':
-      sqlite
-        .prepare(
-          "UPDATE site_branding SET storefront_logo_url = NULL, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
-        )
-        .run(actorLabel, nowIso);
-      break;
-    case 'invoice_logo':
-      sqlite
-        .prepare(
-          "UPDATE site_branding SET invoice_logo_url = NULL, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
-        )
-        .run(actorLabel, nowIso);
-      break;
-    case 'favicon':
-      sqlite
-        .prepare(
-          "UPDATE site_branding SET favicon_url = NULL, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
-        )
-        .run(actorLabel, nowIso);
-      break;
-  }
+    switch (slot) {
+      case 'dashboard_logo':
+        await database
+          .prepare(
+            "UPDATE site_branding SET dashboard_logo_url = NULL, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
+          )
+          .run(actorLabel, nowIso);
+        break;
+      case 'storefront_logo':
+        await database
+          .prepare(
+            "UPDATE site_branding SET storefront_logo_url = NULL, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
+          )
+          .run(actorLabel, nowIso);
+        break;
+      case 'invoice_logo':
+        await database
+          .prepare(
+            "UPDATE site_branding SET invoice_logo_url = NULL, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
+          )
+          .run(actorLabel, nowIso);
+        break;
+      case 'favicon':
+        await database
+          .prepare(
+            "UPDATE site_branding SET favicon_url = NULL, updated_by = ?, updated_at = ? WHERE id = 'singleton'"
+          )
+          .run(actorLabel, nowIso);
+        break;
+    }
 
-  const updatedRow = ensureSingletonRow();
-  safelyRemoveUnusedBrandingFile(previousUrl, updatedRow);
+    const updatedRow = await ensureSingletonRow();
+    safelyRemoveUnusedBrandingFile(previousUrl, updatedRow);
 
-  try {
-    db.recordActivityLog({
-      action: `${SLOT_LABEL_MAP[slot]} Reset to Default`,
-      category: 'marketplace_branding',
-      actor_id: actor?.id,
-      actor_name: actor?.name,
-      actor_email: actor?.email,
-      actor_role: actor?.role || 'admin',
-      ip: ip || '127.0.0.1',
-      status: 'success',
-      details: `Reset ${SLOT_LABEL_MAP[slot]} back to default AR Market BD branding`,
-      metadata: { slot, previousUrl },
-    });
-  } catch (logErr) {
-    console.warn('[BrandingService] Failed to write reset activity log:', logErr);
-  }
+    try {
+      await db.recordActivityLog({
+        action: `${SLOT_LABEL_MAP[slot]} Reset to Default`,
+        category: 'marketplace_branding',
+        actor_id: actor?.id,
+        actor_name: actor?.name,
+        actor_email: actor?.email,
+        actor_role: actor?.role || 'admin',
+        ip: ip || '127.0.0.1',
+        status: 'success',
+        details: `Reset ${SLOT_LABEL_MAP[slot]} back to default AR Market BD branding`,
+        metadata: { slot, previousUrl },
+      });
+    } catch (logErr) {
+      console.warn('[BrandingService] Failed to write reset activity log:', logErr);
+    }
 
-  return mapRowToBranding(updatedRow);
+    return mapRowToBranding(updatedRow);
+  });
 }
 
-export function saveMarketplaceGovernanceSettings(params: {
+export async function saveMarketplaceGovernanceSettings(params: {
   isActive: boolean;
   primaryValue: string;
   auditNotes: string;
@@ -1000,7 +1002,7 @@ export function saveMarketplaceGovernanceSettings(params: {
   footerSocialLinks?: FooterSocialLinkItem[];
   actor?: { id?: string; name?: string; email?: string; role?: string };
   ip?: string;
-}): MarketplaceAdminState {
+}): Promise<MarketplaceAdminState> {
   const {
     isActive,
     primaryValue,
@@ -1016,7 +1018,7 @@ export function saveMarketplaceGovernanceSettings(params: {
     actor,
     ip,
   } = params;
-  const existingRow = ensureSingletonRow();
+  const existingRow = await ensureSingletonRow();
   const nowIso = new Date().toISOString();
   const actorLabel = actor?.email || actor?.name || actor?.id || 'admin';
   const cleanPrimary = String(primaryValue || '').trim().slice(0, 500);
@@ -1055,7 +1057,7 @@ export function saveMarketplaceGovernanceSettings(params: {
       ? JSON.stringify(validateFooterSocialLinksInput(footerSocialLinks))
       : existingRow.footer_social_links_json;
 
-  sqlite
+  await database
     .prepare(
       `UPDATE site_branding
        SET marketplace_active = ?,
@@ -1090,7 +1092,7 @@ export function saveMarketplaceGovernanceSettings(params: {
     );
 
   try {
-    db.recordActivityLog({
+    await db.recordActivityLog({
       action: 'Marketplace Settings Saved',
       category: 'marketplace_settings',
       actor_id: actor?.id,
@@ -1114,5 +1116,5 @@ export function saveMarketplaceGovernanceSettings(params: {
     console.warn('[BrandingService] Failed to write governance activity log:', logErr);
   }
 
-  return getMarketplaceAdminState();
+  return await getMarketplaceAdminState();
 }

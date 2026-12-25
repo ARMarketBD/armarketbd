@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import sharp from 'sharp';
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, database } from '../../database/drizzle';
 import {
   BRANDING_UPLOAD_DIR,
   BrandingValidationError,
@@ -48,8 +48,8 @@ describe('Branding Service & RBAC Validation', () => {
   let validIcoBuffer: Buffer;
 
   beforeAll(async () => {
-    initializeDatabase();
-    initialSnapshot = sqlite
+    await initializeDatabase();
+    initialSnapshot = await database
       .prepare("SELECT * FROM site_branding WHERE id = 'singleton'")
       .get();
 
@@ -74,10 +74,10 @@ describe('Branding Service & RBAC Validation', () => {
     validIcoBuffer = buildIcoWrappingPng(validPngBuffer, 64, 64);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     // Restore original DB row and remove any leftover test branding files
     if (initialSnapshot) {
-      const current = sqlite.prepare("SELECT * FROM site_branding WHERE id = 'singleton'").get() as any;
+      const current = await database.prepare("SELECT * FROM site_branding WHERE id = 'singleton'").get() as any;
       for (const col of ['dashboard_logo_url', 'storefront_logo_url', 'invoice_logo_url', 'favicon_url']) {
         const curVal = current?.[col];
         const origVal = initialSnapshot?.[col];
@@ -88,7 +88,7 @@ describe('Branding Service & RBAC Validation', () => {
           }
         }
       }
-      sqlite
+      await database
         .prepare(
           `UPDATE site_branding SET
             dashboard_logo_url = ?,
@@ -188,10 +188,10 @@ describe('Branding Service & RBAC Validation', () => {
     const firstDiskPath = path.resolve(BRANDING_UPLOAD_DIR, path.basename(firstUpload.uploadedUrl));
     expect(fs.existsSync(firstDiskPath)).toBe(true);
 
-    const branding = getSiteBranding();
+    const branding = await getSiteBranding();
     expect(branding.dashboardLogoUrl).toBe(firstUpload.uploadedUrl);
 
-    const afterReset = resetBrandingLogo({
+    const afterReset = await resetBrandingLogo({
       slot: 'dashboard_logo',
       actor: { id: 'admin_1', email: 'admin@armarket.com', role: 'super_admin' },
     });
@@ -199,8 +199,8 @@ describe('Branding Service & RBAC Validation', () => {
     expect(fs.existsSync(firstDiskPath)).toBe(false);
   });
 
-  it('persists marketplace governance settings in SQLite', () => {
-    const saved = saveMarketplaceGovernanceSettings({
+  it('persists marketplace governance settings in SQLite', async () => {
+    const saved = await saveMarketplaceGovernanceSettings({
       isActive: false,
       primaryValue: 'Updated Parameter Value',
       auditNotes: 'Updated audit note for branding test',
@@ -210,13 +210,13 @@ describe('Branding Service & RBAC Validation', () => {
     expect(saved.governance.primaryValue).toBe('Updated Parameter Value');
     expect(saved.governance.auditNotes).toBe('Updated audit note for branding test');
 
-    const reloaded = getMarketplaceAdminState();
+    const reloaded = await getMarketplaceAdminState();
     expect(reloaded.governance.isActive).toBe(false);
     expect(reloaded.governance.primaryValue).toBe('Updated Parameter Value');
   });
 
-  it('persists footer legal links and copyright text in SQLite and rejects unsafe URLs or empty copyright', () => {
-    const defaults = getSiteBranding();
+  it('persists footer legal links and copyright text in SQLite and rejects unsafe URLs or empty copyright', async () => {
+    const defaults = await getSiteBranding();
     expect(defaults.footerLegalLinks.length).toBeGreaterThanOrEqual(4);
     expect(defaults.footerCopyrightText.length).toBeGreaterThan(0);
 
@@ -234,7 +234,7 @@ describe('Branding Service & RBAC Validation', () => {
     ];
     const customCopyright = '© 2027 AR Market BD Ltd. Trusted B2B & Retail Commerce.';
 
-    const saved = saveMarketplaceGovernanceSettings({
+    const saved = await saveMarketplaceGovernanceSettings({
       isActive: true,
       primaryValue: DEFAULT_FOOTER_LEGAL_LINKS[0].label,
       auditNotes: 'Footer customization saved',
@@ -246,12 +246,12 @@ describe('Branding Service & RBAC Validation', () => {
     expect(saved.branding.footerCopyrightText).toBe(customCopyright);
     expect(saved.branding.footerLegalLinks).toEqual(customLinks);
 
-    const reloaded = getSiteBranding();
+    const reloaded = await getSiteBranding();
     expect(reloaded.footerCopyrightText).toBe(customCopyright);
     expect(reloaded.footerLegalLinks).toEqual(customLinks);
 
-    expect(() =>
-      saveMarketplaceGovernanceSettings({
+    await expect(async () =>
+      await saveMarketplaceGovernanceSettings({
         isActive: true,
         primaryValue: 'Test',
         auditNotes: 'Test',
@@ -259,10 +259,10 @@ describe('Branding Service & RBAC Validation', () => {
           { id: 'xss', label: 'Bad Link', url: 'javascript:alert(1)', visible: true },
         ],
       })
-    ).toThrow(BrandingValidationError);
+    ).rejects.toThrow(BrandingValidationError);
 
-    expect(() =>
-      saveMarketplaceGovernanceSettings({
+    await expect(async () =>
+      await saveMarketplaceGovernanceSettings({
         isActive: true,
         primaryValue: 'Test',
         auditNotes: 'Test',
@@ -270,19 +270,19 @@ describe('Branding Service & RBAC Validation', () => {
           { id: 'proto', label: 'Protocol Relative', url: '//evil.example/phish', visible: true },
         ],
       })
-    ).toThrow(BrandingValidationError);
+    ).rejects.toThrow(BrandingValidationError);
 
-    expect(() =>
-      saveMarketplaceGovernanceSettings({
+    await expect(async () =>
+      await saveMarketplaceGovernanceSettings({
         isActive: true,
         primaryValue: 'Test',
         auditNotes: 'Test',
         footerCopyrightText: '   ',
       })
-    ).toThrow(BrandingValidationError);
+    ).rejects.toThrow(BrandingValidationError);
 
     // Verify rich-text page content sanitization & SQLite persistence
-    const richSaved = saveMarketplaceGovernanceSettings({
+    const richSaved = await saveMarketplaceGovernanceSettings({
       isActive: true,
       primaryValue: 'Rich Content Test',
       auditNotes: 'Rich content saved',
@@ -306,11 +306,11 @@ describe('Branding Service & RBAC Validation', () => {
     expect(savedRefund.content).not.toContain('onclick');
     expect(savedRefund.content).not.toContain('javascript:');
 
-    const reloadedRich = getSiteBranding();
+    const reloadedRich = await getSiteBranding();
     expect(reloadedRich.footerLegalLinks[0].content).toBe(savedRefund.content);
 
     // Restore clean defaults inside test run too
-    const restored = saveMarketplaceGovernanceSettings({
+    const restored = await saveMarketplaceGovernanceSettings({
       isActive: true,
       primaryValue: 'Marketplace Commission & Vendor Terms Active',
       auditNotes: 'Restored defaults',
@@ -320,7 +320,7 @@ describe('Branding Service & RBAC Validation', () => {
     expect(restored.branding.footerCopyrightText).toBe(DEFAULT_FOOTER_COPYRIGHT_TEXT);
   });
 
-  it('persists footer brand description, company address, contact info, and validated social media links in SQLite', () => {
+  it('persists footer brand description, company address, contact info, and validated social media links in SQLite', async () => {
     const customSocials = [
       {
         id: 'fb_main',
@@ -345,7 +345,7 @@ describe('Branding Service & RBAC Validation', () => {
       },
     ];
 
-    const saved = saveMarketplaceGovernanceSettings({
+    const saved = await saveMarketplaceGovernanceSettings({
       isActive: true,
       primaryValue: 'Brand & Social Test',
       auditNotes: 'Brand & social test saved',
@@ -365,7 +365,7 @@ describe('Branding Service & RBAC Validation', () => {
     expect(saved.branding.footerContactEmail).toBe('care@armarketbd.com');
     expect(saved.branding.footerSocialLinks).toEqual(customSocials);
 
-    const reloaded = getSiteBranding();
+    const reloaded = await getSiteBranding();
     expect(reloaded.footerBrandDescription).toBe(
       'Trusted cross-border wholesale and retail trade hub across Bangladesh.'
     );
@@ -375,8 +375,8 @@ describe('Branding Service & RBAC Validation', () => {
     expect(reloaded.footerSocialLinks).toEqual(customSocials);
 
     // Reject unsafe social link schemes or relative paths
-    expect(() =>
-      saveMarketplaceGovernanceSettings({
+    await expect(async () =>
+      await saveMarketplaceGovernanceSettings({
         isActive: true,
         primaryValue: 'Test',
         auditNotes: 'Test',
@@ -390,10 +390,10 @@ describe('Branding Service & RBAC Validation', () => {
           },
         ],
       })
-    ).toThrow(BrandingValidationError);
+    ).rejects.toThrow(BrandingValidationError);
 
-    expect(() =>
-      saveMarketplaceGovernanceSettings({
+    await expect(async () =>
+      await saveMarketplaceGovernanceSettings({
         isActive: true,
         primaryValue: 'Test',
         auditNotes: 'Test',
@@ -407,29 +407,29 @@ describe('Branding Service & RBAC Validation', () => {
           },
         ],
       })
-    ).toThrow(BrandingValidationError);
+    ).rejects.toThrow(BrandingValidationError);
 
     // Reject empty brand description or address
-    expect(() =>
-      saveMarketplaceGovernanceSettings({
+    await expect(async () =>
+      await saveMarketplaceGovernanceSettings({
         isActive: true,
         primaryValue: 'Test',
         auditNotes: 'Test',
         footerBrandDescription: '   ',
       })
-    ).toThrow(BrandingValidationError);
+    ).rejects.toThrow(BrandingValidationError);
 
-    expect(() =>
-      saveMarketplaceGovernanceSettings({
+    await expect(async () =>
+      await saveMarketplaceGovernanceSettings({
         isActive: true,
         primaryValue: 'Test',
         auditNotes: 'Test',
         footerCompanyAddress: '   ',
       })
-    ).toThrow(BrandingValidationError);
+    ).rejects.toThrow(BrandingValidationError);
 
     // Restore clean defaults
-    saveMarketplaceGovernanceSettings({
+    await saveMarketplaceGovernanceSettings({
       isActive: true,
       primaryValue: 'Marketplace Commission & Vendor Terms Active',
       auditNotes: 'Restored defaults',

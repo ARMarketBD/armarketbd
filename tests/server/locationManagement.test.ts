@@ -5,7 +5,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { PLATFORM_SETTINGS_FILE } from '../../config/paths';
-import { initializeDatabase, sqlite } from '../../database/drizzle';
+import { initializeDatabase, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { adminRouter } from '../../routes/adminRoutes';
 import { handleCheckout, getServerDeliverySettings } from '../../routes/checkoutRoutes';
@@ -37,8 +37,8 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
   let testProductId = '';
 
   beforeAll(async () => {
-    initializeDatabase();
-    ensureLocationsSeeded();
+    await initializeDatabase();
+    await ensureLocationsSeeded();
 
     const settingsFile = PLATFORM_SETTINGS_FILE;
     if (fs.existsSync(settingsFile)) {
@@ -46,7 +46,7 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
       platformSettingsBackup = fs.readFileSync(settingsFile, 'utf-8');
     }
 
-    const superAdmin = db.createUser({
+    const superAdmin = await db.createUser({
       name: 'Loc Super Admin',
       email: `${testPrefix}_super@test.local`,
       phone: '01700001001',
@@ -70,7 +70,7 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
       role: 'admin',
     });
 
-    const restrictedEmp = db.createUser({
+    const restrictedEmp = await db.createUser({
       name: 'Loc Restricted Staff',
       email: `${testPrefix}_emp_none@test.local`,
       phone: '01700001002',
@@ -94,7 +94,7 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
       role: 'admin',
     });
 
-    const countryEmp = db.createUser({
+    const countryEmp = await db.createUser({
       name: 'Loc Country Staff',
       email: `${testPrefix}_emp_country@test.local`,
       phone: '01700001003',
@@ -118,7 +118,7 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
       role: 'admin',
     });
 
-    const seller = db.createUser({
+    const seller = await db.createUser({
       name: 'Loc Test Seller',
       email: `${testPrefix}_seller@test.local`,
       phone: '01700001004',
@@ -139,7 +139,7 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
     sellerId = seller.id;
     createdUserIds.push(sellerId);
 
-    const buyer = db.createUser({
+    const buyer = await db.createUser({
       name: 'Loc Test Buyer',
       email: `${testPrefix}_buyer@test.local`,
       phone: '01712345679',
@@ -163,7 +163,7 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
       role: 'buyer',
     });
 
-    const createdProd = db.createProduct({
+    const createdProd = await db.createProduct({
       seller_id: sellerId,
       seller_name: 'Loc Test Store',
       title: 'Central Location Test Shirt',
@@ -182,11 +182,11 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
     app.use(express.json());
     app.use(cookieParser());
     app.use('/api/admin', adminRouter);
-    app.get('/api/locations/public', (_req, res) => {
-      res.json({ success: true, ...locationService.getPublicLocationsPayload() });
+    app.get('/api/locations/public', async (_req, res) => {
+      res.json({ success: true, ...await locationService.getPublicLocationsPayload() });
     });
-    app.get('/api/delivery-settings', (_req, res) => {
-      res.json({ success: true, settings: getServerDeliverySettings() });
+    app.get('/api/delivery-settings', async (_req, res) => {
+      res.json({ success: true, settings: await getServerDeliverySettings() });
     });
     app.post('/api/checkout', handleCheckout);
 
@@ -206,38 +206,38 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
 
     for (const oid of createdOrderIds) {
       try {
-        sqlite.prepare('DELETE FROM orders WHERE id = ?').run(oid);
+        await database.prepare('DELETE FROM orders WHERE id = ?').run(oid);
       } catch {}
     }
     for (const pid of createdProductIds) {
       try {
-        sqlite.prepare('DELETE FROM products WHERE id = ?').run(pid);
+        await database.prepare('DELETE FROM products WHERE id = ?').run(pid);
       } catch {}
     }
     for (const tid of createdThanaIds) {
       try {
-        sqlite.prepare('DELETE FROM thanas WHERE id = ?').run(tid);
+        await database.prepare('DELETE FROM thanas WHERE id = ?').run(tid);
       } catch {}
     }
     for (const did of createdDistrictIds) {
       try {
-        sqlite.prepare('DELETE FROM districts WHERE id = ?').run(did);
+        await database.prepare('DELETE FROM districts WHERE id = ?').run(did);
       } catch {}
     }
     for (const cid of createdCountryIds) {
       try {
-        sqlite.prepare('DELETE FROM countries WHERE id = ?').run(cid);
+        await database.prepare('DELETE FROM countries WHERE id = ?').run(cid);
       } catch {}
     }
     for (const uid of createdUserIds) {
       try {
-        sqlite.prepare('DELETE FROM users WHERE id = ?').run(uid);
+        await database.prepare('DELETE FROM users WHERE id = ?').run(uid);
       } catch {}
     }
 
     // Ensure default display settings are restored cleanly
     try {
-      locationService.updateDisplaySettings([
+      await locationService.updateDisplaySettings([
         { page_key: 'shop', show_country: true, show_district: true, show_thana: false },
         { page_key: 'retail', show_country: true, show_district: true, show_thana: false },
         { page_key: 'wholesale', show_country: true, show_district: true, show_thana: false },
@@ -554,7 +554,7 @@ describe('Central Location Management System (Backend APIs, Sync, RBAC & Checkou
     expect(checkoutBody.success).toBe(true);
     if (checkoutBody.order?.id) {
       createdOrderIds.push(checkoutBody.order.id);
-      const dbOrder = sqlite
+      const dbOrder = await database
         .prepare('SELECT buyer_district, buyer_thana, total_bd_delivery_charge FROM orders WHERE id = ?')
         .get(checkoutBody.order.id) as any;
       expect(dbOrder.buyer_district).toBe(newBdDistName);

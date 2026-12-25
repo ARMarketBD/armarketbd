@@ -1,9 +1,10 @@
+import { forEachAsync } from '../../app/Support/asyncCollections';
 import fs from 'node:fs';
 import http from 'node:http';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { initializeDatabase, parseOrderRow, sqlite } from '../../database/drizzle';
+import { initializeDatabase, parseOrderRow, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { getOrderAmountDue, splitCollectionAmount } from '../../app/Services/courier/collectionAmount';
 import {
@@ -83,8 +84,8 @@ const fakePaperfly = vi.fn(async (url: string, init: any) => {
 
 const users: string[] = [];
 const orders: string[] = [];
-const addUser = (role: string, extra = {}) => {
-  const user = db.createUser({
+const addUser = async (role: string, extra = {}) => {
+  const user = await db.createUser({
     name: `Courier ${role}`,
     email: `courier_${role}_${users.length}_${Date.now()}@example.test`,
     password_hash: 'test-only-hash',
@@ -110,8 +111,8 @@ let sellerA: any;
 let sellerB: any;
 
 const item = (seller: any, price: number, extra = {}) => ({ product_id: `p-${seller.id}`, title: 'Shirt', quantity: 1, price, seller_id: seller.id, ...extra });
-const addOrder = (extra: Record<string, unknown> = {}) => {
-  const order = db.createOrder({
+const addOrder = async (extra: Record<string, unknown> = {}) => {
+  const order = await db.createOrder({
     id: `#AR${10000000 + orders.length}`,
     buyer_id: buyer.id,
     buyer_name: 'Customer Name',
@@ -130,16 +131,16 @@ const addOrder = (extra: Record<string, unknown> = {}) => {
   orders.push(order.id);
   return order.id;
 };
-const ready = (id: string) => db.updateOrderStatus(id, 'ready_for_shipment');
+const ready = async (id: string) => await db.updateOrderStatus(id, 'ready_for_shipment');
 const wait = (minutes: number) => vi.setSystemTime(Date.now() + minutes * MINUTE);
 const callsTo = (path: string) => paperfly.calls.filter((call) => call.path === path);
 const orderStatus = (id: string) => db.findOrderById(id)!.status;
 const register = async () => {
-  for (const seller of [sellerA, sellerB]) savePickupDetails(seller.id, { ...PICKUP, pickup_thana: thanas[0] });
+  for (const seller of [sellerA, sellerB]) await savePickupDetails(seller.id, { ...PICKUP, pickup_thana: thanas[0] });
   await processSellerRegistrations();
 };
 const track = async (orderId: string, ...states: Array<Record<string, string>>) => {
-  listOrderShipments(orderId).forEach((shipment, index) => {
+  (await listOrderShipments(orderId)).forEach((shipment, index) => {
     if (states[index]) paperfly.tracking[shipment.merchant_order_ref] = states[index];
   });
   wait(31);
@@ -150,23 +151,23 @@ const DELIVERED = { ...PICKED, Delivered: 'Delivered', DeliveredTime: '2026-06-0
 const RETURNED = { ...PICKED, Returned: 'Order has been returned', ReturnedTime: '2026-06-03 10:00:00' };
 const PARTIAL = { ...DELIVERED, Partial: 'Partly delivered', PartialTime: '2026-06-02 10:00:00' };
 
-beforeAll(() => {
-  initializeDatabase();
-  thanas = listThanaMatches().filter((row) => row.district === 'Dhaka').map((row) => row.thana);
-  buyer = addUser('buyer');
-  sellerA = addUser('seller', { seller_status: 'approved', store_name: 'Shop A' });
-  sellerB = addUser('seller', { seller_status: 'approved', store_name: 'Shop B' });
+beforeAll(async () => {
+  await initializeDatabase();
+  thanas = (await listThanaMatches()).filter((row) => row.district === 'Dhaka').map((row) => row.thana);
+  buyer = await addUser('buyer');
+  sellerA = await addUser('seller', { seller_status: 'approved', store_name: 'Shop A' });
+  sellerB = await addUser('seller', { seller_status: 'approved', store_name: 'Shop B' });
 });
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T00:00:00Z') });
-  sqlite.exec(
+  await database.exec(
     'DELETE FROM courier_shipment_events; DELETE FROM courier_shipments; DELETE FROM courier_merchants; DELETE FROM courier_settings; DELETE FROM courier_thana_map; DELETE FROM courier_areas; DELETE FROM notification_jobs;'
   );
   Object.assign(paperfly, { orders: new Map(), cancelled: [], registrations: [], tracking: {}, fail: {}, calls: [] });
   vi.stubGlobal('fetch', fakePaperfly);
-  importCourierAreas(`District,Thana\n${thanas.map((thana) => `Dhaka,${thana.toUpperCase()}`).join('\n')}`);
-  saveCourierSettings(
+  await importCourierAreas(`District,Thana\n${thanas.map((thana) => `Dhaka,${thana.toUpperCase()}`).join('\n')}`);
+  await saveCourierSettings(
     { ...SECRETS, merchant_code: 'M-MAIN', payout_mode: 'beftn', payout_bank_name: 'Bank', payout_bank_branch: 'Branch', is_enabled: true },
     'test'
   );
@@ -176,27 +177,27 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
-afterAll(() => {
-  users.forEach((id) => db.deleteUser(id));
+afterAll(async () => {
+  await forEachAsync(users, async (id) => await db.deleteUser(id));
 });
 
 describe('settings and client', () => {
-  it('encrypts credentials and never returns them', () => {
-    const stored = JSON.stringify(sqlite.prepare('SELECT * FROM courier_settings').all());
-    const shown = JSON.stringify(getCourierSettingsMasked());
+  it('encrypts credentials and never returns them', async () => {
+    const stored = JSON.stringify(await database.prepare('SELECT * FROM courier_settings').all());
+    const shown = JSON.stringify(await getCourierSettingsMasked());
     for (const secret of Object.values(SECRETS)) {
       expect(stored).not.toContain(secret);
       expect(shown).not.toContain(secret);
     }
-    expect(getCourierSettingsMasked()).toMatchObject({ password_masked: '••••••••', username_masked: '••••••••' });
-    saveCourierSettings({ password: '••••••••test', api_key: '' }, 'test');
-    expect(getCourierSettingsMasked()).toMatchObject({ has_password: true, has_api_key: true });
+    expect(await getCourierSettingsMasked()).toMatchObject({ password_masked: '••••••••', username_masked: '••••••••' });
+    await saveCourierSettings({ password: '••••••••test', api_key: '' }, 'test');
+    expect(await getCourierSettingsMasked()).toMatchObject({ has_password: true, has_api_key: true });
   });
 
-  it('cannot be turned on without credentials, or without https', () => {
-    expect(() => saveCourierSettings({ clear_password: true }, 'test')).toThrow(/password/);
-    expect(() => saveCourierSettings({ api_base_url: 'http://api.example.com' }, 'test')).toThrow(/https/);
-    expect(() => saveCourierSettings({ api_base_url: 'https://169.254.169.254' }, 'test')).toThrow();
+  it('cannot be turned on without credentials, or without https', async () => {
+    await expect(async () => await saveCourierSettings({ clear_password: true }, 'test')).rejects.toThrow(/password/);
+    await expect(async () => await saveCourierSettings({ api_base_url: 'http://api.example.com' }, 'test')).rejects.toThrow(/https/);
+    await expect(async () => await saveCourierSettings({ api_base_url: 'https://169.254.169.254' }, 'test')).rejects.toThrow();
   });
 
   it('accepts the local test sandbox only outside production', async () => {
@@ -215,16 +216,16 @@ describe('settings and client', () => {
     }
     vi.unstubAllEnvs();
     // Without the sandbox setting, a local address is refused like any other address without https.
-    expect(() => saveCourierSettings({ api_base_url: 'http://127.0.0.1:4901' }, 'test')).toThrow(/https/);
+    await expect(async () => await saveCourierSettings({ api_base_url: 'http://127.0.0.1:4901' }, 'test')).rejects.toThrow(/https/);
   });
 
-  it('asks for the credentials again before sending them to another address', () => {
+  it('asks for the credentials again before sending them to another address', async () => {
     const api_base_url = 'https://evil.example.com';
-    expect(() => saveCourierSettings({ api_base_url }, 'test')).toThrow(/again/);
-    expect(() => saveCourierSettings({ api_base_url, password: 'new', api_key: '••••test' }, 'test')).toThrow(/again/);
-    saveCourierSettings({ api_base_url: 'https://api.paperfly.com.bd/' }, 'test');
-    saveCourierSettings({ api_base_url, username: 'u2', password: 'p2', api_key: 'k2' }, 'test');
-    expect(getCourierSettingsMasked().api_base_url).toContain('evil.example.com');
+    await expect(async () => await saveCourierSettings({ api_base_url }, 'test')).rejects.toThrow(/again/);
+    await expect(async () => await saveCourierSettings({ api_base_url, password: 'new', api_key: '••••test' }, 'test')).rejects.toThrow(/again/);
+    await saveCourierSettings({ api_base_url: 'https://api.paperfly.com.bd/' }, 'test');
+    await saveCourierSettings({ api_base_url, username: 'u2', password: 'p2', api_key: 'k2' }, 'test');
+    expect((await getCourierSettingsMasked()).api_base_url).toContain('evil.example.com');
   });
 
   it('reports the real result of a connection test', async () => {
@@ -247,34 +248,34 @@ describe('settings and client', () => {
 
 describe('pickup details changed during registration', () => {
   it('sends the new address with later orders', async () => {
-    savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0] });
+    await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0] });
     fakePaperfly.mockImplementationOnce(async () => {
-      savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], pickup_address: 'New road 9' });
+      await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], pickup_address: 'New road 9' });
       return ok({ merchantCode: 'M-1-1' });
     });
     await processSellerRegistrations();
-    expect(getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', pickup_address: 'New road 9', pickup_changed: 1 });
+    expect(await getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', pickup_address: 'New road 9', pickup_changed: 1 });
   });
 });
 
 describe('thana matching', () => {
-  it('matches names automatically, lists the rest, and accepts a manual match', () => {
-    const result = importCourierAreas(`Dhaka, ${thanas[0].toLowerCase()} \nDhaka,Other Name`);
+  it('matches names automatically, lists the rest, and accepts a manual match', async () => {
+    const result = await importCourierAreas(`Dhaka, ${thanas[0].toLowerCase()} \nDhaka,Other Name`);
     expect(result.imported).toBe(2);
-    const open = listThanaMatches().find((row) => row.thana === thanas[1] && row.district === 'Dhaka')!;
+    const open = (await listThanaMatches()).find((row) => row.thana === thanas[1] && row.district === 'Dhaka')!;
     expect(open.courier_thana).toBeNull();
-    expect(() => saveThanaMatch(open.thana_id, 'Dhaka', 'Not in list')).toThrow();
-    saveThanaMatch(open.thana_id, 'Dhaka', 'Other Name');
-    expect(listThanaMatches().find((row) => row.thana_id === open.thana_id)!.courier_thana).toBe('Other Name');
+    await expect(async () => await saveThanaMatch(open.thana_id, 'Dhaka', 'Not in list')).rejects.toThrow();
+    await saveThanaMatch(open.thana_id, 'Dhaka', 'Other Name');
+    expect((await listThanaMatches()).find((row) => row.thana_id === open.thana_id)!.courier_thana).toBe('Other Name');
   });
 
   it('stops an order with an unmatched thana before any request, and sends it once matched', async () => {
     await register();
-    sqlite.prepare("DELETE FROM courier_thana_map WHERE courier_thana = ?").run(thanas[1].toUpperCase());
-    const id = addOrder();
-    ready(id);
+    await database.prepare("DELETE FROM courier_thana_map WHERE courier_thana = ?").run(thanas[1].toUpperCase());
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
-    expect(listOrderShipments(id)[0]).toMatchObject({ status: 'failed', error_code: 'customer_thana_unmatched' });
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'failed', error_code: 'customer_thana_unmatched' });
     expect(callsTo('/NewOrderUpload')).toHaveLength(0);
   });
 });
@@ -284,48 +285,48 @@ describe('seller registration', () => {
     ['contact_phone', '123'],
     ['pickup_address', ''],
     ['pickup_thana', 'Nowhere'],
-  ])('refuses a wrong %s with a clear message', (field, value) => {
-    expect(() => savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], [field]: value })).toThrow();
-    expect(getCourierMerchant(sellerA.id)).toBeUndefined();
+  ])('refuses a wrong %s with a clear message', async (field, value) => {
+    await expect(async () => await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], [field]: value })).rejects.toThrow();
+    expect(await getCourierMerchant(sellerA.id)).toBeUndefined();
   });
 
   it('registers each approved seller once and saves the code', async () => {
-    const waiting = addUser('seller', { seller_status: 'pending' });
-    savePickupDetails(waiting.id, { ...PICKUP, pickup_thana: thanas[0] });
+    const waiting = await addUser('seller', { seller_status: 'pending' });
+    await savePickupDetails(waiting.id, { ...PICKUP, pickup_thana: thanas[0] });
     await register();
     await register();
     expect(paperfly.registrations).toHaveLength(2);
     expect(paperfly.registrations[0]).toMatchObject({ thana: thanas[0].toUpperCase(), contact_number: '01712345678', payment_mode: 'beftn' });
-    expect(getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', merchant_code: expect.stringMatching(/^M-1-/) });
-    expect(getCourierMerchant(waiting.id)!.status).toBe('pending');
+    expect(await getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', merchant_code: expect.stringMatching(/^M-1-/) });
+    expect((await getCourierMerchant(waiting.id))!.status).toBe('pending');
   });
 
   it('asks an admin for the code when Paperfly does not return one', async () => {
     paperfly.fail['/MerchantRegistration'] = ok({ message: 'succefully registered' });
     await register();
-    expect(getCourierMerchant(sellerA.id)!.status).toBe('needs_code');
-    setSellerMerchantCode(sellerA.id, 'M-1-77');
-    expect(getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', merchant_code: 'M-1-77' });
-    expect(() => setSellerMerchantCode(sellerB.id, 'M-1-77')).toThrow(/already/);
+    expect((await getCourierMerchant(sellerA.id))!.status).toBe('needs_code');
+    await setSellerMerchantCode(sellerA.id, 'M-1-77');
+    expect(await getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', merchant_code: 'M-1-77' });
+    await expect(async () => await setSellerMerchantCode(sellerB.id, 'M-1-77')).rejects.toThrow(/already/);
   });
 
   it('retries a connection failure, but never repeats a request that may have worked', async () => {
     paperfly.fail['/MerchantRegistration'] = connectionError('ECONNREFUSED');
     await register();
-    expect(getCourierMerchant(sellerA.id)).toMatchObject({ status: 'pending', attempts: 1 });
+    expect(await getCourierMerchant(sellerA.id)).toMatchObject({ status: 'pending', attempts: 1 });
     paperfly.fail['/MerchantRegistration'] = 'lost-answer';
     wait(2);
     await processSellerRegistrations();
-    expect(getCourierMerchant(sellerA.id)!.status).toBe('failed');
+    expect((await getCourierMerchant(sellerA.id))!.status).toBe('failed');
     const calls = callsTo('/MerchantRegistration').length;
     wait(600);
-    savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], contact_name: 'New' });
+    await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], contact_name: 'New' });
     await processSellerRegistrations();
     expect(callsTo('/MerchantRegistration')).toHaveLength(calls);
     paperfly.fail = {};
-    retrySellerRegistration(sellerA.id);
+    await retrySellerRegistration(sellerA.id);
     await processSellerRegistrations();
-    expect(getCourierMerchant(sellerA.id)!.status).toBe('registered');
+    expect((await getCourierMerchant(sellerA.id))!.status).toBe('registered');
   });
 });
 
@@ -354,17 +355,17 @@ describe('amount to collect', () => {
 describe('sending shipments', () => {
   it('sends one parcel for each seller, once, with the right pickup and amount', async () => {
     await register();
-    const id = addOrder({ items: [item(sellerA, 750), item(sellerB, 250, { segment: 'import' })], due_amount: 1000, grand_total: 1000 });
-    ready(id);
-    createOrderShipments(id);
+    const id = await addOrder({ items: [item(sellerA, 750), item(sellerB, 250, { segment: 'import' })], due_amount: 1000, grand_total: 1000 });
+    await ready(id);
+    await createOrderShipments(id);
     await processPendingShipments();
     await processPendingShipments();
-    const shipments = listOrderShipments(id);
+    const shipments = await listOrderShipments(id);
     expect(shipments).toHaveLength(2);
     expect(callsTo('/NewOrderUpload')).toHaveLength(2);
     const sent = (seller: any) => paperfly.orders.get(shipments.find((s) => s.seller_id === seller.id)!.merchant_order_ref);
     expect(sent(sellerA)).toMatchObject({
-      merchantCode: getCourierMerchant(sellerA.id)!.merchant_code,
+      merchantCode: (await getCourierMerchant(sellerA.id))!.merchant_code,
       packagePrice: '750',
       pickMerchantAddress: '',
       custPhone: '01812345678',
@@ -374,72 +375,72 @@ describe('sending shipments', () => {
     expect(shipments.every((s) => /^TRACK-/.test(s.tracking_number!))).toBe(true);
     expect(db.findOrderById(id)!.courier_dispatch).toMatchObject({ provider: 'paperfly' });
     // Also stored in the database, so it is still there after a restart.
-    expect(parseOrderRow(sqlite.prepare('SELECT * FROM orders WHERE id = ?').get(id)).courier_dispatch.provider).toBe('paperfly');
+    expect(parseOrderRow(await database.prepare('SELECT * FROM orders WHERE id = ?').get(id)).courier_dispatch.provider).toBe('paperfly');
     expect(orderStatus(id)).toBe('ready_for_shipment');
   });
 
   it('sends the new pickup address when the seller changed it after registration', async () => {
     await register();
-    savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[2], pickup_address: 'New road' });
-    const id = addOrder();
-    ready(id);
+    await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[2], pickup_address: 'New road' });
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
     expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({ pickMerchantAddress: 'New road', pickMerchantThana: thanas[2].toUpperCase() });
   });
 
-  it('does nothing while the courier is off, and never blocks the order', () => {
-    saveCourierSettings({ is_enabled: false }, 'test');
-    const id = addOrder();
-    ready(id);
+  it('does nothing while the courier is off, and never blocks the order', async () => {
+    await saveCourierSettings({ is_enabled: false }, 'test');
+    const id = await addOrder();
+    await ready(id);
     expect(orderStatus(id)).toBe('ready_for_shipment');
-    expect(listOrderShipments(id)).toHaveLength(0);
+    expect(await listOrderShipments(id)).toHaveLength(0);
   });
 
-  it('refuses an advance order until the payment is approved', () => {
-    const id = addOrder({ requires_advance: true, payment_status: 'advance_pending' });
-    ready(id);
+  it('refuses an advance order until the payment is approved', async () => {
+    const id = await addOrder({ requires_advance: true, payment_status: 'advance_pending' });
+    await ready(id);
     expect(orderStatus(id)).toBe('ready_for_shipment');
-    expect(listOrderShipments(id)).toHaveLength(0);
+    expect(await listOrderShipments(id)).toHaveLength(0);
   });
 
   it('waits for the seller to be registered, then continues by itself', async () => {
-    const id = addOrder();
-    ready(id);
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
-    expect(listOrderShipments(id)[0]).toMatchObject({ status: 'failed', error_code: 'seller_not_registered' });
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'failed', error_code: 'seller_not_registered' });
     await register();
     await processPendingShipments();
-    expect(listOrderShipments(id)[0].status).toBe('submitted');
+    expect((await listOrderShipments(id))[0].status).toBe('submitted');
   });
 
   it('retries a connection failure later, up to the limit', async () => {
     await register();
     paperfly.fail['/NewOrderUpload'] = connectionError('ECONNREFUSED');
-    const id = addOrder();
-    ready(id);
+    const id = await addOrder();
+    await ready(id);
     for (let i = 0; i < 8; i++) {
       await processPendingShipments();
       await processPendingShipments();
       wait(300);
     }
     expect(callsTo('/NewOrderUpload')).toHaveLength(5);
-    expect(listOrderShipments(id)[0]).toMatchObject({ status: 'failed', needs_check: 0 });
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'failed', needs_check: 0 });
     paperfly.fail = {};
-    retryShipment(listOrderShipments(id)[0].id);
+    await retryShipment((await listOrderShipments(id))[0].id);
     await processPendingShipments();
-    expect(listOrderShipments(id)[0].status).toBe('submitted');
+    expect((await listOrderShipments(id))[0].status).toBe('submitted');
   });
 
   it('does not retry refused data, and keeps private details out of the error', async () => {
     await register();
     paperfly.fail['/NewOrderUpload'] = reject(`Bad phone 01812345678 for ${SECRETS.password}`);
-    const id = addOrder();
-    ready(id);
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
     wait(600);
     await processPendingShipments();
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
-    const { status, last_error } = listOrderShipments(id)[0];
+    const { status, last_error } = (await listOrderShipments(id))[0];
     expect(status).toBe('failed');
     expect(last_error).not.toMatch(/01812345678|panel-pass/);
   });
@@ -447,59 +448,59 @@ describe('sending shipments', () => {
   it('never creates a second parcel after a lost answer', async () => {
     await register();
     paperfly.fail['/NewOrderUpload'] = 'lost-answer';
-    const id = addOrder();
-    ready(id);
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
-    expect(listOrderShipments(id)[0]).toMatchObject({ status: 'pending', needs_check: 1 });
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'pending', needs_check: 1 });
     paperfly.fail = {};
     wait(2);
     await processPendingShipments();
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
-    expect(listOrderShipments(id)[0]).toMatchObject({ status: 'submitted', tracking_number: null });
-    expect(listOrderShipments(id)[0].last_error).toMatch(/tracking number/);
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'submitted', tracking_number: null });
+    expect((await listOrderShipments(id))[0].last_error).toMatch(/tracking number/);
   });
 
   it('keeps checking first when the check itself is refused', async () => {
     await register();
     paperfly.fail['/NewOrderUpload'] = 'lost-answer';
-    const id = addOrder();
-    ready(id);
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
     paperfly.fail = { '/API-Order-Tracking': reject('Something else') };
     wait(2);
     await processPendingShipments();
-    expect(listOrderShipments(id)[0]).toMatchObject({ status: 'failed', needs_check: 1 });
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'failed', needs_check: 1 });
     paperfly.fail = {};
-    retryShipment(listOrderShipments(id)[0].id);
+    await retryShipment((await listOrderShipments(id))[0].id);
     await processPendingShipments();
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
   });
 
   it('checks an interrupted request after a server restart', async () => {
     await register();
-    const id = addOrder();
-    ready(id);
-    const [shipment] = listOrderShipments(id);
+    const id = await addOrder();
+    await ready(id);
+    const [shipment] = await listOrderShipments(id);
     paperfly.orders.set(shipment.merchant_order_ref, {});
-    sqlite.prepare("UPDATE courier_shipments SET status = 'processing', merchant_code = 'M-1-1', needs_check = 1 WHERE id = ?").run(shipment.id);
+    await database.prepare("UPDATE courier_shipments SET status = 'processing', merchant_code = 'M-1-1', needs_check = 1 WHERE id = ?").run(shipment.id);
     wait(11);
     await processPendingShipments();
     expect(callsTo('/NewOrderUpload')).toHaveLength(0);
-    expect(listOrderShipments(id)[0].status).toBe('submitted');
+    expect((await listOrderShipments(id))[0].status).toBe('submitted');
   });
 });
 
 describe('tracking', () => {
   const send = async (extra = {}) => {
     await register();
-    const id = addOrder(extra);
-    ready(id);
+    const id = await addOrder(extra);
+    await ready(id);
     await processPendingShipments();
     return id;
   };
   const twoSellers = () => ({ items: [item(sellerA, 500), item(sellerB, 500)], due_amount: 1000, grand_total: 1000 });
-  const emails = (status: string) =>
-    (sqlite.prepare("SELECT idempotency_key FROM notification_jobs WHERE channel = 'email'").all() as any[]).filter((job) =>
+  const emails = async (status: string) =>
+    (await database.prepare("SELECT idempotency_key FROM notification_jobs WHERE channel = 'email'").all() as any[]).filter((job) =>
       job.idempotency_key.includes(`->${status}:buyer`)
     );
 
@@ -508,21 +509,21 @@ describe('tracking', () => {
     await track(id, PICKED);
     await track(id, PICKED);
     expect(orderStatus(id)).toBe('shipped');
-    expect(getCustomerShipments(id)[0].events).toHaveLength(1);
+    expect((await getCustomerShipments(id))[0].events).toHaveLength(1);
     await track(id, DELIVERED);
     expect(orderStatus(id)).toBe('delivered');
     const calls = callsTo('/API-Order-Tracking').length;
     await track(id, DELIVERED);
     expect(callsTo('/API-Order-Tracking')).toHaveLength(calls);
-    expect(emails('shipped')).toHaveLength(1);
-    expect(emails('delivered')).toHaveLength(1);
+    expect(await emails('shipped')).toHaveLength(1);
+    expect(await emails('delivered')).toHaveLength(1);
   });
 
   it('never moves a parcel or an order back', async () => {
     expect(resolveShipmentStatus([], 'in_transit')).toBe('in_transit');
     const id = await send();
     await track(id, PICKED);
-    db.updateOrderStatus(id, 'delivered');
+    await db.updateOrderStatus(id, 'delivered');
     await track(id, { ...PICKED, inTransit: 'Processing', inTransitTime: '2026-06-01 12:00:00' });
     expect(orderStatus(id)).toBe('delivered');
   });
@@ -548,41 +549,41 @@ describe('tracking', () => {
   it('shows customers no seller, amount or error', async () => {
     const id = await send();
     await track(id, PICKED);
-    expect(Object.keys(getCustomerShipments(id)[0]).sort()).toEqual(['courier', 'events', 'parcel', 'status', 'tracking_number']);
+    expect(Object.keys((await getCustomerShipments(id))[0]).sort()).toEqual(['courier', 'events', 'parcel', 'status', 'tracking_number']);
   });
 
   it('holds earnings for a returned parcel until the review is finished', async () => {
-    orders.forEach((orderId) => db.updateOrder(orderId, { status: 'cancelled' }));
+    await forEachAsync(orders, async (orderId) => await db.updateOrder(orderId, { status: 'cancelled' }));
     const id = await send(twoSellers());
     await track(id, DELIVERED, RETURNED);
-    const returned = listOrderShipments(id).find((s) => s.status === 'returned')!;
-    const other = listOrderShipments(id).find((s) => s.status === 'delivered')!;
+    const returned = (await listOrderShipments(id)).find((s) => s.status === 'returned')!;
+    const other = (await listOrderShipments(id)).find((s) => s.status === 'delivered')!;
     expect(returned.review_status).toBe('pending');
     expect(orderStatus(id)).toBe('shipped');
     // Even if the order is marked delivered elsewhere, this seller's earnings stay locked.
-    db.updateOrder(id, { status: 'delivered' });
-    expect(db.computeSellerFinancialSnapshot(returned.seller_id)).toMatchObject({ deliveredOrdersCount: 0, escrowOrdersCount: 1 });
-    db.updateOrder(id, { status: 'shipped' });
-    expect(() => resolveShipmentReview(returned.id, { outcome: 'lost', note: 'x' }, 'admin')).toThrow();
-    expect(() => resolveShipmentReview(returned.id, { outcome: 'returned' }, 'admin')).toThrow(/note/);
-    resolveShipmentReview(returned.id, { outcome: 'returned', note: 'Came back' }, 'admin');
+    await db.updateOrder(id, { status: 'delivered' });
+    expect(await db.computeSellerFinancialSnapshot(returned.seller_id)).toMatchObject({ deliveredOrdersCount: 0, escrowOrdersCount: 1 });
+    await db.updateOrder(id, { status: 'shipped' });
+    await expect(async () => await resolveShipmentReview(returned.id, { outcome: 'lost', note: 'x' }, 'admin')).rejects.toThrow();
+    await expect(async () => await resolveShipmentReview(returned.id, { outcome: 'returned' }, 'admin')).rejects.toThrow(/note/);
+    await resolveShipmentReview(returned.id, { outcome: 'returned', note: 'Came back' }, 'admin');
     expect(orderStatus(id)).toBe('delivered');
-    expect(db.computeSellerFinancialSnapshot(returned.seller_id)).toMatchObject({ deliveredOrdersCount: 0, escrowOrdersCount: 0 });
-    expect(db.computeSellerFinancialSnapshot(other.seller_id)).toMatchObject({ deliveredOrdersCount: 1 });
+    expect(await db.computeSellerFinancialSnapshot(returned.seller_id)).toMatchObject({ deliveredOrdersCount: 0, escrowOrdersCount: 0 });
+    expect(await db.computeSellerFinancialSnapshot(other.seller_id)).toMatchObject({ deliveredOrdersCount: 1 });
   });
 
   it('marks the order returned when every parcel came back', async () => {
     const id = await send();
     await track(id, RETURNED);
-    resolveShipmentReview(listOrderShipments(id)[0].id, { outcome: 'returned', note: 'Refused' }, 'admin');
+    await resolveShipmentReview((await listOrderShipments(id))[0].id, { outcome: 'returned', note: 'Refused' }, 'admin');
     expect(orderStatus(id)).toBe('returned');
   });
 
   it('asks for a review of a partly delivered parcel', async () => {
     const id = await send();
     await track(id, PARTIAL);
-    expect(listOrderShipments(id)[0]).toMatchObject({ status: 'partial', review_status: 'pending' });
-    resolveShipmentReview(listOrderShipments(id)[0].id, { outcome: 'delivered', note: 'Customer kept most items' }, 'admin');
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'partial', review_status: 'pending' });
+    await resolveShipmentReview((await listOrderShipments(id))[0].id, { outcome: 'delivered', note: 'Customer kept most items' }, 'admin');
     expect(orderStatus(id)).toBe('delivered');
   });
 });
@@ -590,47 +591,47 @@ describe('tracking', () => {
 describe('cancellation', () => {
   it('cancels sent parcels at Paperfly once, and unsent parcels without a request', async () => {
     await register();
-    const sent = addOrder();
-    ready(sent);
+    const sent = await addOrder();
+    await ready(sent);
     await processPendingShipments();
-    const unsent = addOrder();
-    ready(unsent);
-    for (const id of [sent, unsent]) db.updateOrderStatus(id, 'cancelled');
+    const unsent = await addOrder();
+    await ready(unsent);
+    for (const id of [sent, unsent]) await db.updateOrderStatus(id, 'cancelled');
     await processPendingShipments();
     await processShipmentCancellations();
     await processShipmentCancellations();
     expect(paperfly.cancelled).toHaveLength(1);
-    for (const id of [sent, unsent]) expect(listOrderShipments(id)[0].status).toBe('cancelled');
+    for (const id of [sent, unsent]) expect((await listOrderShipments(id))[0].status).toBe('cancelled');
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
   });
 
   it('cancels a parcel that Paperfly received although the answer was lost', async () => {
     await register();
     paperfly.fail['/NewOrderUpload'] = 'lost-answer';
-    const id = addOrder();
-    ready(id);
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
-    db.updateOrderStatus(id, 'cancelled');
+    await db.updateOrderStatus(id, 'cancelled');
     wait(5);
     await processPendingShipments();
     await processShipmentCancellations();
     expect(paperfly.cancelled).toHaveLength(1);
-    expect(listOrderShipments(id)[0].status).toBe('cancelled');
+    expect((await listOrderShipments(id))[0].status).toBe('cancelled');
   });
 
   it('shows a refused cancellation and lets an admin retry it', async () => {
     await register();
-    const id = addOrder();
-    ready(id);
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
     paperfly.fail['/api/v1/cancel-order'] = reject('Parcel is on the way');
-    db.updateOrderStatus(id, 'cancelled');
+    await db.updateOrderStatus(id, 'cancelled');
     await processShipmentCancellations();
-    expect(listOrderShipments(id)[0]).toMatchObject({ cancel_state: 'failed', status: 'submitted' });
+    expect((await listOrderShipments(id))[0]).toMatchObject({ cancel_state: 'failed', status: 'submitted' });
     paperfly.fail = {};
-    retryShipmentCancellation(listOrderShipments(id)[0].id);
+    await retryShipmentCancellation((await listOrderShipments(id))[0].id);
     await processShipmentCancellations();
-    expect(listOrderShipments(id)[0].status).toBe('cancelled');
+    expect((await listOrderShipments(id))[0].status).toBe('cancelled');
   });
 });
 
@@ -659,9 +660,9 @@ describe('courier API permissions', () => {
   afterAll(() => new Promise((resolve) => server.close(resolve)));
 
   it('lets only staff with edit permission change settings or retry', async () => {
-    const admin = addUser('admin', { admin_type: 'super_admin' });
-    const viewer = addUser('admin', { admin_type: 'employee', permissions: ['module:manage-courier:view'] });
-    const other = addUser('admin', { admin_type: 'employee', permissions: ['module:coupon:edit'] });
+    const admin = await addUser('admin', { admin_type: 'super_admin' });
+    const viewer = await addUser('admin', { admin_type: 'employee', permissions: ['module:manage-courier:view'] });
+    const other = await addUser('admin', { admin_type: 'employee', permissions: ['module:coupon:edit'] });
     const settings = '/api/admin/courier/settings';
     expect((await call('GET', settings, viewer)).status).toBe(200);
     expect((await call('PUT', settings, viewer, {})).status).toBe(403);
@@ -675,7 +676,7 @@ describe('courier API permissions', () => {
   });
 
   it('never sends the calling service key to the browser, and keeps it when the masked key is saved', async () => {
-    const admin = addUser('admin', { admin_type: 'super_admin' });
+    const admin = await addUser('admin', { admin_type: 'super_admin' });
     const settings = '/api/admin/platform-settings';
     const key = 'pbx-test-secret-key-1234567890';
     const save = (data: object) => call('POST', settings, admin, { section: 'ipNumberApi', data });
@@ -691,15 +692,15 @@ describe('courier API permissions', () => {
   it('lets a seller change only their own pickup details', async () => {
     const res = await call('PUT', '/api/seller/courier/pickup', sellerA, { ...PICKUP, pickup_thana: thanas[0], seller_id: sellerB.id });
     expect(res.body.pickup.is_complete).toBe(true);
-    expect(getCourierMerchant(sellerB.id)).toBeUndefined();
+    expect(await getCourierMerchant(sellerB.id)).toBeUndefined();
     expect((await call('PUT', '/api/seller/courier/pickup', sellerA, { ...PICKUP, contact_phone: '1' })).status).toBe(400);
   });
 
   it('does not let an admin mark an order delivered before the review', async () => {
-    const admin = addUser('admin', { admin_type: 'super_admin' });
+    const admin = await addUser('admin', { admin_type: 'super_admin' });
     await register();
-    const id = addOrder();
-    ready(id);
+    const id = await addOrder();
+    await ready(id);
     await processPendingShipments();
     await track(id, RETURNED);
     const res = await call('PATCH', `/api/admin/orders/${encodeURIComponent(id)}/status`, admin, { status: 'delivered' });

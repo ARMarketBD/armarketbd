@@ -16,20 +16,20 @@ import {
   isKycUploadPath,
   cleanupAndMigrateLegacyUploadsOnStartup,
 } from '../../app/Services/imageOptimizationService';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { tokenService } from '../../app/Services/tokenService';
 
 async function waitForAssetCompleted(publicUrl: string, timeoutMs = 15000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    const asset = getImageAssetByPublicUrl(publicUrl);
+    const asset = await getImageAssetByPublicUrl(publicUrl);
     if (asset && (asset.status === 'completed' || asset.status === 'skipped' || asset.status === 'failed')) {
       return asset;
     }
     await new Promise((r) => setTimeout(r, 50));
   }
-  return getImageAssetByPublicUrl(publicUrl);
+  return await getImageAssetByPublicUrl(publicUrl);
 }
 
 describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settings', () => {
@@ -66,7 +66,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
   });
 
   afterAll(async () => {
-    for (const id of createdUserIds) db.deleteUser(id);
+    for (const id of createdUserIds) await db.deleteUser(id);
     if (server) {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
@@ -74,8 +74,8 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     // Clean up DB rows
     for (const url of createdPublicUrls) {
       try {
-        sqlite.prepare('DELETE FROM image_jobs WHERE asset_id IN (SELECT id FROM image_assets WHERE public_url = ?)').run(url);
-        sqlite.prepare('DELETE FROM image_assets WHERE public_url = ?').run(url);
+        await database.prepare('DELETE FROM image_jobs WHERE asset_id IN (SELECT id FROM image_assets WHERE public_url = ?)').run(url);
+        await database.prepare('DELETE FROM image_assets WHERE public_url = ?').run(url);
       } catch {
         // ignore
       }
@@ -174,7 +174,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     // Verify NO original file or staging file remains on disk or in job table
     const publicRel = String(json.url).replace(/^\/uploads\//, '');
     expect(fs.existsSync(path.join(UPLOADS_BASE_DIR, publicRel))).toBe(false);
-    const jobRow = sqlite
+    const jobRow = await database
       .prepare('SELECT temp_path, status FROM image_jobs WHERE asset_id = ?')
       .get(asset!.id) as { temp_path: string; status: string } | undefined;
     expect(jobRow?.status).toBe('completed');
@@ -314,7 +314,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     // Second upload reuses completed variants immediately
     expect(second.json.optimizationStatus).toBe('completed');
 
-    const secondAsset = getImageAssetByPublicUrl(second.json.url);
+    const secondAsset = await getImageAssetByPublicUrl(second.json.url);
     expect(secondAsset?.sha256).toBe(firstAsset?.sha256);
     expect(secondAsset?.variants_json).toBe(firstAsset?.variants_json);
   });
@@ -358,7 +358,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
       headers: { Accept: 'image/avif,image/webp,image/png' },
     });
     expect(kycRes.status).toBe(403);
-    expect(getImageAssetByPublicUrl(kycUrl)).toBeNull();
+    expect(await getImageAssetByPublicUrl(kycUrl)).toBeNull();
   });
 
   it('5. Protects and updates /api/admin/image-settings with qualityVersion tracking', async () => {
@@ -366,7 +366,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     expect(unauthRes.status).toBe(401);
 
     // Dedicated account: a fresh checkout has no users, because storage/data is not tracked in git.
-    const adminUser = db.createUser({
+    const adminUser = await db.createUser({
       name: 'Image Settings Test Admin',
       email: `image_settings_${Date.now()}@test.local`,
       phone: '01788000105',
@@ -538,7 +538,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
 
     const testProdId = `prod-legacy-${token}`;
     const nowIso = new Date().toISOString();
-    sqlite
+    await database
       .prepare(
         `INSERT INTO products (id, seller_id, title, description, price, category, stock, status, image_url, created_at, updated_at)
          VALUES (?, 'seller-test', 'Legacy Img Product', 'Legacy migration test', 100, 'Electronics', 5, 'active', ?, ?, ?)`
@@ -556,10 +556,10 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
       expect(fs.existsSync(strayTemp)).toBe(false);
 
       // DB product row updated to .avif and asset has original_path = ''
-      const prodRow = sqlite.prepare('SELECT image_url FROM products WHERE id = ?').get(testProdId) as { image_url: string };
+      const prodRow = await database.prepare('SELECT image_url FROM products WHERE id = ?').get(testProdId) as { image_url: string };
       expect(prodRow.image_url).toBe(expectedAvifUrl);
 
-      const asset = getImageAssetByPublicUrl(expectedAvifUrl);
+      const asset = await getImageAssetByPublicUrl(expectedAvifUrl);
       expect(asset).toBeTruthy();
       expect(asset?.status).toBe('completed');
       expect(asset?.original_path).toBe('');
@@ -573,7 +573,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toBe('image/avif');
     } finally {
-      sqlite.prepare('DELETE FROM products WHERE id = ?').run(testProdId);
+      await database.prepare('DELETE FROM products WHERE id = ?').run(testProdId);
     }
   });
 
@@ -588,7 +588,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     createdPublicUrls.push(badUrl);
 
     const now = new Date().toISOString();
-    sqlite
+    await database
       .prepare(
         `INSERT INTO image_assets (
           id, public_url, sha256, original_path, mime_type, is_svg, skip_optimization,
@@ -597,7 +597,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
       )
       .run(badAssetId, badUrl, `failsha_${Date.now()}`, now, now);
 
-    sqlite
+    await database
       .prepare(
         `INSERT INTO image_jobs (id, asset_id, sha256, quality_version, temp_path, status, attempts, created_at, updated_at)
          VALUES (?, ?, ?, 1, ?, 'pending', 0, ?, ?)`
@@ -619,7 +619,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
     expect(failedAsset?.status).toBe('failed');
     expect(fs.existsSync(badTemp)).toBe(false);
 
-    const failedJob = sqlite.prepare('SELECT status, temp_path FROM image_jobs WHERE id = ?').get(badJobId) as {
+    const failedJob = await database.prepare('SELECT status, temp_path FROM image_jobs WHERE id = ?').get(badJobId) as {
       status: string;
       temp_path: string;
     };

@@ -3,7 +3,7 @@ import path from 'path';
 import { DATA_DIR, UPLOADS_DIR, PRIVATE_STORAGE_DIR } from '../../config/paths';
 import crypto from 'crypto';
 import sharp from 'sharp';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { getImageSettings } from './imageSettingsService';
 
 export const UPLOADS_BASE_DIR = UPLOADS_DIR;
@@ -634,9 +634,9 @@ function getMimeFromExt(filePath: string): string {
   }
 }
 
-export function getImageAssetByPublicUrl(publicUrl: string): ImageAssetRecord | null {
+export async function getImageAssetByPublicUrl(publicUrl: string): Promise<ImageAssetRecord | null> {
   try {
-    const row = sqlite
+    const row = await database
       .prepare('SELECT * FROM image_assets WHERE public_url = ? LIMIT 1')
       .get(publicUrl) as ImageAssetRecord | undefined;
     return row || null;
@@ -651,15 +651,15 @@ const LEGACY_RASTER_EXT_REGEX = /\.(png|jpe?g|jfif|bmp|tiff?|heic|heif|gif|ico)$
  * Resolves an incoming /uploads/* URL to its asset record, including transparent lookup
  * from any legacy raster filename (e.g. .png/.jpg) to its migrated .avif/.webp URL.
  */
-export function resolveImageAssetForRequestUrl(publicUrl: string): ImageAssetRecord | null {
-  const direct = getImageAssetByPublicUrl(publicUrl);
+export async function resolveImageAssetForRequestUrl(publicUrl: string): Promise<ImageAssetRecord | null> {
+  const direct = await getImageAssetByPublicUrl(publicUrl);
   if (direct) return direct;
 
   if (LEGACY_RASTER_EXT_REGEX.test(publicUrl)) {
     const base = publicUrl.replace(LEGACY_RASTER_EXT_REGEX, '');
-    const avifMatch = getImageAssetByPublicUrl(`${base}.avif`);
+    const avifMatch = await getImageAssetByPublicUrl(`${base}.avif`);
     if (avifMatch) return avifMatch;
-    const webpMatch = getImageAssetByPublicUrl(`${base}.webp`);
+    const webpMatch = await getImageAssetByPublicUrl(`${base}.webp`);
     if (webpMatch) return webpMatch;
   }
   return null;
@@ -729,9 +729,9 @@ async function verifyGeneratedOutputFiles(manifest: VariantManifest): Promise<vo
   }
 }
 
-function findCompletedByHashAndVersion(sha256: string, qualityVersion: number): ImageAssetRecord | null {
+async function findCompletedByHashAndVersion(sha256: string, qualityVersion: number): Promise<ImageAssetRecord | null> {
   try {
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT * FROM image_assets
          WHERE sha256 = ? AND quality_version = ? AND status = 'completed' AND variants_json IS NOT NULL
@@ -791,7 +791,7 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
     opts.publicUrl.toLowerCase().endsWith('.svg');
   const skipOptimization = Boolean(opts.skipOptimization) || isSvg;
 
-  const existing = getImageAssetByPublicUrl(opts.publicUrl);
+  const existing = await getImageAssetByPublicUrl(opts.publicUrl);
   if (
     existing &&
     existing.quality_version === settings.qualityVersion &&
@@ -799,9 +799,9 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
     verifyVariantsOnDisk(existing.variants_json, Boolean(existing.is_animated))
   ) {
     if (existing.original_path !== '') {
-      sqlite.prepare(`UPDATE image_assets SET original_path = '', updated_at = ? WHERE id = ?`).run(now, existing.id);
+      await database.prepare(`UPDATE image_assets SET original_path = '', updated_at = ? WHERE id = ?`).run(now, existing.id);
     }
-    return getImageAssetByPublicUrl(opts.publicUrl)!;
+    return (await getImageAssetByPublicUrl(opts.publicUrl))!;
   }
 
   const fileBuffer =
@@ -822,7 +822,7 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
       await writeFileAtomic(opts.absolutePath, fileBuffer);
     }
     if (existing) {
-      sqlite
+      await database
         .prepare(
           `UPDATE image_assets
            SET sha256 = ?, original_path = '', mime_type = ?, is_svg = ?, skip_optimization = 1,
@@ -831,7 +831,7 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
         )
         .run(sha256, mimeType, isSvg ? 1 : 0, settings.qualityVersion, now, assetId);
     } else {
-      sqlite
+      await database
         .prepare(
           `INSERT INTO image_assets (
             id, public_url, sha256, original_path, mime_type, is_svg, skip_optimization,
@@ -840,16 +840,16 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
         )
         .run(assetId, opts.publicUrl, sha256, mimeType, isSvg ? 1 : 0, settings.qualityVersion, now, now);
     }
-    return getImageAssetByPublicUrl(opts.publicUrl)!;
+    return (await getImageAssetByPublicUrl(opts.publicUrl))!;
   }
 
   const targetMime = opts.isAnimated ? 'image/webp' : 'image/avif';
 
   // Deduplication check: if identical SHA-256 + qualityVersion already converted & verified on disk, reuse immediately
-  const reusable = findCompletedByHashAndVersion(sha256, settings.qualityVersion);
+  const reusable = await findCompletedByHashAndVersion(sha256, settings.qualityVersion);
   if (reusable) {
     if (existing) {
-      sqlite
+      await database
         .prepare(
           `UPDATE image_assets
            SET sha256 = ?, original_path = '', mime_type = ?, width = ?, height = ?,
@@ -870,7 +870,7 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
           assetId
         );
     } else {
-      sqlite
+      await database
         .prepare(
           `INSERT INTO image_assets (
             id, public_url, sha256, original_path, mime_type, width, height,
@@ -893,7 +893,7 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
           now
         );
     }
-    return getImageAssetByPublicUrl(opts.publicUrl)!;
+    return (await getImageAssetByPublicUrl(opts.publicUrl))!;
   }
 
   // Write ephemeral temp staging file OUTSIDE public uploads/ strictly for the active job duration
@@ -902,7 +902,7 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
 
   try {
     if (existing) {
-      sqlite
+      await database
         .prepare(
           `UPDATE image_assets
            SET sha256 = ?, original_path = '', mime_type = ?, is_svg = 0, skip_optimization = 0,
@@ -911,7 +911,7 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
         )
         .run(sha256, targetMime, settings.qualityVersion, now, assetId);
     } else {
-      sqlite
+      await database
         .prepare(
           `INSERT INTO image_assets (
             id, public_url, sha256, original_path, mime_type, is_svg, skip_optimization,
@@ -921,13 +921,13 @@ export async function registerAndEnqueueImage(opts: RegisterAssetOptions): Promi
         .run(assetId, opts.publicUrl, sha256, targetMime, settings.qualityVersion, now, now);
     }
 
-    enqueueConversionJob(assetId, sha256, settings.qualityVersion, tempPath);
+    await enqueueConversionJob(assetId, sha256, settings.qualityVersion, tempPath);
   } catch (err) {
     await safeUnlink(tempPath);
     throw err;
   }
 
-  return getImageAssetByPublicUrl(opts.publicUrl)!;
+  return (await getImageAssetByPublicUrl(opts.publicUrl))!;
 }
 
 /**
@@ -990,49 +990,51 @@ export async function persistPreparedUpload(opts: {
   };
 }
 
-function enqueueConversionJob(
+async function enqueueConversionJob(
   assetId: string,
   sha256: string,
   qualityVersion: number,
   tempPath: string
-): boolean {
-  const existingJob = sqlite
-    .prepare(
-      `SELECT id, temp_path FROM image_jobs
+): Promise<boolean> {
+  return database.transaction(async () => {
+    const existingJob = await database
+      .prepare(
+        `SELECT id, temp_path FROM image_jobs
        WHERE sha256 = ? AND quality_version = ? AND status IN ('pending', 'processing')
        LIMIT 1`
-    )
-    .get(sha256, qualityVersion) as { id: string; temp_path?: string } | undefined;
+      )
+      .get(sha256, qualityVersion) as { id: string; temp_path?: string } | undefined;
 
-  if (existingJob) {
-    // Another active job is already converting identical SHA-256 + version; remove duplicate temp file immediately
-    if (existingJob.temp_path && path.resolve(existingJob.temp_path) !== path.resolve(tempPath)) {
-      void safeUnlink(tempPath);
+    if (existingJob) {
+      // Another active job is already converting identical SHA-256 + version; remove duplicate temp file immediately
+      if (existingJob.temp_path && path.resolve(existingJob.temp_path) !== path.resolve(tempPath)) {
+        void safeUnlink(tempPath);
+      }
+      scheduleQueueDrain();
+      return false;
     }
-    scheduleQueueDrain();
-    return false;
-  }
 
-  const now = new Date().toISOString();
-  const jobId = `job_${crypto.randomBytes(10).toString('hex')}`;
-  sqlite
-    .prepare(
-      `INSERT INTO image_jobs (id, asset_id, sha256, quality_version, temp_path, status, attempts, created_at, updated_at)
+    const now = new Date().toISOString();
+    const jobId = `job_${crypto.randomBytes(10).toString('hex')}`;
+    await database
+      .prepare(
+        `INSERT INTO image_jobs (id, asset_id, sha256, quality_version, temp_path, status, attempts, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)`
-    )
-    .run(jobId, assetId, sha256, qualityVersion, tempPath, now, now);
+      )
+      .run(jobId, assetId, sha256, qualityVersion, tempPath, now, now);
 
-  scheduleQueueDrain();
-  return true;
+    scheduleQueueDrain();
+    return true;
+  });
 }
 
 const assetWaiters = new Map<string, Array<(asset: ImageAssetRecord | null) => void>>();
 
-function notifyAssetWaiters(publicUrl: string): void {
+async function notifyAssetWaiters(publicUrl: string): Promise<void> {
   const callbacks = assetWaiters.get(publicUrl);
   if (!callbacks || callbacks.length === 0) return;
   assetWaiters.delete(publicUrl);
-  const record = getImageAssetByPublicUrl(publicUrl);
+  const record = await getImageAssetByPublicUrl(publicUrl);
   for (const cb of callbacks) {
     try {
       cb(record);
@@ -1042,13 +1044,13 @@ function notifyAssetWaiters(publicUrl: string): void {
   }
 }
 
-function notifyAssetWaitersForSha(sha256: string): void {
+async function notifyAssetWaitersForSha(sha256: string): Promise<void> {
   try {
-    const rows = sqlite
+    const rows = await database
       .prepare('SELECT public_url FROM image_assets WHERE sha256 = ?')
       .all(sha256) as Array<{ public_url: string }>;
     for (const row of rows) {
-      notifyAssetWaiters(row.public_url);
+      await notifyAssetWaiters(row.public_url);
     }
   } catch {
     // ignore
@@ -1059,21 +1061,21 @@ export async function waitForImageAssetReady(
   publicUrl: string,
   timeoutMs = 15000
 ): Promise<ImageAssetRecord | null> {
-  const current = resolveImageAssetForRequestUrl(publicUrl);
+  const current = await resolveImageAssetForRequestUrl(publicUrl);
   if (!current || (current.status !== 'pending' && current.status !== 'processing')) {
     return current;
   }
 
   const targetUrl = current.public_url;
   return new Promise<ImageAssetRecord | null>((resolve) => {
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       const list = assetWaiters.get(targetUrl);
       if (list) {
         const filtered = list.filter((fn) => fn !== onDone);
         if (filtered.length > 0) assetWaiters.set(targetUrl, filtered);
         else assetWaiters.delete(targetUrl);
       }
-      resolve(getImageAssetByPublicUrl(targetUrl));
+      resolve(await getImageAssetByPublicUrl(targetUrl).catch(() => null));
     }, timeoutMs);
 
     const onDone = (asset: ImageAssetRecord | null) => {
@@ -1093,9 +1095,11 @@ let drainScheduled = false;
 function scheduleQueueDrain(): void {
   if (drainScheduled || isWorkerRunning) return;
   drainScheduled = true;
-  setImmediate(() => {
-    drainScheduled = false;
-    void drainQueue();
+  database.afterCommit(() => {
+    setImmediate(() => {
+      drainScheduled = false;
+      void drainQueue();
+    });
   });
 }
 
@@ -1270,10 +1274,10 @@ async function processSingleAsset(
   sourceTempPath: string | undefined
 ): Promise<void> {
   // If another asset with identical sha256+version just finished, reuse immediately
-  const completedDup = findCompletedByHashAndVersion(asset.sha256, qualityVersion);
+  const completedDup = await findCompletedByHashAndVersion(asset.sha256, qualityVersion);
   if (completedDup && completedDup.variants_json) {
     const now = new Date().toISOString();
-    sqlite
+    await database
       .prepare(
         `UPDATE image_assets
          SET original_path = '', mime_type = ?, width = ?, height = ?, has_alpha = ?, is_animated = ?,
@@ -1309,7 +1313,7 @@ async function processSingleAsset(
   const now = new Date().toISOString();
   const variantsJson = JSON.stringify(manifest);
 
-  sqlite
+  await database
     .prepare(
       `UPDATE image_assets
        SET original_path = '', mime_type = ?, width = ?, height = ?, has_alpha = ?, is_animated = ?,
@@ -1336,7 +1340,7 @@ async function drainQueue(): Promise<void> {
 
   try {
     while (true) {
-      const nextJob = sqlite
+      const nextJob = await database
         .prepare(
           `SELECT id, asset_id, sha256, quality_version, temp_path, attempts
            FROM image_jobs
@@ -1358,17 +1362,17 @@ async function drainQueue(): Promise<void> {
       if (!nextJob) break;
 
       const now = new Date().toISOString();
-      sqlite
+      await database
         .prepare(`UPDATE image_jobs SET status = 'processing', attempts = attempts + 1, updated_at = ? WHERE id = ?`)
         .run(now, nextJob.id);
 
-      const asset = sqlite
+      const asset = await database
         .prepare(`SELECT * FROM image_assets WHERE id = ? LIMIT 1`)
         .get(nextJob.asset_id) as ImageAssetRecord | undefined;
 
       if (!asset) {
         await safeUnlink(nextJob.temp_path);
-        sqlite
+        await database
           .prepare(
             `UPDATE image_jobs SET status = 'failed', temp_path = '', error_message = 'Asset record not found', updated_at = ? WHERE id = ?`
           )
@@ -1376,14 +1380,14 @@ async function drainQueue(): Promise<void> {
         continue;
       }
 
-      sqlite
+      await database
         .prepare(`UPDATE image_assets SET status = 'processing', original_path = '', updated_at = ? WHERE id = ?`)
         .run(now, asset.id);
 
       try {
         await processSingleAsset(asset, nextJob.quality_version, nextJob.temp_path);
         const doneAt = new Date().toISOString();
-        sqlite
+        await database
           .prepare(
             `UPDATE image_jobs SET status = 'completed', temp_path = '', error_message = NULL, updated_at = ?
              WHERE sha256 = ? AND quality_version = ? AND status IN ('pending', 'processing')`
@@ -1394,20 +1398,20 @@ async function drainQueue(): Promise<void> {
         const message = err?.message || 'Sharp conversion error';
         console.error(`[ImageQueueWorker] Failed job ${nextJob.id} for ${asset.public_url}:`, message);
 
-        sqlite
+        await database
           .prepare(
             `UPDATE image_jobs SET status = 'failed', temp_path = '', error_message = ?, updated_at = ? WHERE id = ?`
           )
           .run(message, errAt, nextJob.id);
 
-        sqlite
+        await database
           .prepare(`UPDATE image_assets SET status = 'failed', original_path = '', updated_at = ? WHERE id = ?`)
           .run(errAt, asset.id);
       } finally {
         // Temporary source/original file MUST ALWAYS be deleted immediately upon completion or failure
         await safeUnlink(nextJob.temp_path);
-        sqlite.prepare(`UPDATE image_jobs SET temp_path = '' WHERE id = ?`).run(nextJob.id);
-        notifyAssetWaitersForSha(asset.sha256);
+        await database.prepare(`UPDATE image_jobs SET temp_path = '' WHERE id = ?`).run(nextJob.id);
+        await notifyAssetWaitersForSha(asset.sha256);
       }
 
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -1422,7 +1426,7 @@ function replaceUrlAcrossString(input: string, oldUrl: string, newUrl: string): 
   return input.split(oldUrl).join(newUrl);
 }
 
-function rewriteLegacyUrlReferences(oldUrl: string, newUrl: string): void {
+async function rewriteLegacyUrlReferences(oldUrl: string, newUrl: string): Promise<void> {
   if (!oldUrl || !newUrl || oldUrl === newUrl) return;
 
   const textColumnsByTable: Array<{ table: string; idCol: string; cols: string[] }> = [
@@ -1441,7 +1445,7 @@ function rewriteLegacyUrlReferences(oldUrl: string, newUrl: string): void {
 
   for (const spec of textColumnsByTable) {
     try {
-      const rows = sqlite
+      const rows = await database
         .prepare(`SELECT ${spec.idCol}, ${spec.cols.join(', ')} FROM ${spec.table}`)
         .all() as Array<Record<string, any>>;
 
@@ -1457,7 +1461,7 @@ function rewriteLegacyUrlReferences(oldUrl: string, newUrl: string): void {
         }
         if (setParts.length > 0) {
           params.push(row[spec.idCol]);
-          sqlite.prepare(`UPDATE ${spec.table} SET ${setParts.join(', ')} WHERE ${spec.idCol} = ?`).run(...params);
+          await database.prepare(`UPDATE ${spec.table} SET ${setParts.join(', ')} WHERE ${spec.idCol} = ?`).run(...params);
         }
       }
     } catch {
@@ -1490,7 +1494,7 @@ function rewriteLegacyUrlReferences(oldUrl: string, newUrl: string): void {
   }
 }
 
-function isUrlReferencedAnywhereInDb(url: string): boolean {
+async function isUrlReferencedAnywhereInDb(url: string): Promise<boolean> {
   const checks: Array<{ table: string; cols: string[] }> = [
     { table: 'products', cols: ['image_url'] },
     { table: 'users', cols: ['avatar', 'cover_photo', 'posts', 'joined_groups', 'reviews', 'tickets'] },
@@ -1507,7 +1511,7 @@ function isUrlReferencedAnywhereInDb(url: string): boolean {
 
   for (const spec of checks) {
     try {
-      const rows = sqlite.prepare(`SELECT ${spec.cols.join(', ')} FROM ${spec.table}`).all() as Array<Record<string, any>>;
+      const rows = await database.prepare(`SELECT ${spec.cols.join(', ')} FROM ${spec.table}`).all() as Array<Record<string, any>>;
       for (const row of rows) {
         for (const col of spec.cols) {
           if (typeof row[col] === 'string' && row[col].includes(url)) {
@@ -1542,7 +1546,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
   // 1. Sweep orphaned temp files in TEMP_UPLOADS_DIR not tied to active pending/processing jobs
   const activeTempPaths = new Set(
     (
-      sqlite
+      await database
         .prepare(`SELECT temp_path FROM image_jobs WHERE status IN ('pending', 'processing') AND temp_path != ''`)
         .all() as Array<{ temp_path: string }>
     ).map((r) => path.resolve(r.temp_path))
@@ -1585,7 +1589,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
 
   // 3. Clear any leftover temp_path values on finished/failed jobs
   try {
-    const clearedJobs = sqlite
+    const clearedJobs = await database
       .prepare(`UPDATE image_jobs SET temp_path = '' WHERE status IN ('completed', 'failed') AND temp_path != ''`)
       .run();
     clearedDbPaths += Number(clearedJobs.changes || 0);
@@ -1608,7 +1612,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
     if (ext === '.svg' && scopeSegment !== 'feed') {
       const rawSvg = await fs.promises.readFile(absPath);
       if (isSafeSvgBuffer(rawSvg)) {
-        const existingSvg = getImageAssetByPublicUrl(legacyUrl);
+        const existingSvg = await getImageAssetByPublicUrl(legacyUrl);
         if (!existingSvg) {
           await registerAndEnqueueImage({
             publicUrl: legacyUrl,
@@ -1618,7 +1622,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
             isSvgPassthrough: true,
           });
         } else if (existingSvg.original_path !== '') {
-          sqlite.prepare(`UPDATE image_assets SET original_path = '', updated_at = ? WHERE id = ?`).run(now, existingSvg.id);
+          await database.prepare(`UPDATE image_assets SET original_path = '', updated_at = ? WHERE id = ?`).run(now, existingSvg.id);
           clearedDbPaths++;
         }
         continue;
@@ -1646,7 +1650,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
       continue;
     }
 
-    const existing = resolveImageAssetForRequestUrl(legacyUrl);
+    const existing = await resolveImageAssetForRequestUrl(legacyUrl);
 
     try {
       // Case A: Already converted & verified variants exist on disk -> rewrite DB refs & delete original copy
@@ -1656,18 +1660,18 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
           ? existing.public_url.replace(LEGACY_RASTER_EXT_REGEX, targetExt)
           : existing.public_url;
 
-        if (targetUrl !== existing.public_url && !getImageAssetByPublicUrl(targetUrl)) {
-          sqlite
+        if (targetUrl !== existing.public_url && !await getImageAssetByPublicUrl(targetUrl)) {
+          await database
             .prepare(`UPDATE image_assets SET public_url = ?, original_path = '', updated_at = ? WHERE id = ?`)
             .run(targetUrl, now, existing.id);
         } else if (existing.original_path !== '') {
-          sqlite
+          await database
             .prepare(`UPDATE image_assets SET original_path = '', updated_at = ? WHERE id = ?`)
             .run(now, existing.id);
         }
 
         if (legacyUrl !== targetUrl) {
-          rewriteLegacyUrlReferences(legacyUrl, targetUrl);
+          await rewriteLegacyUrlReferences(legacyUrl, targetUrl);
         }
 
         // Only delete original copy after verifying variants exist on disk
@@ -1688,7 +1692,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
       });
 
       const sha256 = computeSha256(prepared.buffer);
-      let reusable = findCompletedByHashAndVersion(sha256, settings.qualityVersion);
+      let reusable = await findCompletedByHashAndVersion(sha256, settings.qualityVersion);
 
       let manifestJson: string;
       let width: number | null;
@@ -1721,9 +1725,9 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
       const targetMime = isAnimated ? 'image/webp' : 'image/avif';
 
       if (existing) {
-        const collision = targetUrl !== existing.public_url ? getImageAssetByPublicUrl(targetUrl) : null;
+        const collision = targetUrl !== existing.public_url ? await getImageAssetByPublicUrl(targetUrl) : null;
         if (!collision) {
-          sqlite
+          await database
             .prepare(
               `UPDATE image_assets
                SET public_url = ?, sha256 = ?, original_path = '', mime_type = ?,
@@ -1734,9 +1738,9 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
             .run(targetUrl, sha256, targetMime, width, height, hasAlpha, isAnimated, settings.qualityVersion, manifestJson, now, assetId);
         }
       } else {
-        const collision = getImageAssetByPublicUrl(targetUrl);
+        const collision = await getImageAssetByPublicUrl(targetUrl);
         if (!collision) {
-          sqlite
+          await database
             .prepare(
               `INSERT INTO image_assets (
                 id, public_url, sha256, original_path, mime_type, width, height,
@@ -1749,7 +1753,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
       }
 
       if (legacyUrl !== targetUrl) {
-        rewriteLegacyUrlReferences(legacyUrl, targetUrl);
+        await rewriteLegacyUrlReferences(legacyUrl, targetUrl);
       }
 
       // Delete original file ONLY after converted AVIF+WebP outputs are verified on disk and DB updated
@@ -1759,7 +1763,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
     } catch (err) {
       console.warn(`[ImageCleanup] Could not migrate ${legacyUrl}:`, err);
       // If file is unreadable/unused anywhere in DB, clean it up so stale copies do not accumulate
-      if (!existing && !isUrlReferencedAnywhereInDb(legacyUrl)) {
+      if (!existing && !await isUrlReferencedAnywhereInDb(legacyUrl)) {
         await safeUnlink(absPath);
         deletedOriginals++;
       }
@@ -1768,7 +1772,7 @@ export async function cleanupAndMigrateLegacyUploadsOnStartup(): Promise<{
 
   // 5. Ensure zero original_path entries remain in image_assets
   try {
-    const res = sqlite
+    const res = await database
       .prepare(`UPDATE image_assets SET original_path = '' WHERE original_path != ''`)
       .run();
     clearedDbPaths += Number(res.changes || 0);
@@ -1799,24 +1803,24 @@ const ALLOWED_SCOPE_SET = new Set<UploadScope>([
  * Recovers interrupted jobs on startup, cleans up any leftover original backups,
  * and ensures all pre-existing images are converted to AVIF/WebP without keeping originals.
  */
-export function startImageQueueWorker(): void {
+export async function startImageQueueWorker(): Promise<void> {
   try {
     ensureStorageDirs();
     const now = new Date().toISOString();
 
-    const stuckJobs = sqlite
+    const stuckJobs = await database
       .prepare(`SELECT id, asset_id, temp_path FROM image_jobs WHERE status = 'processing'`)
       .all() as Array<{ id: string; asset_id: string; temp_path?: string }>;
 
     for (const job of stuckJobs) {
       if (job.temp_path && fs.existsSync(job.temp_path)) {
-        sqlite.prepare(`UPDATE image_jobs SET status = 'pending', updated_at = ? WHERE id = ?`).run(now, job.id);
-        sqlite.prepare(`UPDATE image_assets SET status = 'pending', original_path = '', updated_at = ? WHERE id = ?`).run(now, job.asset_id);
+        await database.prepare(`UPDATE image_jobs SET status = 'pending', updated_at = ? WHERE id = ?`).run(now, job.id);
+        await database.prepare(`UPDATE image_assets SET status = 'pending', original_path = '', updated_at = ? WHERE id = ?`).run(now, job.asset_id);
       } else {
-        sqlite
+        await database
           .prepare(`UPDATE image_jobs SET status = 'failed', temp_path = '', error_message = 'Interrupted before completion', updated_at = ? WHERE id = ?`)
           .run(now, job.id);
-        sqlite
+        await database
           .prepare(`UPDATE image_assets SET status = 'failed', original_path = '', updated_at = ? WHERE id = ?`)
           .run(now, job.asset_id);
       }
@@ -1836,12 +1840,12 @@ export function startImageQueueWorker(): void {
   }
 }
 
-export function enqueueReprocessAllAssets(): { queuedCount: number; qualityVersion: number } {
+export async function enqueueReprocessAllAssets(): Promise<{ queuedCount: number; qualityVersion: number }> {
   ensureStorageDirs();
   const settings = getImageSettings();
   const now = new Date().toISOString();
 
-  const assets = sqlite
+  const assets = await database
     .prepare(
       `SELECT * FROM image_assets
        WHERE skip_optimization = 0 AND is_svg = 0`
@@ -1884,10 +1888,10 @@ export function enqueueReprocessAllAssets(): { queuedCount: number; qualityVersi
     const tempPath = path.join(TEMP_UPLOADS_DIR, `reproc-${asset.id}-${crypto.randomBytes(4).toString('hex')}.tmp`);
     try {
       fs.copyFileSync(sourcePath, tempPath);
-      sqlite
+      await database
         .prepare(`UPDATE image_assets SET status = 'pending', original_path = '', quality_version = ?, updated_at = ? WHERE id = ?`)
         .run(settings.qualityVersion, now, asset.id);
-      enqueueConversionJob(asset.id, asset.sha256, settings.qualityVersion, tempPath);
+      await enqueueConversionJob(asset.id, asset.sha256, settings.qualityVersion, tempPath);
       queuedCount++;
     } catch {
       try {
@@ -1901,7 +1905,7 @@ export function enqueueReprocessAllAssets(): { queuedCount: number; qualityVersi
   return { queuedCount, qualityVersion: settings.qualityVersion };
 }
 
-export function getImageQueueStats(): {
+export async function getImageQueueStats(): Promise<{
   totalAssets: number;
   completed: number;
   pending: number;
@@ -1909,8 +1913,8 @@ export function getImageQueueStats(): {
   skipped: number;
   failed: number;
   queuedJobs: number;
-} {
-  const counts = sqlite
+}> {
+  const counts = await database
     .prepare(`SELECT status, COUNT(*) as cnt FROM image_assets GROUP BY status`)
     .all() as Array<{ status: string; cnt: number }>;
 
@@ -1921,7 +1925,7 @@ export function getImageQueueStats(): {
     totalAssets += Number(row.cnt || 0);
   }
 
-  const jobRow = sqlite
+  const jobRow = await database
     .prepare(`SELECT COUNT(*) as cnt FROM image_jobs WHERE status IN ('pending', 'processing')`)
     .get() as { cnt: number } | undefined;
 

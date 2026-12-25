@@ -1,7 +1,7 @@
 import path from 'path';
 import { describe, it, expect } from 'vitest';
 import { buildDatabaseConfig, describeConnection, normalizeDriver } from '../../config/database';
-import { assertDriverImplemented, resolveActiveConnection, resolveConnection } from '../../database/connection';
+import { resolveConnection } from '../../database/connection';
 import { DATA_DIR } from '../../config/paths';
 
 describe('database config', () => {
@@ -111,15 +111,11 @@ describe('database config', () => {
 
 describe('database connection resolution', () => {
   it('resolves the sqlite connection by default', () => {
-    const connection = resolveActiveConnection({});
-    expect(connection.driver).toBe('sqlite');
+    expect(resolveConnection({}).driver).toBe('sqlite');
   });
 
-  it('fails fast with a clear message for drivers not implemented yet', () => {
+  it('resolves the network drivers', () => {
     expect(resolveConnection({ DB_CONNECTION: 'pgsql' }).driver).toBe('pgsql');
-    expect(() => resolveActiveConnection({ DB_CONNECTION: 'pgsql' })).toThrow(/only sqlite is supported/);
-    expect(() => assertDriverImplemented(resolveConnection({ DB_CONNECTION: 'mysql' }))).toThrow(
-      /docs\/database\.md/
-    );
+    expect(resolveConnection({ DB_CONNECTION: 'mysql' }).driver).toBe('mysql');
   });
 });

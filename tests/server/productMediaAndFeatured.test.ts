@@ -3,7 +3,7 @@ import cookieParser from 'cookie-parser';
 import http from 'http';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { db } from '../../app/Repositories/db';
-import { initializeDatabase, sqlite, parseProductRow } from '../../database/drizzle';
+import { initializeDatabase, database, parseProductRow } from '../../database/drizzle';
 import { normalizeProductMediaInput } from '../../app/Support/productMedia';
 import { sellerRouter } from '../../routes/sellerRoutes';
 import { adminRouter } from '../../routes/adminRoutes';
@@ -20,9 +20,9 @@ describe('Product Multi-Image (Max 5) & Featured Listing Backend Rules', () => {
   let createdProductId = '';
 
   beforeAll(async () => {
-    initializeDatabase();
+    await initializeDatabase();
 
-    const seller = db.createUser({
+    const seller = await db.createUser({
       name: 'Media Test Seller',
       store_name: 'Media Test Store',
       email: `${testPrefix}_seller@test.local`,
@@ -47,7 +47,7 @@ describe('Product Multi-Image (Max 5) & Featured Listing Backend Rules', () => {
       role: 'seller',
     });
 
-    const superAdmin = db.createUser({
+    const superAdmin = await db.createUser({
       name: 'Media Test Super Admin',
       email: `${testPrefix}_admin@test.local`,
       phone: '01788000102',
@@ -88,13 +88,13 @@ describe('Product Multi-Image (Max 5) & Featured Listing Backend Rules', () => {
 
   afterAll(async () => {
     if (createdProductId) {
-      sqlite.prepare('DELETE FROM products WHERE id = ?').run(createdProductId);
+      await database.prepare('DELETE FROM products WHERE id = ?').run(createdProductId);
     }
     if (sellerId) {
-      sqlite.prepare('DELETE FROM users WHERE id = ?').run(sellerId);
+      await database.prepare('DELETE FROM users WHERE id = ?').run(sellerId);
     }
     if (adminId) {
-      sqlite.prepare('DELETE FROM users WHERE id = ?').run(adminId);
+      await database.prepare('DELETE FROM users WHERE id = ?').run(adminId);
     }
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
@@ -191,7 +191,7 @@ describe('Product Multi-Image (Max 5) & Featured Listing Backend Rules', () => {
     expect(createdJson.product.image_url).toBe('https://cdn.example.com/watch-1.jpg');
     expect(createdJson.product.image_urls).toHaveLength(5);
 
-    const dbRow: any = sqlite.prepare('SELECT * FROM products WHERE id = ?').get(createdProductId);
+    const dbRow: any = await database.prepare('SELECT * FROM products WHERE id = ?').get(createdProductId);
     const parsed = parseProductRow(dbRow);
     expect(parsed.image_urls).toEqual([
       'https://cdn.example.com/watch-1.jpg',

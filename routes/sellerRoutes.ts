@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { db } from '../app/Repositories/db';
+import { database } from '../database/drizzle';
 import { authMiddleware, requireRole } from '../app/Http/Middleware/security';
 import { GoogleGenAI } from '@google/genai';
 import { ImageValidationError } from '../app/Services/imageOptimizationService';
@@ -146,10 +147,10 @@ sellerRouter.post(
  * GET /api/seller/kyc
  * Returns current seller's KYC details, verification status, and role info
  */
-sellerRouter.get('/kyc', (req: Request, res: Response): void => {
+sellerRouter.get('/kyc', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
-    const user = db.findUserById(sellerId);
+    const user = await db.findUserById(sellerId);
 
     if (!user) {
       res.status(404).json({ error: 'Seller account not found.' });
@@ -210,7 +211,7 @@ sellerRouter.post('/kyc', async (req: Request, res: Response): Promise<void> => 
       resolveSubmittedKycFieldValue({ value: photo_url, sellerId, fieldType: 'photo' }),
     ]);
 
-    const updatedUser = db.updateUserKyc(sellerId, {
+    const updatedUser = await db.updateUserKyc(sellerId, {
       nid_front_url: normalizedNidFront || nid_front_url,
       nid_back_url: normalizedNidBack || nid_back_url,
       trade_license_url: normalizedTradeLicense,
@@ -222,7 +223,7 @@ sellerRouter.post('/kyc', async (req: Request, res: Response): Promise<void> => 
 
     // Real-time Notification for Super Admin
     const sellerName = updatedUser?.store_name || updatedUser?.name || req.user?.name || 'A seller';
-    db.notifyAdmins(
+    await db.notifyAdmins(
       'New KYC Submission',
       `${sellerName} submitted KYC documents for verification.`,
       'verification',
@@ -334,7 +335,7 @@ function sanitizeProductAttributes(body: any): {
  * POST /api/seller/products
  * Creates a new product securely linked to the logged-in seller
  */
-sellerRouter.post('/products', (req: Request, res: Response): void => {
+sellerRouter.post('/products', async (req: Request, res: Response): Promise<void> => {
   try {
     const seller = req.user!;
     const {
@@ -433,7 +434,7 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
       return;
     }
 
-    const newProduct = db.createProduct({
+    const newProduct = await db.createProduct({
       seller_id: seller.id,
       seller_name: seller.store_name || seller.name,
       title: title.trim(),
@@ -482,7 +483,7 @@ sellerRouter.post('/products', (req: Request, res: Response): void => {
  * PUT /api/seller/products/:id
  * Updates an existing product owned by the seller
  */
-sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
+sellerRouter.put('/products/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const { id } = req.params;
@@ -657,7 +658,7 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
       Object.assign(updates, impValidation.normalized);
     }
 
-    const updated = db.updateProduct(id, updates);
+    const updated = await db.updateProduct(id, updates);
     res.json({
       success: true,
       message: 'Product updated successfully.',
@@ -675,12 +676,12 @@ sellerRouter.put('/products/:id', (req: Request, res: Response): void => {
  * DELETE /api/seller/products/:id
  * Deletes a product owned by the seller
  */
-sellerRouter.delete('/products/:id', (req: Request, res: Response): void => {
+sellerRouter.delete('/products/:id', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const { id } = req.params;
 
-    const success = db.deleteProduct(id, sellerId);
+    const success = await db.deleteProduct(id, sellerId);
     if (!success) {
       res.status(404).json({
         error: 'Product not found or does not belong to your account.',
@@ -916,7 +917,7 @@ sellerRouter.post('/generate-metadata', async (req: Request, res: Response): Pro
  * Returns orders containing items belonging to the seller.
  * Rule: Pending retail orders waiting for IVR confirmation are hidden from the seller dashboard.
  */
-sellerRouter.get('/orders', (req: Request, res: Response): void => {
+sellerRouter.get('/orders', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const allOrders = db.getAllOrders();
@@ -949,7 +950,7 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
     });
 
     const allProducts = db.getAllProducts();
-    const customerSummaries = getCustomerOrderSummariesMap(
+    const customerSummaries = await getCustomerOrderSummariesMap(
       sellerOrders.map((o) => String(o.buyer_id || '')).filter(Boolean)
     );
     const enrichedSellerOrders = sellerOrders.map((o) => {
@@ -1012,14 +1013,14 @@ sellerRouter.get('/orders', (req: Request, res: Response): void => {
  * GET /api/seller/notifications
  * Returns live real-time notifications for the authenticated seller
  */
-sellerRouter.get('/notifications', (req: Request, res: Response): void => {
+sellerRouter.get('/notifications', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
-    const user = db.findUserById(sellerId);
+    const user = await db.findUserById(sellerId);
     const rawNotifs = Array.isArray(user?.notifications) ? user!.notifications : [];
     const realNotifs = db.sanitizeUserNotifications(rawNotifs);
     if (user && rawNotifs.length !== realNotifs.length) {
-      db.updateUser(user.id, { notifications: realNotifs });
+      await db.changeUserList(user.id, 'notifications', (current) => db.sanitizeUserNotifications(current));
     }
     res.json({
       success: true,
@@ -1034,12 +1035,12 @@ sellerRouter.get('/notifications', (req: Request, res: Response): void => {
  * POST /api/seller/notifications/read
  * Marks a single seller notification or all seller notifications as read
  */
-sellerRouter.post('/notifications/read', (req: Request, res: Response): void => {
+sellerRouter.post('/notifications/read', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const id = req.body?.id ? String(req.body.id) : undefined;
-    db.markUserNotificationsRead(sellerId, id);
-    const user = db.findUserById(sellerId);
+    await db.markUserNotificationsRead(sellerId, id);
+    const user = await db.findUserById(sellerId);
     res.json({
       success: true,
       notifications: db.sanitizeUserNotifications(user?.notifications || []),
@@ -1052,185 +1053,187 @@ sellerRouter.post('/notifications/read', (req: Request, res: Response): void => 
 /**
  * Helper to execute order status transition for seller
  */
-function executeOrderStatusTransition(
+async function executeOrderStatusTransition(
   orderId: string,
   newStatus: string,
   sellerId: string
-): { success: boolean; order?: any; error?: string; status?: number } {
-  const rawId = orderId;
-  const id = decodeURIComponent(String(rawId).trim());
+): Promise<{ success: boolean; order?: any; error?: string; status?: number }> {
+  return database.transaction(async () => {
+    const rawId = orderId;
+    const id = decodeURIComponent(String(rawId).trim());
 
-  if (!id) {
-    return { success: false, error: 'Order ID is required.', status: 400 };
-  }
-  if (!newStatus) {
-    return { success: false, error: 'Target status is required.', status: 400 };
-  }
-
-  const order = db.findOrderById(id);
-  if (!order) {
-    return { success: false, error: `Order '${id}' not found.`, status: 404 };
-  }
-
-  // Verify order belongs to this seller
-  const isDirectSeller = (order as any).seller_id === sellerId;
-  const hasSellerItems = order.items.some((item) => {
-    const prod = db.getAllProducts().find((p) => p.id === item.product_id);
-    return prod?.seller_id === sellerId || item.seller_id === sellerId;
-  });
-
-  if (!isDirectSeller && !hasSellerItems) {
-    return { success: false, error: 'Unauthorized access to this order.', status: 403 };
-  }
-
-  // If order is already at new status
-  if (order.status === newStatus) {
-    return { success: true, order };
-  }
-
-  // Restriction 1: Seller CANNOT set 'delivered' or 'cancelled'
-  if (newStatus === 'delivered' || newStatus === 'cancelled') {
-    return {
-      success: false,
-      error: 'Delivered and Cancelled statuses can only be managed by Admin.',
-      status: 403,
-    };
-  }
-
-  // Restriction 2: If current status is 'shipped' or further, seller permission is locked
-  if (['shipped', 'delivered', 'completed', 'cancelled'].includes(order.status)) {
-    return {
-      success: false,
-      error: 'Seller status changes are locked after shipment. Final updates are managed by Admin.',
-      status: 403,
-    };
-  }
-
-  const isImport =
-    order.order_segment === 'import' ||
-    order.items?.some((i: any) => i.segment === 'import' || i.originCountry || i.import_cost);
-
-  if (isImport) {
-    if (['confirmed', 'processing'].includes(order.status) && newStatus !== 'import_processing') {
-      return {
-        success: false,
-        error: 'Step 1 required for Import: Confirmed order must first be marked as Import Processing.',
-        status: 400,
-      };
+    if (!id) {
+      return { success: false, error: 'Order ID is required.', status: 400 };
     }
-    if (order.status === 'import_processing' && newStatus !== 'packing') {
-      return {
-        success: false,
-        error: 'Step 2 required for Import: Import Processing order must be marked as Packing.',
-        status: 400,
-      };
-    }
-    if (order.status === 'packing' && newStatus !== 'awaiting_bangladesh_shipment') {
-      return {
-        success: false,
-        error: 'Step 3 required for Import: Packing order must be marked as Awaiting Bangladesh Shipment.',
-        status: 400,
-      };
-    }
-    if (order.status === 'awaiting_bangladesh_shipment' && newStatus !== 'ready_for_bangladesh_delivery') {
-      return {
-        success: false,
-        error: 'Step 4 required for Import: Awaiting Bangladesh Shipment order must be marked as Ready for Bangladesh Delivery.',
-        status: 400,
-      };
-    }
-    if (order.status === 'ready_for_bangladesh_delivery' && newStatus !== 'shipped') {
-      return {
-        success: false,
-        error: 'Step 5 required for Import: Ready for Bangladesh Delivery order must be marked as Shipped.',
-        status: 400,
-      };
+    if (!newStatus) {
+      return { success: false, error: 'Target status is required.', status: 400 };
     }
 
-    const allowedImportStatuses = [
-      'import_processing',
-      'packing',
-      'awaiting_bangladesh_shipment',
-      'ready_for_bangladesh_delivery',
-      'shipped',
-    ];
-    if (!allowedImportStatuses.includes(newStatus)) {
-      return { success: false, error: 'Invalid status for import seller update.', status: 400 };
-    }
-  } else {
-    if (['confirmed', 'processing'].includes(order.status) && newStatus !== 'packing') {
-      return {
-        success: false,
-        error: 'Step 1 required: Confirmed order must first be marked as Packing.',
-        status: 400,
-      };
-    }
-    if (order.status === 'packing' && newStatus !== 'ready_for_shipment') {
-      return {
-        success: false,
-        error: 'Step 2 required: Packing order must be marked as Ready For Shipment.',
-        status: 400,
-      };
-    }
-    if (order.status === 'ready_for_shipment' && newStatus !== 'shipped') {
-      return {
-        success: false,
-        error: 'Step 3 required: Ready For Shipment order must be marked as Shipped.',
-        status: 400,
-      };
+    const order = db.findOrderById(id);
+    if (!order) {
+      return { success: false, error: `Order '${id}' not found.`, status: 404 };
     }
 
-    const allowedSellerStatuses = ['packing', 'ready_for_shipment', 'shipped'];
-    if (!allowedSellerStatuses.includes(newStatus)) {
-      return { success: false, error: 'Invalid status for seller update.', status: 400 };
-    }
-  }
-
-  const updates: Partial<any> = {
-    status: newStatus,
-    status_history: {
-      ...(order.status_history || {}),
-      [`${newStatus}_at`]: new Date().toISOString(),
-    },
-  };
-
-  const previousStatus = String(order.status || 'pending').toLowerCase();
-  const updatedOrder = db.updateOrder(order.id, updates);
-
-  if (updatedOrder) {
-    dispatchOrderStatusNotifications({
-      order: updatedOrder,
-      previousStatus,
-      newStatus,
-      actorRole: 'seller',
+    // Verify order belongs to this seller
+    const isDirectSeller = (order as any).seller_id === sellerId;
+    const hasSellerItems = order.items.some((item) => {
+      const prod = db.getAllProducts().find((p) => p.id === item.product_id);
+      return prod?.seller_id === sellerId || item.seller_id === sellerId;
     });
-  }
 
-  // Real-time notification for admin in 100% English
-  const cleanSellerId = sellerId || (order as any).seller_id || 'Seller';
-  const cleanAdminOrderId = order.id.startsWith('#') ? order.id : `#${order.id}`;
-  const statusUpper = newStatus.toUpperCase();
+    if (!isDirectSeller && !hasSellerItems) {
+      return { success: false, error: 'Unauthorized access to this order.', status: 403 };
+    }
 
-  db.notifyAdmins(
-    `Order Status: ${statusUpper}`,
-    `Seller ${cleanSellerId} updated order ${cleanAdminOrderId} status to: ${statusUpper}`,
-    'order',
-    'orders'
-  );
+    // If order is already at new status
+    if (order.status === newStatus) {
+      return { success: true, order };
+    }
 
-  return { success: true, order: updatedOrder };
+    // Restriction 1: Seller CANNOT set 'delivered' or 'cancelled'
+    if (newStatus === 'delivered' || newStatus === 'cancelled') {
+      return {
+        success: false,
+        error: 'Delivered and Cancelled statuses can only be managed by Admin.',
+        status: 403,
+      };
+    }
+
+    // Restriction 2: If current status is 'shipped' or further, seller permission is locked
+    if (['shipped', 'delivered', 'completed', 'cancelled'].includes(order.status)) {
+      return {
+        success: false,
+        error: 'Seller status changes are locked after shipment. Final updates are managed by Admin.',
+        status: 403,
+      };
+    }
+
+    const isImport =
+      order.order_segment === 'import' ||
+      order.items?.some((i: any) => i.segment === 'import' || i.originCountry || i.import_cost);
+
+    if (isImport) {
+      if (['confirmed', 'processing'].includes(order.status) && newStatus !== 'import_processing') {
+        return {
+          success: false,
+          error: 'Step 1 required for Import: Confirmed order must first be marked as Import Processing.',
+          status: 400,
+        };
+      }
+      if (order.status === 'import_processing' && newStatus !== 'packing') {
+        return {
+          success: false,
+          error: 'Step 2 required for Import: Import Processing order must be marked as Packing.',
+          status: 400,
+        };
+      }
+      if (order.status === 'packing' && newStatus !== 'awaiting_bangladesh_shipment') {
+        return {
+          success: false,
+          error: 'Step 3 required for Import: Packing order must be marked as Awaiting Bangladesh Shipment.',
+          status: 400,
+        };
+      }
+      if (order.status === 'awaiting_bangladesh_shipment' && newStatus !== 'ready_for_bangladesh_delivery') {
+        return {
+          success: false,
+          error: 'Step 4 required for Import: Awaiting Bangladesh Shipment order must be marked as Ready for Bangladesh Delivery.',
+          status: 400,
+        };
+      }
+      if (order.status === 'ready_for_bangladesh_delivery' && newStatus !== 'shipped') {
+        return {
+          success: false,
+          error: 'Step 5 required for Import: Ready for Bangladesh Delivery order must be marked as Shipped.',
+          status: 400,
+        };
+      }
+
+      const allowedImportStatuses = [
+        'import_processing',
+        'packing',
+        'awaiting_bangladesh_shipment',
+        'ready_for_bangladesh_delivery',
+        'shipped',
+      ];
+      if (!allowedImportStatuses.includes(newStatus)) {
+        return { success: false, error: 'Invalid status for import seller update.', status: 400 };
+      }
+    } else {
+      if (['confirmed', 'processing'].includes(order.status) && newStatus !== 'packing') {
+        return {
+          success: false,
+          error: 'Step 1 required: Confirmed order must first be marked as Packing.',
+          status: 400,
+        };
+      }
+      if (order.status === 'packing' && newStatus !== 'ready_for_shipment') {
+        return {
+          success: false,
+          error: 'Step 2 required: Packing order must be marked as Ready For Shipment.',
+          status: 400,
+        };
+      }
+      if (order.status === 'ready_for_shipment' && newStatus !== 'shipped') {
+        return {
+          success: false,
+          error: 'Step 3 required: Ready For Shipment order must be marked as Shipped.',
+          status: 400,
+        };
+      }
+
+      const allowedSellerStatuses = ['packing', 'ready_for_shipment', 'shipped'];
+      if (!allowedSellerStatuses.includes(newStatus)) {
+        return { success: false, error: 'Invalid status for seller update.', status: 400 };
+      }
+    }
+
+    const updates: Partial<any> = {
+      status: newStatus,
+      status_history: {
+        ...(order.status_history || {}),
+        [`${newStatus}_at`]: new Date().toISOString(),
+      },
+    };
+
+    const previousStatus = String(order.status || 'pending').toLowerCase();
+    const updatedOrder = await db.updateOrder(order.id, updates);
+
+    if (updatedOrder) {
+      await dispatchOrderStatusNotifications({
+        order: updatedOrder,
+        previousStatus,
+        newStatus,
+        actorRole: 'seller',
+      });
+    }
+
+    // Real-time notification for admin in 100% English
+    const cleanSellerId = sellerId || (order as any).seller_id || 'Seller';
+    const cleanAdminOrderId = order.id.startsWith('#') ? order.id : `#${order.id}`;
+    const statusUpper = newStatus.toUpperCase();
+
+    await db.notifyAdmins(
+      `Order Status: ${statusUpper}`,
+      `Seller ${cleanSellerId} updated order ${cleanAdminOrderId} status to: ${statusUpper}`,
+      'order',
+      'orders'
+    );
+
+    return { success: true, order: updatedOrder };
+  });
 }
 
 /**
  * Single order status update by seller
  */
-const handleSellerOrderStatusUpdate = (req: Request, res: Response): void => {
+const handleSellerOrderStatusUpdate = async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const rawId = req.params.id || req.body.orderId || req.body.id || (req.query.orderId as string) || '';
     const { status: newStatus } = req.body;
 
-    const result = executeOrderStatusTransition(rawId, newStatus, sellerId);
+    const result = await executeOrderStatusTransition(rawId, newStatus, sellerId);
     if (!result.success) {
       res.status(result.status || 400).json({ success: false, error: result.error });
       return;
@@ -1250,7 +1253,7 @@ const handleSellerOrderStatusUpdate = (req: Request, res: Response): void => {
 /**
  * Bulk order status update by seller
  */
-const handleSellerBulkOrderStatusUpdate = (req: Request, res: Response): void => {
+const handleSellerBulkOrderStatusUpdate = async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const { orderIds, status: newStatus } = req.body;
@@ -1268,7 +1271,7 @@ const handleSellerBulkOrderStatusUpdate = (req: Request, res: Response): void =>
     const errors: string[] = [];
 
     for (const rawId of orderIds) {
-      const result = executeOrderStatusTransition(rawId, newStatus, sellerId);
+      const result = await executeOrderStatusTransition(rawId, newStatus, sellerId);
       if (result.success) {
         updatedOrders.push(result.order);
       } else {
@@ -1356,7 +1359,7 @@ sellerRouter.get('/reviews', (req: Request, res: Response): void => {
  * POST /api/seller/reviews/:id/reply
  * Seller submits or edits their reply for a customer review on their product
  */
-sellerRouter.post('/reviews/:id/reply', (req: Request, res: Response): void => {
+sellerRouter.post('/reviews/:id/reply', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const { id } = req.params;
@@ -1385,16 +1388,16 @@ sellerRouter.post('/reviews/:id/reply', (req: Request, res: Response): void => {
       return;
     }
 
-    const result = db.addReviewReply(id, reply.trim(), 'seller', sellerId);
+    const result = await db.addReviewReply(id, reply.trim(), 'seller', sellerId);
     if (!result.success) {
       res.status(400).json({ success: false, error: result.error || 'Failed to submit reply.' });
       return;
     }
 
-    const sellerUser = db.findUserById(sellerId);
+    const sellerUser = await db.findUserById(sellerId);
     const sellerStoreName = sellerUser?.store_name || sellerUser?.name || 'Seller';
     if (review && review.user_id) {
-      db.addUserNotification(
+      await db.addUserNotification(
         review.user_id,
         `${sellerStoreName} replied to your review on "${review.product_title || 'your purchased product'}".`,
         'info',
@@ -1436,15 +1439,15 @@ sellerRouter.patch('/reviews/:id/status', (_req: Request, res: Response): void =
 /**
  * Shared server-authoritative financial snapshot helper for a seller
  */
-function computeSellerFinancialSnapshot(sellerId: string) {
-  return db.computeSellerFinancialSnapshot(sellerId);
+async function computeSellerFinancialSnapshot(sellerId: string) {
+  return await db.computeSellerFinancialSnapshot(sellerId);
 }
 
 /**
  * GET /api/seller/overview-stats
  * Real-time database metrics for the Seller Dashboard overview tab
  */
-sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
+sellerRouter.get('/overview-stats', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
     const {
@@ -1465,7 +1468,7 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
       paidCount,
       pendingOrdersCount,
       sellerUser,
-    } = computeSellerFinancialSnapshot(sellerId);
+    } = await computeSellerFinancialSnapshot(sellerId);
 
     const customerSet = new Set<string>();
     let confirmedCount = 0;
@@ -1640,9 +1643,9 @@ sellerRouter.get('/overview-stats', (req: Request, res: Response): void => {
  * GET /api/seller/payment-methods
  * Returns the authenticated seller's configured payout / withdrawal methods
  */
-sellerRouter.get('/payment-methods', (req: Request, res: Response): void => {
+sellerRouter.get('/payment-methods', async (req: Request, res: Response): Promise<void> => {
   try {
-    const seller = db.findUserById(req.user!.id);
+    const seller = await db.findUserById(req.user!.id);
     if (!seller) {
       res.status(404).json({ success: false, error: 'Seller account not found.' });
       return;
@@ -1731,9 +1734,9 @@ function parseSellerPayoutPayload(body: any): { error?: string; data?: any } {
  * POST /api/seller/payment-methods
  * Adds a new seller payout / withdrawal method
  */
-sellerRouter.post('/payment-methods', (req: Request, res: Response): void => {
+sellerRouter.post('/payment-methods', async (req: Request, res: Response): Promise<void> => {
   try {
-    const seller = db.findUserById(req.user!.id);
+    const seller = await db.findUserById(req.user!.id);
     if (!seller) {
       res.status(404).json({ success: false, error: 'Seller account not found.' });
       return;
@@ -1748,10 +1751,6 @@ sellerRouter.post('/payment-methods', (req: Request, res: Response): void => {
     const existing = Array.isArray(seller.payment_methods) ? [...seller.payment_methods] : [];
     const shouldBeDefault = parsed.data.is_default || existing.length === 0;
 
-    const normalizedExisting = shouldBeDefault
-      ? existing.map((pm: any) => ({ ...pm, is_default: false }))
-      : existing;
-
     const now = new Date().toISOString();
     const newMethod = {
       id: `pm_seller_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1761,8 +1760,10 @@ sellerRouter.post('/payment-methods', (req: Request, res: Response): void => {
       updated_at: now,
     };
 
-    const updated = [...normalizedExisting, newMethod];
-    db.updateUser(seller.id, { payment_methods: updated });
+    const updated = await db.changeUserList(seller.id, 'payment_methods', (current) => [
+      ...(shouldBeDefault ? current.map((pm) => ({ ...pm, is_default: false })) : current),
+      newMethod,
+    ]);
 
     res.status(201).json({
       success: true,
@@ -1780,9 +1781,9 @@ sellerRouter.post('/payment-methods', (req: Request, res: Response): void => {
  * PUT /api/seller/payment-methods/:id
  * Updates an existing seller payout / withdrawal method
  */
-sellerRouter.put('/payment-methods/:id', (req: Request, res: Response): void => {
+sellerRouter.put('/payment-methods/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const seller = db.findUserById(req.user!.id);
+    const seller = await db.findUserById(req.user!.id);
     if (!seller) {
       res.status(404).json({ success: false, error: 'Seller account not found.' });
       return;
@@ -1804,19 +1805,19 @@ sellerRouter.put('/payment-methods/:id', (req: Request, res: Response): void => 
     }
 
     const shouldBeDefault = Boolean(parsed.data.is_default || existing[targetIdx].is_default);
-    const updated = existing.map((pm: any) => {
-      if (pm.id === id) {
-        return {
-          ...pm,
-          ...parsed.data,
-          is_default: shouldBeDefault,
-          updated_at: new Date().toISOString(),
-        };
-      }
-      return shouldBeDefault ? { ...pm, is_default: false } : pm;
-    });
-
-    db.updateUser(seller.id, { payment_methods: updated });
+    const updated = await db.changeUserList(seller.id, 'payment_methods', (current) =>
+      current.map((pm) => {
+        if (pm.id === id) {
+          return {
+            ...pm,
+            ...parsed.data,
+            is_default: shouldBeDefault,
+            updated_at: new Date().toISOString(),
+          };
+        }
+        return shouldBeDefault ? { ...pm, is_default: false } : pm;
+      })
+    );
     const updatedMethod = updated.find((pm: any) => pm.id === id);
 
     res.json({
@@ -1835,9 +1836,9 @@ sellerRouter.put('/payment-methods/:id', (req: Request, res: Response): void => 
  * PATCH /api/seller/payment-methods/:id/default
  * Marks a saved payout method as the primary/default withdrawal account
  */
-sellerRouter.patch('/payment-methods/:id/default', (req: Request, res: Response): void => {
+sellerRouter.patch('/payment-methods/:id/default', async (req: Request, res: Response): Promise<void> => {
   try {
-    const seller = db.findUserById(req.user!.id);
+    const seller = await db.findUserById(req.user!.id);
     if (!seller) {
       res.status(404).json({ success: false, error: 'Seller account not found.' });
       return;
@@ -1850,13 +1851,13 @@ sellerRouter.patch('/payment-methods/:id/default', (req: Request, res: Response)
       return;
     }
 
-    const updated = existing.map((pm: any) => ({
-      ...pm,
-      is_default: pm.id === id,
-      updated_at: pm.id === id ? new Date().toISOString() : pm.updated_at,
-    }));
-
-    db.updateUser(seller.id, { payment_methods: updated });
+    const updated = await db.changeUserList(seller.id, 'payment_methods', (current) =>
+      current.map((pm) => ({
+        ...pm,
+        is_default: pm.id === id,
+        updated_at: pm.id === id ? new Date().toISOString() : pm.updated_at,
+      }))
+    );
 
     res.json({
       success: true,
@@ -1873,9 +1874,9 @@ sellerRouter.patch('/payment-methods/:id/default', (req: Request, res: Response)
  * DELETE /api/seller/payment-methods/:id
  * Deletes a seller payout / withdrawal method
  */
-sellerRouter.delete('/payment-methods/:id', (req: Request, res: Response): void => {
+sellerRouter.delete('/payment-methods/:id', async (req: Request, res: Response): Promise<void> => {
   try {
-    const seller = db.findUserById(req.user!.id);
+    const seller = await db.findUserById(req.user!.id);
     if (!seller) {
       res.status(404).json({ success: false, error: 'Seller account not found.' });
       return;
@@ -1890,12 +1891,13 @@ sellerRouter.delete('/payment-methods/:id', (req: Request, res: Response): void 
       return;
     }
 
-    let updated = existing.filter((pm: any) => pm.id !== id);
-    if (target.is_default && updated.length > 0 && !updated.some((pm: any) => pm.is_default)) {
-      updated[0] = { ...updated[0], is_default: true };
-    }
-
-    db.updateUser(seller.id, { payment_methods: updated });
+    const updated = await db.changeUserList(seller.id, 'payment_methods', (current) => {
+      const remaining = current.filter((pm) => pm.id !== id);
+      if (target.is_default && remaining.length > 0 && !remaining.some((pm) => pm.is_default)) {
+        remaining[0] = { ...remaining[0], is_default: true };
+      }
+      return remaining;
+    });
 
     res.json({
       success: true,
@@ -1912,16 +1914,16 @@ sellerRouter.delete('/payment-methods/:id', (req: Request, res: Response): void 
  * GET /api/seller/withdrawals
  * Returns seller's withdrawal request history & live available balance snapshot
  */
-sellerRouter.get('/withdrawals', (req: Request, res: Response): void => {
+sellerRouter.get('/withdrawals', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
-    const seller = db.findUserById(sellerId);
+    const seller = await db.findUserById(sellerId);
     if (!seller) {
       res.status(404).json({ success: false, error: 'Seller account not found.' });
       return;
     }
 
-    const snapshot = computeSellerFinancialSnapshot(sellerId);
+    const snapshot = await computeSellerFinancialSnapshot(sellerId);
     const pq = parsePaginationQuery(req);
     const pagedWithdrawals = pq.isPaginated ? paginateArray(snapshot.withdrawals, pq) : null;
 
@@ -1952,10 +1954,10 @@ sellerRouter.get('/withdrawals', (req: Request, res: Response): void => {
  * POST /api/seller/withdrawals
  * Submits a new seller withdrawal request against a saved payout method
  */
-sellerRouter.post('/withdrawals', (req: Request, res: Response): void => {
+sellerRouter.post('/withdrawals', async (req: Request, res: Response): Promise<void> => {
   try {
     const sellerId = req.user!.id;
-    const seller = db.findUserById(sellerId);
+    const seller = await db.findUserById(sellerId);
     if (!seller) {
       res.status(404).json({ success: false, error: 'Seller account not found.' });
       return;
@@ -1992,10 +1994,10 @@ sellerRouter.post('/withdrawals', (req: Request, res: Response): void => {
       return;
     }
 
-    const snapshot = computeSellerFinancialSnapshot(sellerId);
+    const snapshot = await computeSellerFinancialSnapshot(sellerId);
     const note = req.body?.note ? String(req.body.note).trim().slice(0, 240) : undefined;
 
-    const tx = db.executeSellerWithdrawalTransaction({
+    const tx = await db.executeSellerWithdrawalTransaction({
       sellerId,
       amount: rawAmount,
       availableNetRevenue: snapshot.netRevenue,
@@ -2016,21 +2018,21 @@ sellerRouter.post('/withdrawals', (req: Request, res: Response): void => {
     const reqCode = tx.withdrawal.request_code || tx.withdrawal.id;
     const formattedAmt = Number(tx.withdrawal.amount).toLocaleString('en-BD');
 
-    db.addUserNotification(
+    await db.addUserNotification(
       sellerId,
       `Withdrawal request ${reqCode} of ৳${formattedAmt} to ${providerLabel} (${accountLabel}) submitted and is pending review.`,
       'info',
       `Withdrawal Request Submitted (${reqCode})`
     );
 
-    db.notifyAdmins(
+    await db.notifyAdmins(
       'New Seller Payment Request',
       `${seller.store_name || seller.name} (${seller.shop_id || seller.id}) submitted ${reqCode} for ৳${formattedAmt} via ${providerLabel} (${accountLabel}).`,
       'payment',
       'payment-requests'
     );
 
-    const updatedSnapshot = computeSellerFinancialSnapshot(sellerId);
+    const updatedSnapshot = await computeSellerFinancialSnapshot(sellerId);
 
     res.status(201).json({
       success: true,
@@ -2057,9 +2059,9 @@ sellerRouter.post('/withdrawals', (req: Request, res: Response): void => {
  * GET /api/seller/level-progress
  * Returns real-time Seller Level progress, 4-metric breakdown, grace period status, and private KYC state.
  */
-sellerRouter.get('/level-progress', (req: Request, res: Response): void => {
+sellerRouter.get('/level-progress', async (req: Request, res: Response): Promise<void> => {
   try {
-    const progress = getSellerLevelProgress(req.user!.id);
+    const progress = await getSellerLevelProgress(req.user!.id);
     if (!progress) {
       res.status(404).json({ success: false, error: 'Seller account not found.' });
       return;

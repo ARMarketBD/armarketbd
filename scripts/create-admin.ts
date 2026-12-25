@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import "dotenv/config";
 import { db } from "../app/Repositories/db";
+import { closeDatabase } from "../database/drizzle";
 
 const email = String(process.env.BOOTSTRAP_ADMIN_EMAIL || "")
     .trim()
@@ -20,10 +21,10 @@ if (password !== password.trim()) {
 }
 
 const password_hash = await bcrypt.hash(password, 12);
-const existing = db.findUserByEmail(email);
+const existing = await db.findUserByEmail(email);
 
 if (existing) {
-    db.updateUser(existing.id, {
+    await db.updateUser(existing.id, {
         password_hash,
         role: "admin",
         admin_type: "super_admin",
@@ -36,7 +37,7 @@ if (existing) {
     });
     process.stdout.write(`Administrator credentials rotated for ${email}.\n`);
 } else {
-    db.createUser({
+    await db.createUser({
         name: "Platform Administrator",
         email,
         password_hash,
@@ -61,3 +62,5 @@ if (existing) {
 process.stdout.write(
     "Start the server again to sign in. If it was running during this command, stop it and run the command again.\n",
 );
+
+await closeDatabase();

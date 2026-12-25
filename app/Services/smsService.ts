@@ -241,13 +241,13 @@ export const smsService = {
     retryCount?: number;
     skipEnabledCheck?: boolean;
   }): Promise<SmsDispatchResult> {
-    const cfg = getCommunicationRuntimeConfig();
+    const cfg = await getCommunicationRuntimeConfig();
     const normalizedTo = normalizeMobileNumber(params.to);
     const maskedRecipient = maskPhoneNumber(normalizedTo || params.to);
 
     if (!normalizedTo) {
       const errMsg = 'Invalid mobile number format.';
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'sms',
         category: params.category,
         provider: cfg.sms_provider,
@@ -273,7 +273,7 @@ export const smsService = {
       sandboxOutbox.unshift(entry);
       if (sandboxOutbox.length > 50) sandboxOutbox.length = 50;
 
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'sms',
         category: params.category,
         provider: cfg.sms_provider,
@@ -294,7 +294,7 @@ export const smsService = {
     if (!params.skipEnabledCheck && !cfg.sms_enabled) {
       const errMsg =
         'SMS Gateway is disabled. Enable SMS delivery or activate Sandbox Test Mode in Super Admin Communication Settings.';
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'sms',
         category: params.category,
         provider: cfg.sms_provider,
@@ -317,7 +317,7 @@ export const smsService = {
         message: params.message,
       });
 
-      const log = recordCommunicationLog({
+      const log = await recordCommunicationLog({
         channel: 'sms',
         category: params.category,
         provider: cfg.sms_provider,
@@ -326,7 +326,7 @@ export const smsService = {
         retryCount: params.retryCount || 0,
         metadata: result.messageId ? { messageId: result.messageId } : undefined,
       });
-      if (result.trackingId) trackSmsDelivery(log.id, result.trackingId, normalizedTo);
+      if (result.trackingId) await trackSmsDelivery(log.id, result.trackingId, normalizedTo);
 
       return {
         success: true,
@@ -340,7 +340,7 @@ export const smsService = {
         cfg.sms_api_secret,
       ]);
 
-      recordCommunicationLog({
+      await recordCommunicationLog({
         channel: 'sms',
         category: params.category,
         provider: cfg.sms_provider,
@@ -368,8 +368,8 @@ export const smsService = {
     const normalized = normalizeMobileNumber(params.testPhone);
     if (!normalized) {
       const errMsg = 'Please enter a valid mobile number (e.g. +8801712345678).';
-      updateSmsConnectionTestResult('error', errMsg);
-      return { success: false, status: 'error', provider: getCommunicationRuntimeConfig().sms_provider, error: errMsg, message: errMsg };
+      await updateSmsConnectionTestResult('error', errMsg);
+      return { success: false, status: 'error', provider: (await getCommunicationRuntimeConfig()).sms_provider, error: errMsg, message: errMsg };
     }
 
     const res = await this.sendSms({
@@ -380,12 +380,12 @@ export const smsService = {
     });
 
     if (res.success) {
-      updateSmsConnectionTestResult(res.sandbox ? 'sandbox' : 'connected', null);
+      await updateSmsConnectionTestResult(res.sandbox ? 'sandbox' : 'connected', null);
     } else {
-      updateSmsConnectionTestResult('error', res.error || 'SMS connection test failed.');
+      await updateSmsConnectionTestResult('error', res.error || 'SMS connection test failed.');
     }
 
-    db.recordActivityLog({
+    await db.recordActivityLog({
       action: 'Tested SMS Gateway Connection',
       category: 'system',
       actor_id: params.actor?.id,

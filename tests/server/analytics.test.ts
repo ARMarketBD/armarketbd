@@ -60,7 +60,7 @@ describe('Analytics & Reports Engine (BST UTC+6, SQLite, Financial Separation & 
     expect(custom.prevEndDate).toBe('2026-04-30');
   });
 
-  it('enforces dual-level Admin RBAC for general vs sensitive financial analytics', () => {
+  it('enforces dual-level Admin RBAC for general vs sensitive financial analytics', async () => {
     const superAdmin = makeAdmin({ admin_type: 'super_admin', permissions: ['all'] });
     const generalAdmin = makeAdmin({ admin_type: 'general_admin', permissions: ['all'] });
     const generalAnalyticsEmp = makeAdmin({
@@ -93,7 +93,7 @@ describe('Analytics & Reports Engine (BST UTC+6, SQLite, Financial Separation & 
     expect(hasFinancialAnalyticsPermission(restrictedEmp)).toBe(false);
 
     // Overview masks sensitive financial KPIs for employee without analytics-financial
-    const empOverview = getAnalyticsOverview({ preset: 'last_30_days' }, generalAnalyticsEmp);
+    const empOverview = await getAnalyticsOverview({ preset: 'last_30_days' }, generalAnalyticsEmp);
     expect(empOverview.permissions.canViewFinancial).toBe(false);
     expect(empOverview.kpis.totalPlatformRevenue.restricted).toBe(true);
     expect(empOverview.kpis.netProfitLoss.restricted).toBe(true);
@@ -101,28 +101,28 @@ describe('Analytics & Reports Engine (BST UTC+6, SQLite, Financial Separation & 
     expect(empOverview.kpis.totalOrders.restricted).toBeUndefined();
 
     // Revenue & Profit and Payment & Financial throw 403 for employee without financial permission
-    expect(() =>
-      getAnalyticsModuleData('revenue-profit', { preset: 'last_30_days' }, generalAnalyticsEmp)
-    ).toThrow(/Financial Analytics permission/i);
-    expect(() =>
-      getAnalyticsModuleData('payment-financial', { preset: 'last_30_days' }, generalAnalyticsEmp)
-    ).toThrow(/Financial Analytics permission/i);
+    await expect(async () =>
+      await getAnalyticsModuleData('revenue-profit', { preset: 'last_30_days' }, generalAnalyticsEmp)
+    ).rejects.toThrow(/Financial Analytics permission/i);
+    await expect(async () =>
+      await getAnalyticsModuleData('payment-financial', { preset: 'last_30_days' }, generalAnalyticsEmp)
+    ).rejects.toThrow(/Financial Analytics permission/i);
 
     // Employee WITH analytics-financial succeeds
-    const finData = getAnalyticsModuleData('revenue-profit', { preset: 'last_30_days' }, financialEmp);
+    const finData = await getAnalyticsModuleData('revenue-profit', { preset: 'last_30_days' }, financialEmp);
     expect(finData.success).toBe(true);
     expect(finData.permissions.canViewFinancial).toBe(true);
   });
 
-  it('persists SQLite platform expenses and deducts them from Net Profit accurately', () => {
+  it('persists SQLite platform expenses and deducts them from Net Profit accurately', async () => {
     const superAdmin = makeAdmin();
     const todayBst = toBstDateStr(new Date());
 
-    const beforeMod = getAnalyticsModuleData('revenue-profit', { preset: 'today' }, superAdmin);
+    const beforeMod = await getAnalyticsModuleData('revenue-profit', { preset: 'today' }, superAdmin);
     const beforeExpenses = Number(beforeMod.data.kpis.totalExpenses.current || 0);
     const beforeProfit = Number(beforeMod.data.kpis.netProfit.current || 0);
 
-    const created = db.createPlatformExpense({
+    const created = await db.createPlatformExpense({
       category: 'marketing',
       title: `Vitest Analytics Ad Spend ${Date.now()}`,
       amount: 1250,
@@ -133,7 +133,7 @@ describe('Analytics & Reports Engine (BST UTC+6, SQLite, Financial Separation & 
     invalidateAnalyticsCache();
 
     try {
-      const afterMod = getAnalyticsModuleData('revenue-profit', { preset: 'today' }, superAdmin);
+      const afterMod = await getAnalyticsModuleData('revenue-profit', { preset: 'today' }, superAdmin);
       const afterExpenses = Number(afterMod.data.kpis.totalExpenses.current || 0);
       const afterProfit = Number(afterMod.data.kpis.netProfit.current || 0);
 
@@ -143,26 +143,26 @@ describe('Analytics & Reports Engine (BST UTC+6, SQLite, Financial Separation & 
         afterMod.data.expenseLedger.some((e: any) => e.id === created.id && e.amount === 1250)
       ).toBe(true);
     } finally {
-      const deleted = db.deletePlatformExpense(created.id);
+      const deleted = await db.deletePlatformExpense(created.id);
       expect(deleted).toBe(true);
       invalidateAnalyticsCache();
     }
   });
 
-  it('records real product_view / page_view / checkout_start telemetry events in SQLite', () => {
+  it('records real product_view / page_view / checkout_start telemetry events in SQLite', async () => {
     const superAdmin = makeAdmin();
-    const beforeMkt = getAnalyticsModuleData('marketing-traffic', { preset: 'today' }, superAdmin);
+    const beforeMkt = await getAnalyticsModuleData('marketing-traffic', { preset: 'today' }, superAdmin);
     const beforeViews = Number(beforeMkt.data.kpis.totalViews.current || 0);
     const beforeCheckout = Number(beforeMkt.data.kpis.checkoutStarts || 0);
 
-    db.recordAnalyticsEvent({
+    await db.recordAnalyticsEvent({
       event_type: 'page_view',
       page_path: '/shop',
       referrer_source: 'search',
       device_type: 'mobile',
       session_id: 'vitest_sess_1',
     });
-    db.recordAnalyticsEvent({
+    await db.recordAnalyticsEvent({
       event_type: 'checkout_start',
       page_path: '/checkout',
       referrer_source: 'search',
@@ -171,12 +171,12 @@ describe('Analytics & Reports Engine (BST UTC+6, SQLite, Financial Separation & 
     });
     invalidateAnalyticsCache();
 
-    const afterMkt = getAnalyticsModuleData('marketing-traffic', { preset: 'today' }, superAdmin);
+    const afterMkt = await getAnalyticsModuleData('marketing-traffic', { preset: 'today' }, superAdmin);
     expect(Number(afterMkt.data.kpis.totalViews.current)).toBeGreaterThanOrEqual(beforeViews + 1);
     expect(Number(afterMkt.data.kpis.checkoutStarts)).toBeGreaterThanOrEqual(beforeCheckout + 1);
   });
 
-  it('returns structured Business Health Score (0-100) and all 10 module payloads without fake metrics', () => {
+  it('returns structured Business Health Score (0-100) and all 10 module payloads without fake metrics', async () => {
     const superAdmin = makeAdmin();
     const modules = [
       'business-overview',
@@ -192,13 +192,13 @@ describe('Analytics & Reports Engine (BST UTC+6, SQLite, Financial Separation & 
     ] as const;
 
     for (const mod of modules) {
-      const res = getAnalyticsModuleData(mod, { preset: 'last_30_days' }, superAdmin);
+      const res = await getAnalyticsModuleData(mod, { preset: 'last_30_days' }, superAdmin);
       expect(res.success).toBe(true);
       expect(res.moduleKey).toBe(mod);
       expect(res.window.timezoneLabel).toBe('Asia/Dhaka (UTC+6)');
     }
 
-    const overviewMod = getAnalyticsModuleData('business-overview', { preset: 'last_30_days' }, superAdmin);
+    const overviewMod = await getAnalyticsModuleData('business-overview', { preset: 'last_30_days' }, superAdmin);
     expect(overviewMod.data.healthScore).toBeGreaterThanOrEqual(0);
     expect(overviewMod.data.healthScore).toBeLessThanOrEqual(100);
     expect(overviewMod.data.healthFactors).toHaveLength(8);

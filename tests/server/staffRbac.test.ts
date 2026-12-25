@@ -5,7 +5,7 @@ import cookieParser from 'cookie-parser';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db, User } from '../../app/Repositories/db';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { authRouter } from '../../routes/authRoutes';
 import { staffRbacRouter } from '../../routes/staffRbacRoutes';
 import { adminRouter } from '../../routes/adminRoutes';
@@ -51,15 +51,15 @@ describe('Advanced Employee Management & Granular RBAC System (Backend)', () => 
   let samplePngBuffer: Buffer;
 
   beforeAll(async () => {
-    const seqRow = sqlite
+    const seqRow = await database
       .prepare("SELECT last_seq FROM employee_id_sequence WHERE id = 'employee'")
       .get() as { last_seq?: number } | undefined;
     initialEmpSeq = Number(seqRow?.last_seq || 0);
 
     // Ensure Super Admin exists
-    let sa = db.findUserByEmail('admin@armarket.com') || db.findUserById('usr_armarket_super_admin');
+    let sa = await db.findUserByEmail('admin@armarket.com') || await db.findUserById('usr_armarket_super_admin');
     if (!sa) {
-      sa = db.createUser({
+      sa = await db.createUser({
         name: 'AR Super Admin',
         email: 'admin@armarket.com',
         password_hash: 'hash',
@@ -134,29 +134,29 @@ describe('Advanced Employee Management & Granular RBAC System (Backend)', () => 
 
     for (const uid of createdUserIds) {
       try {
-        const docs = sqlite
+        const docs = await database
           .prepare('SELECT webp_rel_path FROM employee_documents WHERE employee_user_id = ?')
           .all(uid) as Array<{ webp_rel_path?: string }>;
         for (const d of docs) {
           const abs = resolvePrivateStaffFilePath(d.webp_rel_path);
           if (abs && fs.existsSync(abs)) fs.unlinkSync(abs);
         }
-        sqlite.prepare('DELETE FROM employee_documents WHERE employee_user_id = ?').run(uid);
-        sqlite.prepare('DELETE FROM employee_audit_logs WHERE target_user_id = ? OR actor_id = ?').run(uid, uid);
-        sqlite.prepare('DELETE FROM employee_profiles WHERE user_id = ?').run(uid);
-        sqlite.prepare('DELETE FROM users WHERE id = ?').run(uid);
+        await database.prepare('DELETE FROM employee_documents WHERE employee_user_id = ?').run(uid);
+        await database.prepare('DELETE FROM employee_audit_logs WHERE target_user_id = ? OR actor_id = ?').run(uid, uid);
+        await database.prepare('DELETE FROM employee_profiles WHERE user_id = ?').run(uid);
+        await database.prepare('DELETE FROM users WHERE id = ?').run(uid);
       } catch {}
     }
 
     for (const rid of createdRoleIds) {
       try {
-        sqlite.prepare('DELETE FROM employee_audit_logs WHERE target_user_id = ?').run(rid);
-        sqlite.prepare('DELETE FROM rbac_roles WHERE id = ?').run(rid);
+        await database.prepare('DELETE FROM employee_audit_logs WHERE target_user_id = ?').run(rid);
+        await database.prepare('DELETE FROM rbac_roles WHERE id = ?').run(rid);
       } catch {}
     }
 
     try {
-      sqlite
+      await database
         .prepare("UPDATE employee_id_sequence SET last_seq = ? WHERE id = 'employee'")
         .run(initialEmpSeq);
     } catch {}
@@ -294,7 +294,7 @@ describe('Advanced Employee Management & Granular RBAC System (Backend)', () => 
     expect(emp1.employee_id).toMatch(/^AR-EMP-\d{4}$/);
 
     // Verify stored WebP files & private RBAC-protected document route
-    const docs1 = sqlite
+    const docs1 = await database
       .prepare('SELECT doc_type, webp_rel_path, size_bytes FROM employee_documents WHERE employee_user_id = ?')
       .all(emp1.id) as Array<{ doc_type: string; webp_rel_path: string; size_bytes: number }>;
     expect(docs1.length).toBe(3);
@@ -339,7 +339,7 @@ describe('Advanced Employee Management & Granular RBAC System (Backend)', () => 
     const num2 = parseInt(emp2.employee_id.replace('AR-EMP-', ''), 10);
     expect(num2).toBe(num1 + 1);
 
-    const emp2DocRow = sqlite
+    const emp2DocRow = await database
       .prepare('SELECT webp_rel_path FROM employee_documents WHERE employee_user_id = ?')
       .get(emp2.id) as { webp_rel_path?: string } | undefined;
     const emp2Abs = resolvePrivateStaffFilePath(emp2DocRow?.webp_rel_path);
@@ -349,7 +349,7 @@ describe('Advanced Employee Management & Granular RBAC System (Backend)', () => 
     const del2Res = await adminFetch(`/api/admin/staff/${emp2.id}`, { method: 'DELETE' });
     expect(del2Res.status).toBe(200);
     expect(emp2Abs && fs.existsSync(emp2Abs)).toBe(false);
-    expect(db.findUserById(emp2.id)).toBeUndefined();
+    expect(await db.findUserById(emp2.id)).toBeUndefined();
 
     // Create Emp 3 -> must NOT reuse deleted emp2.employee_id
     const form3 = new FormData();
@@ -462,7 +462,7 @@ describe('Advanced Employee Management & Granular RBAC System (Backend)', () => 
       }),
     });
     expect(updateRoleRes.status).toBe(200);
-    const updatedEmpRow = db.findUserById(emp.id);
+    const updatedEmpRow = await db.findUserById(emp.id);
     expect(updatedEmpRow?.permissions).toContain('module:manage-customers:view');
 
     // Re-login to get current session token
@@ -533,8 +533,8 @@ describe('Advanced Employee Management & Granular RBAC System (Backend)', () => 
 
     // Simulate expired suspended_until -> auto-unsuspend on expiry
     const pastIso = new Date(Date.now() - 5000).toISOString();
-    db.updateUser(emp.id, { suspended_until: pastIso });
-    const restoredCount = processExpiredSuspensions();
+    await db.updateUser(emp.id, { suspended_until: pastIso });
+    const restoredCount = await processExpiredSuspensions();
     expect(restoredCount).toBeGreaterThanOrEqual(1);
 
     // Prior token from before suspension remains permanently invalidated via session_version!
@@ -614,7 +614,7 @@ describe('Advanced Employee Management & Granular RBAC System (Backend)', () => 
     expect(deletedTokenCheck.status).toBe(401);
     expect((await deletedTokenCheck.json()).code).toBe('USER_NOT_FOUND');
 
-    const auditLogs = listEmployeeAuditLogs({ targetUserId: emp.id });
+    const auditLogs = await listEmployeeAuditLogs({ targetUserId: emp.id });
     const actionTypes = auditLogs.map((l) => l.action_type);
     expect(actionTypes).toContain('employee_created');
     expect(actionTypes).toContain('employee_suspended');

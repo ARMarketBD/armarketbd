@@ -1,5 +1,5 @@
 import { SMS_LOW_BALANCE_ALERT } from '../../config/app';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db } from '../Repositories/db';
 import {
   CommunicationRuntimeConfig,
@@ -45,10 +45,10 @@ export function readDeliveryResult(operatorStatus: unknown): SmsDeliveryResult {
 }
 
 /** Never throws: the SMS is already sent, and an error here would make the queue send it again. */
-export function trackSmsDelivery(logId: string, trackingId: string, phone: string): void {
+export async function trackSmsDelivery(logId: string, trackingId: string, phone: string): Promise<void> {
   try {
     const now = Date.now();
-    sqlite
+    await database
       .prepare(
         `INSERT OR IGNORE INTO sms_delivery_checks (log_id, tracking_id, recipient_enc, attempts, next_check_at, created_at)
          VALUES (?, ?, ?, 0, ?, ?)`
@@ -60,15 +60,15 @@ export function trackSmsDelivery(logId: string, trackingId: string, phone: strin
         new Date(now + REPORT_DELAYS_MINUTES[0] * MINUTE).toISOString(),
         new Date(now).toISOString()
       );
-    sqlite.prepare("UPDATE communication_logs SET status = 'waiting' WHERE id = ?").run(logId);
+    await database.prepare("UPDATE communication_logs SET status = 'waiting' WHERE id = ?").run(logId);
   } catch (err) {
     console.warn('[MiMSMS] Could not track an SMS delivery report:', scrubSensitiveText(err));
   }
 }
 
-function finishCheck(logId: string, status: 'delivered' | 'undelivered' | 'unconfirmed', detail: string | null): void {
-  sqlite.prepare('UPDATE communication_logs SET status = ?, error_message = ? WHERE id = ?').run(status, detail, logId);
-  sqlite.prepare('DELETE FROM sms_delivery_checks WHERE log_id = ?').run(logId);
+async function finishCheck(logId: string, status: 'delivered' | 'undelivered' | 'unconfirmed', detail: string | null): Promise<void> {
+  await database.prepare('UPDATE communication_logs SET status = ?, error_message = ? WHERE id = ?').run(status, detail, logId);
+  await database.prepare('DELETE FROM sms_delivery_checks WHERE log_id = ?').run(logId);
 }
 
 let checkingReports = false;
@@ -80,15 +80,15 @@ export async function processSmsDeliveryReports(limit = 20): Promise<number> {
   try {
     const now = Date.now();
     const cutoff = new Date(now - REPORT_MAX_AGE_MS).toISOString();
-    const expired = sqlite.prepare('SELECT log_id FROM sms_delivery_checks WHERE created_at <= ?').all(cutoff) as any[];
+    const expired = await database.prepare('SELECT log_id FROM sms_delivery_checks WHERE created_at <= ?').all(cutoff) as any[];
     for (const row of expired) {
-      finishCheck(row.log_id, 'unconfirmed', 'No delivery report was received.');
+      await finishCheck(row.log_id, 'unconfirmed', 'No delivery report was received.');
       finished += 1;
     }
 
-    const cfg = getCommunicationRuntimeConfig();
+    const cfg = await getCommunicationRuntimeConfig();
     if (cfg.sms_provider !== 'mimsms') return finished;
-    const due = sqlite
+    const due = await database
       .prepare('SELECT * FROM sms_delivery_checks WHERE next_check_at <= ? ORDER BY next_check_at LIMIT ?')
       .all(new Date(now).toISOString(), limit) as any[];
 
@@ -107,13 +107,13 @@ export async function processSmsDeliveryReports(limit = 20): Promise<number> {
       }
       const attempts = Number(row.attempts) + 1;
       if (result !== 'waiting') {
-        finishCheck(row.log_id, result, result === 'undelivered' ? detail || 'Not delivered.' : null);
+        await finishCheck(row.log_id, result, result === 'undelivered' ? detail || 'Not delivered.' : null);
         finished += 1;
       } else if (attempts >= REPORT_DELAYS_MINUTES.length) {
-        finishCheck(row.log_id, 'unconfirmed', 'No final delivery report was received.');
+        await finishCheck(row.log_id, 'unconfirmed', 'No final delivery report was received.');
         finished += 1;
       } else {
-        sqlite
+        await database
           .prepare('UPDATE sms_delivery_checks SET attempts = ?, next_check_at = ? WHERE log_id = ?')
           .run(attempts, new Date(Date.now() + REPORT_DELAYS_MINUTES[attempts] * MINUTE).toISOString(), row.log_id);
       }
@@ -132,7 +132,7 @@ export interface SmsBalance {
 
 /** Reads the balance and alerts admins once each time it becomes low or close to expiry. */
 export async function refreshSmsBalance(): Promise<SmsBalance> {
-  const data = await post(getCommunicationRuntimeConfig(), 'BalanceCheck', {});
+  const data = await post(await getCommunicationRuntimeConfig(), 'BalanceCheck', {});
   const entry = [data.data].flat(2)[0] as any;
   const balance = Number(String(entry?.balance ?? '').replace(/,/g, '').trim() || NaN);
   if (!Number.isFinite(balance)) throw new Error('MiMSMS returned a balance that could not be read.');
@@ -144,9 +144,9 @@ export async function refreshSmsBalance(): Promise<SmsBalance> {
   const expiryMs = expiresAt ? Date.parse(expiresAt) : NaN;
   if (Number.isFinite(expiryMs) && expiryMs - Date.now() < EXPIRY_ALERT_DAYS * 24 * 60 * MINUTE) reasons.push('expiry');
 
-  const row = sqlite.prepare("SELECT sms_balance_alerts FROM communication_settings WHERE id = 'default'").get() as any;
+  const row = await database.prepare("SELECT sms_balance_alerts FROM communication_settings WHERE id = 'default'").get() as any;
   const alreadySent = String(row?.sms_balance_alerts || '').split(',');
-  sqlite
+  await database
     .prepare(
       `UPDATE communication_settings
        SET sms_balance = ?, sms_balance_expires_at = ?, sms_balance_checked_at = ?, sms_balance_alerts = ?
@@ -155,12 +155,12 @@ export async function refreshSmsBalance(): Promise<SmsBalance> {
     .run(balance, expiresAt, checkedAt, reasons.join(','));
   invalidateCommunicationSettingsCache();
 
-  const notify = (title: string, message: string) => db.notifyAdmins(title, message, 'alert', 'communication-sms');
+  const notify = async (title: string, message: string) => await db.notifyAdmins(title, message, 'alert', 'communication-sms');
   if (reasons.includes('low') && !alreadySent.includes('low')) {
-    notify('SMS balance is low', `The MiMSMS balance is ${balance}. Add credit so OTP messages keep working.`);
+    await notify('SMS balance is low', `The MiMSMS balance is ${balance}. Add credit so OTP messages keep working.`);
   }
   if (reasons.includes('expiry') && !alreadySent.includes('expiry')) {
-    notify('SMS credit expires soon', `The MiMSMS credit expires on ${expiresAt}. Renew it so OTP messages keep working.`);
+    await notify('SMS credit expires soon', `The MiMSMS credit expires on ${expiresAt}. Renew it so OTP messages keep working.`);
   }
   return { balance, expiresAt, checkedAt };
 }
@@ -169,7 +169,7 @@ let lastBalanceAttempt = 0;
 
 export async function runMimsmsMaintenance(): Promise<void> {
   await processSmsDeliveryReports();
-  const cfg = getCommunicationRuntimeConfig();
+  const cfg = await getCommunicationRuntimeConfig();
   const isReady = cfg.sms_enabled && cfg.sms_provider === 'mimsms' && cfg.sms_api_key && cfg.sms_username;
   if (!isReady || Date.now() - lastBalanceAttempt < BALANCE_CHECK_INTERVAL_MS) return;
   lastBalanceAttempt = Date.now();

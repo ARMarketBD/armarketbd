@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { PLATFORM_SETTINGS_FILE } from '../../config/paths';
 import crypto from 'crypto';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import {
   INITIAL_DISTRICTS,
   DISTRICT_THANAS_MAP,
@@ -238,43 +238,42 @@ function writePlatformSettingsRaw(nextSettings: any): void {
 
 let seededOnce = false;
 
-export function ensureLocationsSeeded(): void {
+export async function ensureLocationsSeeded(): Promise<void> {
   if (seededOnce) {
     // Still verify row counts quickly in case tests truncated tables
-    const countRow = sqlite.prepare('SELECT COUNT(*) AS cnt FROM countries').get() as { cnt?: number } | undefined;
+    const countRow = await database.prepare('SELECT COUNT(*) AS cnt FROM countries').get() as { cnt?: number } | undefined;
     if (Number(countRow?.cnt || 0) > 0) return;
   }
 
-  const countryCountRow = sqlite.prepare('SELECT COUNT(*) AS cnt FROM countries').get() as
+  const countryCountRow = await database.prepare('SELECT COUNT(*) AS cnt FROM countries').get() as
     | { cnt?: number }
     | undefined;
-  const displayCountRow = sqlite.prepare('SELECT COUNT(*) AS cnt FROM location_display_settings').get() as
+  const displayCountRow = await database.prepare('SELECT COUNT(*) AS cnt FROM location_display_settings').get() as
     | { cnt?: number }
     | undefined;
 
   const nowIso = new Date().toISOString();
 
   if (Number(countryCountRow?.cnt || 0) === 0) {
-    sqlite.exec('BEGIN IMMEDIATE');
-    try {
-      const insertCountry = sqlite.prepare(
+    await database.transaction(async () => {
+      const insertCountry = database.prepare(
         `INSERT OR IGNORE INTO countries (id, name, code, is_active, created_at, updated_at)
          VALUES (?, ?, ?, 1, ?, ?)`
       );
-      const insertDistrict = sqlite.prepare(
+      const insertDistrict = database.prepare(
         `INSERT OR IGNORE INTO districts (id, country_id, name, bn_name, division, is_inside_dhaka, is_active, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`
       );
-      const insertThana = sqlite.prepare(
+      const insertThana = database.prepare(
         `INSERT OR IGNORE INTO thanas (id, district_id, name, is_active, created_at, updated_at)
          VALUES (?, ?, ?, 1, ?, ?)`
       );
 
       // 1. Seed Bangladesh first (preserving exact 64 district IDs & Thanas)
-      insertCountry.run('bd', 'Bangladesh', 'BD', nowIso, nowIso);
+      await insertCountry.run('bd', 'Bangladesh', 'BD', nowIso, nowIso);
 
       for (const dist of INITIAL_DISTRICTS) {
-        insertDistrict.run(
+        await insertDistrict.run(
           dist.id,
           'bd',
           dist.name,
@@ -288,7 +287,7 @@ export function ensureLocationsSeeded(): void {
         const thanas = DISTRICT_THANAS_MAP[dist.id] || [];
         for (const thanaName of thanas) {
           const tId = `thana_${dist.id}_${slugifyKey(thanaName)}`;
-          insertThana.run(tId, dist.id, thanaName, nowIso, nowIso);
+          await insertThana.run(tId, dist.id, thanaName, nowIso, nowIso);
         }
       }
 
@@ -296,37 +295,30 @@ export function ensureLocationsSeeded(): void {
       for (const loc of SUPPLIER_LOCATIONS) {
         if (loc.code.toUpperCase() === 'BD') continue;
         const cId = loc.code.toLowerCase();
-        insertCountry.run(cId, loc.country, loc.code.toUpperCase(), nowIso, nowIso);
+        await insertCountry.run(cId, loc.country, loc.code.toUpperCase(), nowIso, nowIso);
         for (const city of loc.cities) {
           const dId = `dist_${cId}_${slugifyKey(city)}`;
-          insertDistrict.run(dId, cId, city, '', loc.country, 0, nowIso, nowIso);
+          await insertDistrict.run(dId, cId, city, '', loc.country, 0, nowIso, nowIso);
         }
       }
 
       for (const extra of EXTRA_IMPORT_COUNTRIES) {
-        insertCountry.run(extra.id, extra.name, extra.code.toUpperCase(), nowIso, nowIso);
+        await insertCountry.run(extra.id, extra.name, extra.code.toUpperCase(), nowIso, nowIso);
         for (const city of extra.cities) {
           const dId = `dist_${extra.id}_${slugifyKey(city)}`;
-          insertDistrict.run(dId, extra.id, city, '', extra.name, 0, nowIso, nowIso);
+          await insertDistrict.run(dId, extra.id, city, '', extra.name, 0, nowIso, nowIso);
         }
       }
-
-      sqlite.exec('COMMIT');
-    } catch (err) {
-      try {
-        sqlite.exec('ROLLBACK');
-      } catch {}
-      throw err;
-    }
+    });
   }
 
   if (Number(displayCountRow?.cnt || 0) < DEFAULT_LOCATION_DISPLAY_SETTINGS.length) {
-    const insertDisplay = sqlite.prepare(
+    const insertDisplay = database.prepare(
       `INSERT OR IGNORE INTO location_display_settings (page_key, label, show_country, show_district, show_thana, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`
     );
     for (const row of DEFAULT_LOCATION_DISPLAY_SETTINGS) {
-      insertDisplay.run(
+      await insertDisplay.run(
         row.page_key,
         row.label,
         row.show_country ? 1 : 0,
@@ -339,13 +331,13 @@ export function ensureLocationsSeeded(): void {
 
   // Ensure legacy Bengali bn_name entries stored in existing SQLite DBs are cleared
   try {
-    const dirtyRows = sqlite
+    const dirtyRows = await database
       .prepare(`SELECT id, bn_name FROM districts WHERE bn_name IS NOT NULL AND bn_name != ''`)
       .all() as Array<{ id: string; bn_name: string }>;
-    const clearStmt = sqlite.prepare(`UPDATE districts SET bn_name = '' WHERE id = ?`);
+    const clearStmt = database.prepare(`UPDATE districts SET bn_name = '' WHERE id = ?`);
     for (const r of dirtyRows) {
       if (/[\u0980-\u09FF]/.test(String(r.bn_name || ''))) {
-        clearStmt.run(r.id);
+        await clearStmt.run(r.id);
       }
     }
   } catch {
@@ -449,9 +441,9 @@ export const locationService = {
   // =========================================================================
   // COUNTRY CRUD
   // =========================================================================
-  listCountriesAdmin(): LocationCountry[] {
-    ensureLocationsSeeded();
-    const rows = sqlite
+  async listCountriesAdmin(): Promise<LocationCountry[]> {
+    await ensureLocationsSeeded();
+    const rows = await database
       .prepare(
         `SELECT c.*,
                 COUNT(d.id) AS districts_count,
@@ -465,219 +457,225 @@ export const locationService = {
     return rows.map(mapCountryRow);
   },
 
-  createCountry(input: { name: string; code: string; is_active?: boolean }): LocationCountry {
-    ensureLocationsSeeded();
-    const name = String(input.name || '').trim();
-    const code = String(input.code || '')
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '');
+  async createCountry(input: { name: string; code: string; is_active?: boolean }): Promise<LocationCountry> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const name = String(input.name || '').trim();
+      const code = String(input.code || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
 
-    if (name.length < 2 || name.length > 80) {
-      throw new LocationValidationError(400, 'Country name must be between 2 and 80 characters.');
-    }
-    if (code.length < 2 || code.length > 5) {
-      throw new LocationValidationError(400, 'Country ISO code must be 2 to 5 alphanumeric characters (e.g. BD, CN, US).');
-    }
+      if (name.length < 2 || name.length > 80) {
+        throw new LocationValidationError(400, 'Country name must be between 2 and 80 characters.');
+      }
+      if (code.length < 2 || code.length > 5) {
+        throw new LocationValidationError(400, 'Country ISO code must be 2 to 5 alphanumeric characters (e.g. BD, CN, US).');
+      }
 
-    const dupName = sqlite
-      .prepare('SELECT id FROM countries WHERE LOWER(name) = LOWER(?)')
-      .get(name);
-    if (dupName) {
-      throw new LocationValidationError(409, `Country "${name}" already exists.`);
-    }
+      const dupName = await database
+        .prepare('SELECT id FROM countries WHERE LOWER(name) = LOWER(?)')
+        .get(name);
+      if (dupName) {
+        throw new LocationValidationError(409, `Country "${name}" already exists.`);
+      }
 
-    const dupCode = sqlite
-      .prepare('SELECT id FROM countries WHERE UPPER(code) = UPPER(?)')
-      .get(code);
-    if (dupCode) {
-      throw new LocationValidationError(409, `Country code "${code}" is already assigned to another country.`);
-    }
+      const dupCode = await database
+        .prepare('SELECT id FROM countries WHERE UPPER(code) = UPPER(?)')
+        .get(code);
+      if (dupCode) {
+        throw new LocationValidationError(409, `Country code "${code}" is already assigned to another country.`);
+      }
 
-    const baseId = code.toLowerCase();
-    const existingId = sqlite.prepare('SELECT id FROM countries WHERE id = ?').get(baseId);
-    const id = existingId ? `ctry_${baseId}_${crypto.randomBytes(3).toString('hex')}` : baseId;
-    const nowIso = new Date().toISOString();
-    const isActive = input.is_active === false ? 0 : 1;
+      const baseId = code.toLowerCase();
+      const existingId = await database.prepare('SELECT id FROM countries WHERE id = ?').get(baseId);
+      const id = existingId ? `ctry_${baseId}_${crypto.randomBytes(3).toString('hex')}` : baseId;
+      const nowIso = new Date().toISOString();
+      const isActive = input.is_active === false ? 0 : 1;
 
-    sqlite
-      .prepare(
-        `INSERT INTO countries (id, name, code, is_active, created_at, updated_at)
+      await database
+        .prepare(
+          `INSERT INTO countries (id, name, code, is_active, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)`
-      )
-      .run(id, name, code, isActive, nowIso, nowIso);
+        )
+        .run(id, name, code, isActive, nowIso, nowIso);
 
-    const created = sqlite
-      .prepare('SELECT *, 0 AS districts_count, 0 AS active_districts_count FROM countries WHERE id = ?')
-      .get(id);
-    return mapCountryRow(created);
+      const created = await database
+        .prepare('SELECT *, 0 AS districts_count, 0 AS active_districts_count FROM countries WHERE id = ?')
+        .get(id);
+      return mapCountryRow(created);
+    });
   },
 
-  updateCountry(
+  async updateCountry(
     id: string,
     input: { name?: string; code?: string; is_active?: boolean }
-  ): LocationCountry {
-    ensureLocationsSeeded();
-    const existing = sqlite.prepare('SELECT * FROM countries WHERE id = ?').get(id) as any;
-    if (!existing) {
-      throw new LocationValidationError(404, 'Country not found.');
-    }
+  ): Promise<LocationCountry> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const existing = await database.prepare('SELECT * FROM countries WHERE id = ?').get(id) as any;
+      if (!existing) {
+        throw new LocationValidationError(404, 'Country not found.');
+      }
 
-    const nextName =
-      input.name !== undefined ? String(input.name || '').trim() : String(existing.name);
-    const nextCode =
-      input.code !== undefined
-        ? String(input.code || '')
-            .trim()
-            .toUpperCase()
-            .replace(/[^A-Z0-9]/g, '')
-        : String(existing.code);
-    const nextActive =
-      input.is_active !== undefined ? (input.is_active ? 1 : 0) : Number(existing.is_active);
+      const nextName =
+        input.name !== undefined ? String(input.name || '').trim() : String(existing.name);
+      const nextCode =
+        input.code !== undefined
+          ? String(input.code || '')
+              .trim()
+              .toUpperCase()
+              .replace(/[^A-Z0-9]/g, '')
+          : String(existing.code);
+      const nextActive =
+        input.is_active !== undefined ? (input.is_active ? 1 : 0) : Number(existing.is_active);
 
-    if (nextName.length < 2 || nextName.length > 80) {
-      throw new LocationValidationError(400, 'Country name must be between 2 and 80 characters.');
-    }
-    if (nextCode.length < 2 || nextCode.length > 5) {
-      throw new LocationValidationError(400, 'Country ISO code must be 2 to 5 alphanumeric characters.');
-    }
-    if (existing.id === 'bd' && nextCode !== 'BD') {
-      throw new LocationValidationError(
-        400,
-        'Primary Bangladesh country ISO code (BD) cannot be changed because delivery settings depend on it.'
-      );
-    }
+      if (nextName.length < 2 || nextName.length > 80) {
+        throw new LocationValidationError(400, 'Country name must be between 2 and 80 characters.');
+      }
+      if (nextCode.length < 2 || nextCode.length > 5) {
+        throw new LocationValidationError(400, 'Country ISO code must be 2 to 5 alphanumeric characters.');
+      }
+      if (existing.id === 'bd' && nextCode !== 'BD') {
+        throw new LocationValidationError(
+          400,
+          'Primary Bangladesh country ISO code (BD) cannot be changed because delivery settings depend on it.'
+        );
+      }
 
-    const dupName = sqlite
-      .prepare('SELECT id FROM countries WHERE LOWER(name) = LOWER(?) AND id != ?')
-      .get(nextName, id);
-    if (dupName) {
-      throw new LocationValidationError(409, `Another country named "${nextName}" already exists.`);
-    }
+      const dupName = await database
+        .prepare('SELECT id FROM countries WHERE LOWER(name) = LOWER(?) AND id != ?')
+        .get(nextName, id);
+      if (dupName) {
+        throw new LocationValidationError(409, `Another country named "${nextName}" already exists.`);
+      }
 
-    const dupCode = sqlite
-      .prepare('SELECT id FROM countries WHERE UPPER(code) = UPPER(?) AND id != ?')
-      .get(nextCode, id);
-    if (dupCode) {
-      throw new LocationValidationError(409, `Country code "${nextCode}" is already used by another country.`);
-    }
+      const dupCode = await database
+        .prepare('SELECT id FROM countries WHERE UPPER(code) = UPPER(?) AND id != ?')
+        .get(nextCode, id);
+      if (dupCode) {
+        throw new LocationValidationError(409, `Country code "${nextCode}" is already used by another country.`);
+      }
 
-    const nowIso = new Date().toISOString();
-    sqlite
-      .prepare(
-        `UPDATE countries SET name = ?, code = ?, is_active = ?, updated_at = ? WHERE id = ?`
-      )
-      .run(nextName, nextCode, nextActive, nowIso, id);
+      const nowIso = new Date().toISOString();
+      await database
+        .prepare(
+          `UPDATE countries SET name = ?, code = ?, is_active = ?, updated_at = ? WHERE id = ?`
+        )
+        .run(nextName, nextCode, nextActive, nowIso, id);
 
-    const updated = sqlite
-      .prepare(
-        `SELECT c.*,
+      const updated = await database
+        .prepare(
+          `SELECT c.*,
                 COUNT(d.id) AS districts_count,
                 SUM(CASE WHEN d.is_active = 1 THEN 1 ELSE 0 END) AS active_districts_count
          FROM countries c
          LEFT JOIN districts d ON d.country_id = c.id
          WHERE c.id = ?
          GROUP BY c.id`
-      )
-      .get(id);
-    return mapCountryRow(updated);
+        )
+        .get(id);
+      return mapCountryRow(updated);
+    });
   },
 
-  deleteCountry(id: string): { deletedId: string; name: string } {
-    ensureLocationsSeeded();
-    const existing = sqlite.prepare('SELECT * FROM countries WHERE id = ?').get(id) as any;
-    if (!existing) {
-      throw new LocationValidationError(404, 'Country not found.');
-    }
+  async deleteCountry(id: string): Promise<{ deletedId: string; name: string }> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const existing = await database.prepare('SELECT * FROM countries WHERE id = ?').get(id) as any;
+      if (!existing) {
+        throw new LocationValidationError(404, 'Country not found.');
+      }
 
-    if (existing.id === 'bd' || String(existing.code).toUpperCase() === 'BD') {
-      throw new LocationValidationError(
-        409,
-        'Bangladesh cannot be deleted because checkout and district delivery charges depend on it. Toggle Inactive instead if needed.'
-      );
-    }
+      if (existing.id === 'bd' || String(existing.code).toUpperCase() === 'BD') {
+        throw new LocationValidationError(
+          409,
+          'Bangladesh cannot be deleted because checkout and district delivery charges depend on it. Toggle Inactive instead if needed.'
+        );
+      }
 
-    const districtCount = sqlite
-      .prepare('SELECT COUNT(*) AS cnt FROM districts WHERE country_id = ?')
-      .get(id) as { cnt?: number } | undefined;
-    if (Number(districtCount?.cnt || 0) > 0) {
-      throw new LocationValidationError(
-        409,
-        `Cannot delete "${existing.name}" because ${districtCount?.cnt} district(s) belong to it. Remove/deactivate districts or mark the country Inactive.`
-      );
-    }
+      const districtCount = await database
+        .prepare('SELECT COUNT(*) AS cnt FROM districts WHERE country_id = ?')
+        .get(id) as { cnt?: number } | undefined;
+      if (Number(districtCount?.cnt || 0) > 0) {
+        throw new LocationValidationError(
+          409,
+          `Cannot delete "${existing.name}" because ${districtCount?.cnt} district(s) belong to it. Remove/deactivate districts or mark the country Inactive.`
+        );
+      }
 
-    const countryNameLower = String(existing.name).trim().toLowerCase();
-    const countryCodeLower = String(existing.code).trim().toLowerCase();
+      const countryNameLower = String(existing.name).trim().toLowerCase();
+      const countryCodeLower = String(existing.code).trim().toLowerCase();
 
-    const productRef = sqlite
-      .prepare(
-        `SELECT COUNT(*) AS cnt FROM products
+      const productRef = await database
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM products
          WHERE LOWER(COALESCE(origin_country, '')) IN (?, ?)
             OR LOWER(COALESCE(country_source, '')) IN (?, ?)`
-      )
-      .get(countryNameLower, countryCodeLower, countryNameLower, countryCodeLower) as
-      | { cnt?: number }
-      | undefined;
-    if (Number(productRef?.cnt || 0) > 0) {
-      throw new LocationValidationError(
-        409,
-        `Cannot delete "${existing.name}" because it is referenced by ${productRef?.cnt} product(s). Set it to Inactive instead.`
-      );
-    }
-
-    const orderRows = sqlite.prepare('SELECT items FROM orders').all() as Array<{ items?: string }>;
-    for (const o of orderRows) {
-      const items = safeJsonArray(o.items);
-      if (
-        items.some((it) => {
-          const oc = String(it?.origin_country || it?.originCountry || '').trim().toLowerCase();
-          return oc === countryNameLower || oc === countryCodeLower;
-        })
-      ) {
-        throw new LocationValidationError(
-          409,
-          `Cannot delete "${existing.name}" because existing order records reference it. Set it to Inactive instead.`
-        );
-      }
-    }
-
-    const userRows = sqlite.prepare('SELECT address, addresses FROM users').all() as Array<{
-      address?: string;
-      addresses?: string;
-    }>;
-    for (const u of userRows) {
-      if (u.address && String(u.address).toLowerCase().includes(countryNameLower)) {
-        throw new LocationValidationError(
-          409,
-          `Cannot delete "${existing.name}" because user/seller address records reference it. Set it to Inactive instead.`
-        );
-      }
-      const addrs = safeJsonArray(u.addresses);
-      if (
-        addrs.some(
-          (a) => String(a?.country || '').trim().toLowerCase() === countryNameLower
         )
-      ) {
+        .get(countryNameLower, countryCodeLower, countryNameLower, countryCodeLower) as
+        | { cnt?: number }
+        | undefined;
+      if (Number(productRef?.cnt || 0) > 0) {
         throw new LocationValidationError(
           409,
-          `Cannot delete "${existing.name}" because saved customer addresses reference it. Set it to Inactive instead.`
+          `Cannot delete "${existing.name}" because it is referenced by ${productRef?.cnt} product(s). Set it to Inactive instead.`
         );
       }
-    }
 
-    sqlite.prepare('DELETE FROM countries WHERE id = ?').run(id);
-    return { deletedId: id, name: existing.name };
+      const orderRows = await database.prepare('SELECT items FROM orders').all() as Array<{ items?: string }>;
+      for (const o of orderRows) {
+        const items = safeJsonArray(o.items);
+        if (
+          items.some((it) => {
+            const oc = String(it?.origin_country || it?.originCountry || '').trim().toLowerCase();
+            return oc === countryNameLower || oc === countryCodeLower;
+          })
+        ) {
+          throw new LocationValidationError(
+            409,
+            `Cannot delete "${existing.name}" because existing order records reference it. Set it to Inactive instead.`
+          );
+        }
+      }
+
+      const userRows = await database.prepare('SELECT address, addresses FROM users').all() as Array<{
+        address?: string;
+        addresses?: string;
+      }>;
+      for (const u of userRows) {
+        if (u.address && String(u.address).toLowerCase().includes(countryNameLower)) {
+          throw new LocationValidationError(
+            409,
+            `Cannot delete "${existing.name}" because user/seller address records reference it. Set it to Inactive instead.`
+          );
+        }
+        const addrs = safeJsonArray(u.addresses);
+        if (
+          addrs.some(
+            (a) => String(a?.country || '').trim().toLowerCase() === countryNameLower
+          )
+        ) {
+          throw new LocationValidationError(
+            409,
+            `Cannot delete "${existing.name}" because saved customer addresses reference it. Set it to Inactive instead.`
+          );
+        }
+      }
+
+      await database.prepare('DELETE FROM countries WHERE id = ?').run(id);
+      return { deletedId: id, name: existing.name };
+    });
   },
 
   // =========================================================================
   // DISTRICT CRUD
   // =========================================================================
-  listDistrictsAdmin(countryId?: string): LocationDistrict[] {
-    ensureLocationsSeeded();
+  async listDistrictsAdmin(countryId?: string): Promise<LocationDistrict[]> {
+    await ensureLocationsSeeded();
     const filterSql = countryId ? 'WHERE d.country_id = ?' : '';
     const params = countryId ? [countryId] : [];
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT d.*, c.name AS country_name, c.code AS country_code,
                 COUNT(t.id) AS thanas_count,
@@ -686,7 +684,7 @@ export const locationService = {
          JOIN countries c ON c.id = d.country_id
          LEFT JOIN thanas t ON t.district_id = d.id
          ${filterSql}
-         GROUP BY d.id
+         GROUP BY d.id, c.name, c.code
          ORDER BY CASE WHEN d.country_id = 'bd' THEN 0 ELSE 1 END, d.name ASC`
       )
       .all(...params);
@@ -714,98 +712,100 @@ export const locationService = {
     });
   },
 
-  createDistrict(input: {
+  async createDistrict(input: {
     country_id: string;
     name: string;
     bn_name?: string;
     division?: string;
     is_inside_dhaka?: boolean;
     is_active?: boolean;
-  }): LocationDistrict {
-    ensureLocationsSeeded();
-    const countryId = String(input.country_id || '').trim();
-    const name = String(input.name || '').trim();
-    const bnName = String(input.bn_name || '').trim();
-    const division = String(input.division || '').trim();
-    const isInsideDhaka = input.is_inside_dhaka ? 1 : 0;
-    const isActive = input.is_active === false ? 0 : 1;
+  }): Promise<LocationDistrict> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const countryId = String(input.country_id || '').trim();
+      const name = String(input.name || '').trim();
+      const bnName = String(input.bn_name || '').trim();
+      const division = String(input.division || '').trim();
+      const isInsideDhaka = input.is_inside_dhaka ? 1 : 0;
+      const isActive = input.is_active === false ? 0 : 1;
 
-    if (!countryId) {
-      throw new LocationValidationError(400, 'Please select a Country first.');
-    }
-    const country = sqlite.prepare('SELECT * FROM countries WHERE id = ?').get(countryId) as any;
-    if (!country) {
-      throw new LocationValidationError(404, 'Selected Country does not exist.');
-    }
-    if (name.length < 2 || name.length > 80) {
-      throw new LocationValidationError(400, 'District name must be between 2 and 80 characters.');
-    }
+      if (!countryId) {
+        throw new LocationValidationError(400, 'Please select a Country first.');
+      }
+      const country = await database.prepare('SELECT * FROM countries WHERE id = ?').get(countryId) as any;
+      if (!country) {
+        throw new LocationValidationError(404, 'Selected Country does not exist.');
+      }
+      if (name.length < 2 || name.length > 80) {
+        throw new LocationValidationError(400, 'District name must be between 2 and 80 characters.');
+      }
 
-    const dup = sqlite
-      .prepare('SELECT id FROM districts WHERE country_id = ? AND LOWER(name) = LOWER(?)')
-      .get(countryId, name);
-    if (dup) {
-      throw new LocationValidationError(
-        409,
-        `District "${name}" already exists under ${country.name}. Duplicate district names within the same country are not allowed.`
-      );
-    }
-
-    const baseSlug = slugifyKey(name) || crypto.randomBytes(4).toString('hex');
-    const candidateId =
-      countryId === 'bd' ? baseSlug : `dist_${countryId}_${baseSlug}`;
-    const clash = sqlite.prepare('SELECT id FROM districts WHERE id = ?').get(candidateId);
-    const id = clash ? `${candidateId}_${crypto.randomBytes(3).toString('hex')}` : candidateId;
-    const nowIso = new Date().toISOString();
-
-    sqlite
-      .prepare(
-        `INSERT INTO districts (id, country_id, name, bn_name, division, is_inside_dhaka, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        id,
-        countryId,
-        name,
-        bnName,
-        division || (countryId === 'bd' ? 'Dhaka' : country.name),
-        isInsideDhaka,
-        isActive,
-        nowIso,
-        nowIso
-      );
-
-    // If this is a new Bangladesh district, explicitly record unconfigured charge state in platform_settings if deliverySettings already exists
-    if (countryId === 'bd') {
-      const settings = readPlatformSettingsRaw();
-      if (settings?.deliverySettings && Array.isArray(settings.deliverySettings.district_base_rates)) {
-        const existsInRates = settings.deliverySettings.district_base_rates.some(
-          (r: any) => String(r?.id || '').toLowerCase() === id.toLowerCase()
+      const dup = await database
+        .prepare('SELECT id FROM districts WHERE country_id = ? AND LOWER(name) = LOWER(?)')
+        .get(countryId, name);
+      if (dup) {
+        throw new LocationValidationError(
+          409,
+          `District "${name}" already exists under ${country.name}. Duplicate district names within the same country are not allowed.`
         );
-        if (!existsInRates) {
-          settings.deliverySettings.district_base_rates.push({
-            id,
-            name,
-            bn_name: bnName,
-            division: division || 'Bangladesh',
-            base_charge: null,
-            is_inside_dhaka: Boolean(isInsideDhaka),
-            is_charge_configured: false,
-          });
-          settings.deliverySettings.updated_at = nowIso;
-          writePlatformSettingsRaw(settings);
+      }
+
+      const baseSlug = slugifyKey(name) || crypto.randomBytes(4).toString('hex');
+      const candidateId =
+        countryId === 'bd' ? baseSlug : `dist_${countryId}_${baseSlug}`;
+      const clash = await database.prepare('SELECT id FROM districts WHERE id = ?').get(candidateId);
+      const id = clash ? `${candidateId}_${crypto.randomBytes(3).toString('hex')}` : candidateId;
+      const nowIso = new Date().toISOString();
+
+      await database
+        .prepare(
+          `INSERT INTO districts (id, country_id, name, bn_name, division, is_inside_dhaka, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          id,
+          countryId,
+          name,
+          bnName,
+          division || (countryId === 'bd' ? 'Dhaka' : country.name),
+          isInsideDhaka,
+          isActive,
+          nowIso,
+          nowIso
+        );
+
+      // If this is a new Bangladesh district, explicitly record unconfigured charge state in platform_settings if deliverySettings already exists
+      if (countryId === 'bd') {
+        const settings = readPlatformSettingsRaw();
+        if (settings?.deliverySettings && Array.isArray(settings.deliverySettings.district_base_rates)) {
+          const existsInRates = settings.deliverySettings.district_base_rates.some(
+            (r: any) => String(r?.id || '').toLowerCase() === id.toLowerCase()
+          );
+          if (!existsInRates) {
+            settings.deliverySettings.district_base_rates.push({
+              id,
+              name,
+              bn_name: bnName,
+              division: division || 'Bangladesh',
+              base_charge: null,
+              is_inside_dhaka: Boolean(isInsideDhaka),
+              is_charge_configured: false,
+            });
+            settings.deliverySettings.updated_at = nowIso;
+            writePlatformSettingsRaw(settings);
+          }
         }
       }
-    }
 
-    const created = this.listDistrictsAdmin(countryId).find((d) => d.id === id);
-    if (!created) {
-      throw new LocationValidationError(500, 'District created but could not be reloaded.');
-    }
-    return created;
+      const created = (await this.listDistrictsAdmin(countryId)).find((d) => d.id === id);
+      if (!created) {
+        throw new LocationValidationError(500, 'District created but could not be reloaded.');
+      }
+      return created;
+    });
   },
 
-  updateDistrict(
+  async updateDistrict(
     id: string,
     input: {
       country_id?: string;
@@ -815,164 +815,168 @@ export const locationService = {
       is_inside_dhaka?: boolean;
       is_active?: boolean;
     }
-  ): LocationDistrict {
-    ensureLocationsSeeded();
-    const existing = sqlite.prepare('SELECT * FROM districts WHERE id = ?').get(id) as any;
-    if (!existing) {
-      throw new LocationValidationError(404, 'District not found.');
-    }
+  ): Promise<LocationDistrict> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const existing = await database.prepare('SELECT * FROM districts WHERE id = ?').get(id) as any;
+      if (!existing) {
+        throw new LocationValidationError(404, 'District not found.');
+      }
 
-    const nextCountryId =
-      input.country_id !== undefined ? String(input.country_id).trim() : String(existing.country_id);
-    const country = sqlite.prepare('SELECT * FROM countries WHERE id = ?').get(nextCountryId) as any;
-    if (!country) {
-      throw new LocationValidationError(404, 'Target Country not found.');
-    }
+      const nextCountryId =
+        input.country_id !== undefined ? String(input.country_id).trim() : String(existing.country_id);
+      const country = await database.prepare('SELECT * FROM countries WHERE id = ?').get(nextCountryId) as any;
+      if (!country) {
+        throw new LocationValidationError(404, 'Target Country not found.');
+      }
 
-    const nextName = input.name !== undefined ? String(input.name || '').trim() : String(existing.name);
-    const nextBnName =
-      input.bn_name !== undefined ? String(input.bn_name || '').trim() : String(existing.bn_name || '');
-    const nextDivision =
-      input.division !== undefined ? String(input.division || '').trim() : String(existing.division || '');
-    const nextInsideDhaka =
-      input.is_inside_dhaka !== undefined
-        ? input.is_inside_dhaka
-          ? 1
-          : 0
-        : Number(existing.is_inside_dhaka || 0);
-    const nextActive =
-      input.is_active !== undefined ? (input.is_active ? 1 : 0) : Number(existing.is_active);
+      const nextName = input.name !== undefined ? String(input.name || '').trim() : String(existing.name);
+      const nextBnName =
+        input.bn_name !== undefined ? String(input.bn_name || '').trim() : String(existing.bn_name || '');
+      const nextDivision =
+        input.division !== undefined ? String(input.division || '').trim() : String(existing.division || '');
+      const nextInsideDhaka =
+        input.is_inside_dhaka !== undefined
+          ? input.is_inside_dhaka
+            ? 1
+            : 0
+          : Number(existing.is_inside_dhaka || 0);
+      const nextActive =
+        input.is_active !== undefined ? (input.is_active ? 1 : 0) : Number(existing.is_active);
 
-    if (nextName.length < 2 || nextName.length > 80) {
-      throw new LocationValidationError(400, 'District name must be between 2 and 80 characters.');
-    }
+      if (nextName.length < 2 || nextName.length > 80) {
+        throw new LocationValidationError(400, 'District name must be between 2 and 80 characters.');
+      }
 
-    const dup = sqlite
-      .prepare('SELECT id FROM districts WHERE country_id = ? AND LOWER(name) = LOWER(?) AND id != ?')
-      .get(nextCountryId, nextName, id);
-    if (dup) {
-      throw new LocationValidationError(
-        409,
-        `District "${nextName}" already exists under ${country.name}.`
-      );
-    }
+      const dup = await database
+        .prepare('SELECT id FROM districts WHERE country_id = ? AND LOWER(name) = LOWER(?) AND id != ?')
+        .get(nextCountryId, nextName, id);
+      if (dup) {
+        throw new LocationValidationError(
+          409,
+          `District "${nextName}" already exists under ${country.name}.`
+        );
+      }
 
-    const nowIso = new Date().toISOString();
-    sqlite
-      .prepare(
-        `UPDATE districts
+      const nowIso = new Date().toISOString();
+      await database
+        .prepare(
+          `UPDATE districts
          SET country_id = ?, name = ?, bn_name = ?, division = ?, is_inside_dhaka = ?, is_active = ?, updated_at = ?
          WHERE id = ?`
-      )
-      .run(nextCountryId, nextName, nextBnName, nextDivision, nextInsideDhaka, nextActive, nowIso, id);
+        )
+        .run(nextCountryId, nextName, nextBnName, nextDivision, nextInsideDhaka, nextActive, nowIso, id);
 
-    // Keep Delivery Settings rate metadata synced if renamed or moved
-    if (nextCountryId === 'bd') {
-      const settings = readPlatformSettingsRaw();
-      if (settings?.deliverySettings && Array.isArray(settings.deliverySettings.district_base_rates)) {
-        const idx = settings.deliverySettings.district_base_rates.findIndex(
-          (r: any) => String(r?.id || '').toLowerCase() === id.toLowerCase()
+      // Keep Delivery Settings rate metadata synced if renamed or moved
+      if (nextCountryId === 'bd') {
+        const settings = readPlatformSettingsRaw();
+        if (settings?.deliverySettings && Array.isArray(settings.deliverySettings.district_base_rates)) {
+          const idx = settings.deliverySettings.district_base_rates.findIndex(
+            (r: any) => String(r?.id || '').toLowerCase() === id.toLowerCase()
+          );
+          if (idx >= 0) {
+            settings.deliverySettings.district_base_rates[idx] = {
+              ...settings.deliverySettings.district_base_rates[idx],
+              name: nextName,
+              bn_name: nextBnName,
+              division: nextDivision,
+              is_inside_dhaka: Boolean(nextInsideDhaka),
+            };
+            settings.deliverySettings.updated_at = nowIso;
+            writePlatformSettingsRaw(settings);
+          }
+        }
+      }
+
+      const updated = (await this.listDistrictsAdmin(nextCountryId)).find((d) => d.id === id);
+      if (!updated) {
+        throw new LocationValidationError(500, 'District updated but could not be reloaded.');
+      }
+      return updated;
+    });
+  },
+
+  async deleteDistrict(id: string): Promise<{ deletedId: string; name: string }> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const existing = await database.prepare('SELECT * FROM districts WHERE id = ?').get(id) as any;
+      if (!existing) {
+        throw new LocationValidationError(404, 'District not found.');
+      }
+
+      const thanaCount = await database
+        .prepare('SELECT COUNT(*) AS cnt FROM thanas WHERE district_id = ?')
+        .get(id) as { cnt?: number } | undefined;
+      if (Number(thanaCount?.cnt || 0) > 0) {
+        throw new LocationValidationError(
+          409,
+          `Cannot delete district "${existing.name}" because ${thanaCount?.cnt} thana(s) exist under it. Set it to Inactive instead.`
         );
-        if (idx >= 0) {
-          settings.deliverySettings.district_base_rates[idx] = {
-            ...settings.deliverySettings.district_base_rates[idx],
-            name: nextName,
-            bn_name: nextBnName,
-            division: nextDivision,
-            is_inside_dhaka: Boolean(nextInsideDhaka),
-          };
-          settings.deliverySettings.updated_at = nowIso;
+      }
+
+      const nameLower = String(existing.name).trim().toLowerCase();
+      const idLower = String(existing.id).trim().toLowerCase();
+
+      const orderCount = await database
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM orders
+         WHERE LOWER(COALESCE(buyer_district, '')) IN (?, ?)`
+        )
+        .get(nameLower, idLower) as { cnt?: number } | undefined;
+      if (Number(orderCount?.cnt || 0) > 0) {
+        throw new LocationValidationError(
+          409,
+          `Cannot delete district "${existing.name}" because it has ${orderCount?.cnt} order record(s). Set it to Inactive instead.`
+        );
+      }
+
+      const userRows = await database.prepare('SELECT addresses FROM users').all() as Array<{ addresses?: string }>;
+      for (const u of userRows) {
+        const addrs = safeJsonArray(u.addresses);
+        if (
+          addrs.some((a) => {
+            const dVal = String(a?.district || '').trim().toLowerCase();
+            return dVal === nameLower || dVal === idLower;
+          })
+        ) {
+          throw new LocationValidationError(
+            409,
+            `Cannot delete district "${existing.name}" because it is referenced in customer saved addresses. Set it to Inactive instead.`
+          );
+        }
+      }
+
+      if (existing.country_id === 'bd') {
+        const savedState = getSavedDeliveryStateMap();
+        const savedRate = savedState.ratesById.get(idLower);
+        const isInitial = INITIAL_DISTRICTS.some((d) => d.id.toLowerCase() === idLower);
+        if (isInitial || (savedRate && savedRate.is_charge_configured)) {
+          throw new LocationValidationError(
+            409,
+            `Cannot delete district "${existing.name}" because it has an active Delivery Rate configured. Set it to Inactive instead.`
+          );
+        }
+
+        // Clean up any unconfigured placeholder entry in platform_settings.json
+        const settings = readPlatformSettingsRaw();
+        if (settings?.deliverySettings && Array.isArray(settings.deliverySettings.district_base_rates)) {
+          settings.deliverySettings.district_base_rates = settings.deliverySettings.district_base_rates.filter(
+            (r: any) => String(r?.id || '').toLowerCase() !== idLower
+          );
           writePlatformSettingsRaw(settings);
         }
       }
-    }
 
-    const updated = this.listDistrictsAdmin(nextCountryId).find((d) => d.id === id);
-    if (!updated) {
-      throw new LocationValidationError(500, 'District updated but could not be reloaded.');
-    }
-    return updated;
-  },
-
-  deleteDistrict(id: string): { deletedId: string; name: string } {
-    ensureLocationsSeeded();
-    const existing = sqlite.prepare('SELECT * FROM districts WHERE id = ?').get(id) as any;
-    if (!existing) {
-      throw new LocationValidationError(404, 'District not found.');
-    }
-
-    const thanaCount = sqlite
-      .prepare('SELECT COUNT(*) AS cnt FROM thanas WHERE district_id = ?')
-      .get(id) as { cnt?: number } | undefined;
-    if (Number(thanaCount?.cnt || 0) > 0) {
-      throw new LocationValidationError(
-        409,
-        `Cannot delete district "${existing.name}" because ${thanaCount?.cnt} thana(s) exist under it. Set it to Inactive instead.`
-      );
-    }
-
-    const nameLower = String(existing.name).trim().toLowerCase();
-    const idLower = String(existing.id).trim().toLowerCase();
-
-    const orderCount = sqlite
-      .prepare(
-        `SELECT COUNT(*) AS cnt FROM orders
-         WHERE LOWER(COALESCE(buyer_district, '')) IN (?, ?)`
-      )
-      .get(nameLower, idLower) as { cnt?: number } | undefined;
-    if (Number(orderCount?.cnt || 0) > 0) {
-      throw new LocationValidationError(
-        409,
-        `Cannot delete district "${existing.name}" because it has ${orderCount?.cnt} order record(s). Set it to Inactive instead.`
-      );
-    }
-
-    const userRows = sqlite.prepare('SELECT addresses FROM users').all() as Array<{ addresses?: string }>;
-    for (const u of userRows) {
-      const addrs = safeJsonArray(u.addresses);
-      if (
-        addrs.some((a) => {
-          const dVal = String(a?.district || '').trim().toLowerCase();
-          return dVal === nameLower || dVal === idLower;
-        })
-      ) {
-        throw new LocationValidationError(
-          409,
-          `Cannot delete district "${existing.name}" because it is referenced in customer saved addresses. Set it to Inactive instead.`
-        );
-      }
-    }
-
-    if (existing.country_id === 'bd') {
-      const savedState = getSavedDeliveryStateMap();
-      const savedRate = savedState.ratesById.get(idLower);
-      const isInitial = INITIAL_DISTRICTS.some((d) => d.id.toLowerCase() === idLower);
-      if (isInitial || (savedRate && savedRate.is_charge_configured)) {
-        throw new LocationValidationError(
-          409,
-          `Cannot delete district "${existing.name}" because it has an active Delivery Rate configured. Set it to Inactive instead.`
-        );
-      }
-
-      // Clean up any unconfigured placeholder entry in platform_settings.json
-      const settings = readPlatformSettingsRaw();
-      if (settings?.deliverySettings && Array.isArray(settings.deliverySettings.district_base_rates)) {
-        settings.deliverySettings.district_base_rates = settings.deliverySettings.district_base_rates.filter(
-          (r: any) => String(r?.id || '').toLowerCase() !== idLower
-        );
-        writePlatformSettingsRaw(settings);
-      }
-    }
-
-    sqlite.prepare('DELETE FROM districts WHERE id = ?').run(id);
-    return { deletedId: id, name: existing.name };
+      await database.prepare('DELETE FROM districts WHERE id = ?').run(id);
+      return { deletedId: id, name: existing.name };
+    });
   },
 
   // =========================================================================
   // THANA CRUD
   // =========================================================================
-  listThanasAdmin(districtId?: string, countryId?: string): LocationThana[] {
-    ensureLocationsSeeded();
+  async listThanasAdmin(districtId?: string, countryId?: string): Promise<LocationThana[]> {
+    await ensureLocationsSeeded();
     const clauses: string[] = [];
     const params: any[] = [];
     if (districtId) {
@@ -984,7 +988,7 @@ export const locationService = {
       params.push(countryId);
     }
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-    const rows = sqlite
+    const rows = await database
       .prepare(
         `SELECT t.*, d.name AS district_name, d.country_id AS country_id, c.name AS country_name
          FROM thanas t
@@ -997,176 +1001,182 @@ export const locationService = {
     return rows.map(mapThanaRow);
   },
 
-  createThana(input: { district_id: string; name: string; is_active?: boolean }): LocationThana {
-    ensureLocationsSeeded();
-    const districtId = String(input.district_id || '').trim();
-    const name = String(input.name || '').trim();
-    const isActive = input.is_active === false ? 0 : 1;
+  async createThana(input: { district_id: string; name: string; is_active?: boolean }): Promise<LocationThana> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const districtId = String(input.district_id || '').trim();
+      const name = String(input.name || '').trim();
+      const isActive = input.is_active === false ? 0 : 1;
 
-    if (!districtId) {
-      throw new LocationValidationError(400, 'Please select a District first.');
-    }
-    const district = sqlite
-      .prepare(
-        `SELECT d.*, c.name AS country_name
+      if (!districtId) {
+        throw new LocationValidationError(400, 'Please select a District first.');
+      }
+      const district = await database
+        .prepare(
+          `SELECT d.*, c.name AS country_name
          FROM districts d
          JOIN countries c ON c.id = d.country_id
          WHERE d.id = ?`
-      )
-      .get(districtId) as any;
-    if (!district) {
-      throw new LocationValidationError(404, 'Selected District does not exist.');
-    }
-    if (name.length < 2 || name.length > 80) {
-      throw new LocationValidationError(400, 'Thana name must be between 2 and 80 characters.');
-    }
+        )
+        .get(districtId) as any;
+      if (!district) {
+        throw new LocationValidationError(404, 'Selected District does not exist.');
+      }
+      if (name.length < 2 || name.length > 80) {
+        throw new LocationValidationError(400, 'Thana name must be between 2 and 80 characters.');
+      }
 
-    const dup = sqlite
-      .prepare('SELECT id FROM thanas WHERE district_id = ? AND LOWER(name) = LOWER(?)')
-      .get(districtId, name);
-    if (dup) {
-      throw new LocationValidationError(
-        409,
-        `Thana "${name}" already exists in ${district.name}. Duplicate thanas within the same district are not allowed.`
-      );
-    }
+      const dup = await database
+        .prepare('SELECT id FROM thanas WHERE district_id = ? AND LOWER(name) = LOWER(?)')
+        .get(districtId, name);
+      if (dup) {
+        throw new LocationValidationError(
+          409,
+          `Thana "${name}" already exists in ${district.name}. Duplicate thanas within the same district are not allowed.`
+        );
+      }
 
-    const baseSlug = slugifyKey(name) || crypto.randomBytes(4).toString('hex');
-    const candidateId = `thana_${districtId}_${baseSlug}`;
-    const clash = sqlite.prepare('SELECT id FROM thanas WHERE id = ?').get(candidateId);
-    const id = clash ? `${candidateId}_${crypto.randomBytes(3).toString('hex')}` : candidateId;
-    const nowIso = new Date().toISOString();
+      const baseSlug = slugifyKey(name) || crypto.randomBytes(4).toString('hex');
+      const candidateId = `thana_${districtId}_${baseSlug}`;
+      const clash = await database.prepare('SELECT id FROM thanas WHERE id = ?').get(candidateId);
+      const id = clash ? `${candidateId}_${crypto.randomBytes(3).toString('hex')}` : candidateId;
+      const nowIso = new Date().toISOString();
 
-    sqlite
-      .prepare(
-        `INSERT INTO thanas (id, district_id, name, is_active, created_at, updated_at)
+      await database
+        .prepare(
+          `INSERT INTO thanas (id, district_id, name, is_active, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)`
-      )
-      .run(id, districtId, name, isActive, nowIso, nowIso);
+        )
+        .run(id, districtId, name, isActive, nowIso, nowIso);
 
-    const created = this.listThanasAdmin(districtId).find((t) => t.id === id);
-    if (!created) {
-      throw new LocationValidationError(500, 'Thana created but could not be reloaded.');
-    }
-    return created;
+      const created = (await this.listThanasAdmin(districtId)).find((t) => t.id === id);
+      if (!created) {
+        throw new LocationValidationError(500, 'Thana created but could not be reloaded.');
+      }
+      return created;
+    });
   },
 
-  updateThana(
+  async updateThana(
     id: string,
     input: { district_id?: string; name?: string; is_active?: boolean }
-  ): LocationThana {
-    ensureLocationsSeeded();
-    const existing = sqlite.prepare('SELECT * FROM thanas WHERE id = ?').get(id) as any;
-    if (!existing) {
-      throw new LocationValidationError(404, 'Thana not found.');
-    }
+  ): Promise<LocationThana> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const existing = await database.prepare('SELECT * FROM thanas WHERE id = ?').get(id) as any;
+      if (!existing) {
+        throw new LocationValidationError(404, 'Thana not found.');
+      }
 
-    const nextDistrictId =
-      input.district_id !== undefined ? String(input.district_id).trim() : String(existing.district_id);
-    const district = sqlite.prepare('SELECT * FROM districts WHERE id = ?').get(nextDistrictId) as any;
-    if (!district) {
-      throw new LocationValidationError(404, 'Target District not found.');
-    }
+      const nextDistrictId =
+        input.district_id !== undefined ? String(input.district_id).trim() : String(existing.district_id);
+      const district = await database.prepare('SELECT * FROM districts WHERE id = ?').get(nextDistrictId) as any;
+      if (!district) {
+        throw new LocationValidationError(404, 'Target District not found.');
+      }
 
-    const nextName = input.name !== undefined ? String(input.name || '').trim() : String(existing.name);
-    const nextActive =
-      input.is_active !== undefined ? (input.is_active ? 1 : 0) : Number(existing.is_active);
+      const nextName = input.name !== undefined ? String(input.name || '').trim() : String(existing.name);
+      const nextActive =
+        input.is_active !== undefined ? (input.is_active ? 1 : 0) : Number(existing.is_active);
 
-    if (nextName.length < 2 || nextName.length > 80) {
-      throw new LocationValidationError(400, 'Thana name must be between 2 and 80 characters.');
-    }
+      if (nextName.length < 2 || nextName.length > 80) {
+        throw new LocationValidationError(400, 'Thana name must be between 2 and 80 characters.');
+      }
 
-    const dup = sqlite
-      .prepare('SELECT id FROM thanas WHERE district_id = ? AND LOWER(name) = LOWER(?) AND id != ?')
-      .get(nextDistrictId, nextName, id);
-    if (dup) {
-      throw new LocationValidationError(
-        409,
-        `Thana "${nextName}" already exists in ${district.name}.`
-      );
-    }
+      const dup = await database
+        .prepare('SELECT id FROM thanas WHERE district_id = ? AND LOWER(name) = LOWER(?) AND id != ?')
+        .get(nextDistrictId, nextName, id);
+      if (dup) {
+        throw new LocationValidationError(
+          409,
+          `Thana "${nextName}" already exists in ${district.name}.`
+        );
+      }
 
-    const nowIso = new Date().toISOString();
-    sqlite
-      .prepare(`UPDATE thanas SET district_id = ?, name = ?, is_active = ?, updated_at = ? WHERE id = ?`)
-      .run(nextDistrictId, nextName, nextActive, nowIso, id);
+      const nowIso = new Date().toISOString();
+      await database
+        .prepare(`UPDATE thanas SET district_id = ?, name = ?, is_active = ?, updated_at = ? WHERE id = ?`)
+        .run(nextDistrictId, nextName, nextActive, nowIso, id);
 
-    const updated = this.listThanasAdmin(nextDistrictId).find((t) => t.id === id);
-    if (!updated) {
-      throw new LocationValidationError(500, 'Thana updated but could not be reloaded.');
-    }
-    return updated;
+      const updated = (await this.listThanasAdmin(nextDistrictId)).find((t) => t.id === id);
+      if (!updated) {
+        throw new LocationValidationError(500, 'Thana updated but could not be reloaded.');
+      }
+      return updated;
+    });
   },
 
-  deleteThana(id: string): { deletedId: string; name: string } {
-    ensureLocationsSeeded();
-    const existing = sqlite
-      .prepare(
-        `SELECT t.*, d.name AS district_name
+  async deleteThana(id: string): Promise<{ deletedId: string; name: string }> {
+    return database.transaction(async () => {
+      await ensureLocationsSeeded();
+      const existing = await database
+        .prepare(
+          `SELECT t.*, d.name AS district_name
          FROM thanas t
          JOIN districts d ON d.id = t.district_id
          WHERE t.id = ?`
-      )
-      .get(id) as any;
-    if (!existing) {
-      throw new LocationValidationError(404, 'Thana not found.');
-    }
-
-    const thanaLower = String(existing.name).trim().toLowerCase();
-    const distLower = String(existing.district_name || '').trim().toLowerCase();
-
-    const orderRows = sqlite
-      .prepare('SELECT buyer_district, buyer_thana, shipping_address FROM orders')
-      .all() as Array<{ buyer_district?: string; buyer_thana?: string; shipping_address?: string }>;
-    for (const o of orderRows) {
-      const oDist = String(o.buyer_district || '').trim().toLowerCase();
-      const oThana = String(o.buyer_thana || '').trim().toLowerCase();
-      if (oThana && oThana === thanaLower && (!oDist || oDist === distLower)) {
-        throw new LocationValidationError(
-          409,
-          `Cannot delete thana "${existing.name}" because it is referenced in existing orders. Set it to Inactive instead.`
-        );
-      }
-      if (
-        oDist === distLower &&
-        o.shipping_address &&
-        String(o.shipping_address).toLowerCase().includes(`, ${thanaLower},`)
-      ) {
-        throw new LocationValidationError(
-          409,
-          `Cannot delete thana "${existing.name}" because it is referenced in existing order shipping addresses. Set it to Inactive instead.`
-        );
-      }
-    }
-
-    const userRows = sqlite.prepare('SELECT addresses FROM users').all() as Array<{ addresses?: string }>;
-    for (const u of userRows) {
-      const addrs = safeJsonArray(u.addresses);
-      if (
-        addrs.some(
-          (a) =>
-            String(a?.thana || '').trim().toLowerCase() === thanaLower &&
-            (!a?.district || String(a.district).trim().toLowerCase() === distLower)
         )
-      ) {
-        throw new LocationValidationError(
-          409,
-          `Cannot delete thana "${existing.name}" because it is used in customer saved addresses. Set it to Inactive instead.`
-        );
+        .get(id) as any;
+      if (!existing) {
+        throw new LocationValidationError(404, 'Thana not found.');
       }
-    }
 
-    sqlite.prepare('DELETE FROM thanas WHERE id = ?').run(id);
-    return { deletedId: id, name: existing.name };
+      const thanaLower = String(existing.name).trim().toLowerCase();
+      const distLower = String(existing.district_name || '').trim().toLowerCase();
+
+      const orderRows = await database
+        .prepare('SELECT buyer_district, buyer_thana, shipping_address FROM orders')
+        .all() as Array<{ buyer_district?: string; buyer_thana?: string; shipping_address?: string }>;
+      for (const o of orderRows) {
+        const oDist = String(o.buyer_district || '').trim().toLowerCase();
+        const oThana = String(o.buyer_thana || '').trim().toLowerCase();
+        if (oThana && oThana === thanaLower && (!oDist || oDist === distLower)) {
+          throw new LocationValidationError(
+            409,
+            `Cannot delete thana "${existing.name}" because it is referenced in existing orders. Set it to Inactive instead.`
+          );
+        }
+        if (
+          oDist === distLower &&
+          o.shipping_address &&
+          String(o.shipping_address).toLowerCase().includes(`, ${thanaLower},`)
+        ) {
+          throw new LocationValidationError(
+            409,
+            `Cannot delete thana "${existing.name}" because it is referenced in existing order shipping addresses. Set it to Inactive instead.`
+          );
+        }
+      }
+
+      const userRows = await database.prepare('SELECT addresses FROM users').all() as Array<{ addresses?: string }>;
+      for (const u of userRows) {
+        const addrs = safeJsonArray(u.addresses);
+        if (
+          addrs.some(
+            (a) =>
+              String(a?.thana || '').trim().toLowerCase() === thanaLower &&
+              (!a?.district || String(a.district).trim().toLowerCase() === distLower)
+          )
+        ) {
+          throw new LocationValidationError(
+            409,
+            `Cannot delete thana "${existing.name}" because it is used in customer saved addresses. Set it to Inactive instead.`
+          );
+        }
+      }
+
+      await database.prepare('DELETE FROM thanas WHERE id = ?').run(id);
+      return { deletedId: id, name: existing.name };
+    });
   },
 
   // =========================================================================
   // DISPLAY SETTINGS CRUD
   // =========================================================================
-  getDisplaySettings(): LocationDisplaySettingRow[] {
-    ensureLocationsSeeded();
+  async getDisplaySettings(): Promise<LocationDisplaySettingRow[]> {
+    await ensureLocationsSeeded();
     const orderKeys = DEFAULT_LOCATION_DISPLAY_SETTINGS.map((d) => d.page_key);
-    const rows = sqlite.prepare('SELECT * FROM location_display_settings').all() as any[];
+    const rows = await database.prepare('SELECT * FROM location_display_settings').all() as any[];
     const byKey = new Map(rows.map((r) => [String(r.page_key), r]));
 
     return orderKeys.map((pk) => {
@@ -1189,8 +1199,8 @@ export const locationService = {
     });
   },
 
-  getDisplaySettingsMap(): Record<LocationPageKey, LocationDisplaySettingRow> {
-    const list = this.getDisplaySettings();
+  async getDisplaySettingsMap(): Promise<Record<LocationPageKey, LocationDisplaySettingRow>> {
+    const list = await this.getDisplaySettings();
     const map: any = {};
     for (const item of list) {
       map[item.page_key] = item;
@@ -1198,21 +1208,21 @@ export const locationService = {
     return map;
   },
 
-  updateDisplaySettings(
+  async updateDisplaySettings(
     settingsList: Array<{
       page_key: string;
       show_country?: boolean;
       show_district?: boolean;
       show_thana?: boolean;
     }>
-  ): LocationDisplaySettingRow[] {
-    ensureLocationsSeeded();
+  ): Promise<LocationDisplaySettingRow[]> {
+    await ensureLocationsSeeded();
     if (!Array.isArray(settingsList)) {
       throw new LocationValidationError(400, 'settings array is required.');
     }
 
     const nowIso = new Date().toISOString();
-    const upsert = sqlite.prepare(
+    const upsert = database.prepare(
       `INSERT INTO location_display_settings (page_key, label, show_country, show_district, show_thana, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(page_key) DO UPDATE SET
@@ -1231,29 +1241,29 @@ export const locationService = {
       const showCountry = pk === 'checkout' ? 0 : item.show_country ? 1 : 0;
       const showDistrict = item.show_district ? 1 : 0;
       const showThana = item.show_thana ? 1 : 0;
-      upsert.run(pk, def.label, showCountry, showDistrict, showThana, nowIso);
+      await upsert.run(pk, def.label, showCountry, showDistrict, showThana, nowIso);
     }
 
-    return this.getDisplaySettings();
+    return await this.getDisplaySettings();
   },
 
   // =========================================================================
   // PUBLIC STOREFRONT & FORM PAYLOAD
   // =========================================================================
-  getPublicLocationsPayload() {
-    ensureLocationsSeeded();
-    const activeCountries = sqlite
+  async getPublicLocationsPayload() {
+    await ensureLocationsSeeded();
+    const activeCountries = (await database
       .prepare(
         `SELECT * FROM countries WHERE is_active = 1
          ORDER BY CASE WHEN LOWER(code) = 'bd' THEN 0 ELSE 1 END, name ASC`
       )
-      .all()
+      .all())
       .map(mapCountryRow);
 
     const activeCountryIds = new Set(activeCountries.map((c) => c.id));
     const countryById = new Map(activeCountries.map((c) => [c.id, c]));
 
-    const activeDistrictRows = sqlite
+    const activeDistrictRows = (await database
       .prepare(
         `SELECT d.*, c.name AS country_name, c.code AS country_code
          FROM districts d
@@ -1261,12 +1271,12 @@ export const locationService = {
          WHERE d.is_active = 1 AND c.is_active = 1
          ORDER BY CASE WHEN d.country_id = 'bd' THEN 0 ELSE 1 END, d.name ASC`
       )
-      .all()
+      .all())
       .filter((r: any) => activeCountryIds.has(String(r.country_id)))
       .map(mapDistrictRow);
 
     const activeDistrictIds = new Set(activeDistrictRows.map((d) => d.id));
-    const activeThanaRows = sqlite
+    const activeThanaRows = (await database
       .prepare(
         `SELECT t.*, d.name AS district_name, d.country_id AS country_id
          FROM thanas t
@@ -1275,7 +1285,7 @@ export const locationService = {
          WHERE t.is_active = 1 AND d.is_active = 1 AND c.is_active = 1
          ORDER BY t.name ASC`
       )
-      .all()
+      .all())
       .filter((r: any) => activeDistrictIds.has(String(r.district_id)))
       .map(mapThanaRow);
 
@@ -1307,8 +1317,8 @@ export const locationService = {
       }
     }
 
-    const displaySettingsList = this.getDisplaySettings();
-    const displaySettings = this.getDisplaySettingsMap();
+    const displaySettingsList = await this.getDisplaySettings();
+    const displaySettings = await this.getDisplaySettingsMap();
 
     return {
       countries: activeCountries,
@@ -1326,24 +1336,24 @@ export const locationService = {
   // =========================================================================
   // DELIVERY SETTINGS AUTO-SYNC (BANGLADESH DISTRICTS ONLY)
   // =========================================================================
-  getSyncedDeliverySettings(options?: {
+  async getSyncedDeliverySettings(options?: {
     configuredOnly?: boolean;
     includeInactive?: boolean;
-  }): DeliverySettingsConfig & {
+  }): Promise<DeliverySettingsConfig & {
     all_bd_districts: SyncedDistrictDeliveryRate[];
     active_thanas_by_district: Record<string, string[]>;
     bd_country_active: boolean;
-  } {
-    ensureLocationsSeeded();
+  }> {
+    await ensureLocationsSeeded();
     const configuredOnly = Boolean(options?.configuredOnly);
     const includeInactive = Boolean(options?.includeInactive);
 
-    const bdCountry = sqlite
+    const bdCountry = await database
       .prepare("SELECT * FROM countries WHERE id = 'bd' OR UPPER(code) = 'BD' LIMIT 1")
       .get() as any;
     const bdCountryActive = bdCountry ? Boolean(bdCountry.is_active) : true;
 
-    const bdDistricts = sqlite
+    const bdDistricts = await database
       .prepare(
         `SELECT d.*
          FROM districts d
@@ -1353,7 +1363,7 @@ export const locationService = {
       )
       .all() as any[];
 
-    const activeThanas = sqlite
+    const activeThanas = await database
       .prepare(
         `SELECT t.name, t.district_id, d.name AS district_name
          FROM thanas t
@@ -1430,7 +1440,7 @@ export const locationService = {
     };
   },
 
-  saveSyncedDeliverySettings(input: {
+  async saveSyncedDeliverySettings(input: {
     global_extra_per_kg: number;
     district_base_rates?: Array<{
       id?: string;
@@ -1438,14 +1448,14 @@ export const locationService = {
       base_charge?: number | null;
       is_charge_configured?: boolean;
     }>;
-  }): DeliverySettingsConfig & { all_bd_districts: SyncedDistrictDeliveryRate[] } {
-    ensureLocationsSeeded();
+  }): Promise<DeliverySettingsConfig & { all_bd_districts: SyncedDistrictDeliveryRate[] }> {
+    await ensureLocationsSeeded();
     const rawExtra = Number(input?.global_extra_per_kg ?? 30);
     if (!Number.isFinite(rawExtra) || rawExtra < 0) {
       throw new LocationValidationError(400, 'global_extra_per_kg must be a non-negative number.');
     }
 
-    const currentSynced = this.getSyncedDeliverySettings({
+    const currentSynced = await this.getSyncedDeliverySettings({
       configuredOnly: false,
       includeInactive: true,
     });
@@ -1517,15 +1527,15 @@ export const locationService = {
     };
   },
 
-  validateCheckoutLocation(input: {
+  async validateCheckoutLocation(input: {
     districtInput?: string;
     thanaInput?: string;
   }):
-    | { valid: true; district: SyncedDistrictDeliveryRate; thanaName?: string }
-    | { valid: false; error: string } {
-    ensureLocationsSeeded();
+    Promise<| { valid: true; district: SyncedDistrictDeliveryRate; thanaName?: string }
+    | { valid: false; error: string }> {
+    await ensureLocationsSeeded();
     const districtQuery = String(input.districtInput || 'Dhaka').trim().toLowerCase();
-    const synced = this.getSyncedDeliverySettings({
+    const synced = await this.getSyncedDeliverySettings({
       configuredOnly: false,
       includeInactive: true,
     });
@@ -1565,7 +1575,7 @@ export const locationService = {
 
     const rawThana = String(input.thanaInput || '').trim();
     if (rawThana) {
-      const dbThanaRow = sqlite
+      const dbThanaRow = await database
         .prepare(
           `SELECT id, name, is_active FROM thanas
            WHERE LOWER(district_id) = LOWER(?) AND LOWER(name) = LOWER(?)

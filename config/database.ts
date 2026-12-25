@@ -36,6 +36,8 @@ export interface NetworkConnectionConfig {
   password: string;
   /** Require TLS (DB_SSL=true). */
   ssl: boolean;
+  /** Check the server certificate. Only DB_SSL_VERIFY=false turns this off. */
+  sslVerify: boolean;
 }
 
 export type ConnectionConfig = SqliteConnectionConfig | NetworkConnectionConfig;
@@ -142,6 +144,7 @@ function buildNetworkConnection(
     username: env.DB_USERNAME?.trim() || fromUrl?.username || (driver === 'mysql' ? 'root' : 'postgres'),
     password: env.DB_PASSWORD ?? fromUrl?.password ?? '',
     ssl: readBool(env.DB_SSL),
+    sslVerify: env.DB_SSL_VERIFY?.trim().toLowerCase() !== 'false',
   };
 }
 

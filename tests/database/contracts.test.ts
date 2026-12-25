@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { resolveConnection } from '../../database/connection';
+import { createTestDatabase } from '../../database/testDatabase';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, like, lte, not, or, sum } from 'drizzle-orm';
 
 type Runtime = { db: any; accounts: any; transfers: any; close: () => Promise<void> };
 
 async function connect(): Promise<Runtime> {
   const loadDriver = (specifier: string) => import(specifier);
-  const driver = process.env.DB_CONNECTION ?? 'sqlite';
+  const configured = resolveConnection();
+  const { driver } = configured;
 
   if (driver === 'sqlite') {
     const [{ createClient }, { drizzle }, core] = await Promise.all([
@@ -13,7 +16,7 @@ async function connect(): Promise<Runtime> {
       import('drizzle-orm/libsql'),
       import('drizzle-orm/sqlite-core'),
     ]);
-    const client = createClient({ url: process.env.DB_URL ?? 'file:/tmp/armarket-contract.db' });
+    const client = createClient({ url: ':memory:' });
     await client.execute('PRAGMA foreign_keys = ON');
     const accounts = core.sqliteTable('contract_accounts', {
       id: core.integer('id').primaryKey({ autoIncrement: true }),
@@ -34,15 +37,14 @@ async function connect(): Promise<Runtime> {
     return { db: drizzle(client, { schema: { accounts, transfers } }), accounts, transfers, close: async () => client.close() };
   }
 
-  if (driver === 'pgsql') {
+  if (configured.driver === 'pgsql') {
     const [{ Pool }, { drizzle }, core] = await Promise.all([
       loadDriver('pg'),
       import('drizzle-orm/node-postgres'),
       import('drizzle-orm/pg-core'),
     ]);
-    const pool = new Pool({
-      connectionString: process.env.DB_URL ?? 'postgres://armarket:armarket_test@127.0.0.1:5432/armarket',
-    });
+    const { host, port, username: user, password, database } = await createTestDatabase(configured);
+    const pool = new Pool({ host, port, user, password, database });
     const accounts = core.pgTable('contract_accounts', {
       id: core.serial('id').primaryKey(),
       email: core.varchar('email', { length: 255 }).notNull().unique(),
@@ -62,25 +64,14 @@ async function connect(): Promise<Runtime> {
     return { db: drizzle(pool, { schema: { accounts, transfers } }), accounts, transfers, close: async () => { await pool.end(); } };
   }
 
-  if (driver === 'mysql') {
+  if (configured.driver === 'mysql') {
     const [{ createPool }, { drizzle }, core] = await Promise.all([
       loadDriver('mysql2/promise'),
       import('drizzle-orm/mysql2'),
       import('drizzle-orm/mysql-core'),
     ]);
-    const pool = createPool({
-      host: process.env.DB_HOST ?? '127.0.0.1',
-      port: Number(process.env.DB_PORT ?? 3306),
-      user: process.env.DB_USERNAME ?? 'armarket',
-      password: process.env.DB_PASSWORD ?? 'armarket_test',
-      database: process.env.DB_DATABASE ?? 'armarket',
-      connectionLimit: 5,
-      // The CI MySQL container uses caching_sha2_password without TLS.
-      // This is restricted to the disposable local test server; production
-      // connection security is configured by the application DatabaseManager.
-      allowPublicKeyRetrieval: true,
-      ssl: { rejectUnauthorized: false },
-    });
+    const { host, port, username: user, password, database } = await createTestDatabase(configured);
+    const pool = createPool({ host, port, user, password, database, connectionLimit: 5, ssl: { rejectUnauthorized: false } });
     const accounts = core.mysqlTable('contract_accounts', {
       id: core.int('id').autoincrement().primaryKey(),
       email: core.varchar('email', { length: 255 }).notNull().unique(),
@@ -103,7 +94,7 @@ async function connect(): Promise<Runtime> {
   throw new Error(`Unsupported DB_CONNECTION for contract tests: ${driver}`);
 }
 
-describe(`Drizzle database contract: ${process.env.DB_CONNECTION ?? 'sqlite'}`, () => {
+describe(`Drizzle database contract: ${resolveConnection().driver}`, () => {
   let runtime: Runtime;
   let db: any;
   let accounts: any;

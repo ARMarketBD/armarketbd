@@ -76,7 +76,7 @@ async function handleImageDelivery(req: Request, res: Response, next: NextFuncti
     return;
   }
 
-  let asset = resolveImageAssetForRequestUrl(publicUrl);
+  let asset = await resolveImageAssetForRequestUrl(publicUrl);
   if (!asset) {
     next();
     return;

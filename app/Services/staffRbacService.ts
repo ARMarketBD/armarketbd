@@ -1,10 +1,11 @@
+import { mapAsync } from '../Support/asyncCollections';
 import fs from 'fs';
 import path from 'path';
 import { UPLOADS_DIR } from '../../config/paths';
 import crypto from 'crypto';
 import sharp from 'sharp';
 import bcrypt from 'bcryptjs';
-import { sqlite } from '../../database/drizzle';
+import { database } from '../../database/drizzle';
 import { db, User } from '../Repositories/db';
 import {
   ALL_GRANULAR_PERMISSION_KEYS,
@@ -175,7 +176,7 @@ export function assertTargetNotProtectedSuperAdmin(target: User | null | undefin
   }
 }
 
-export function recordEmployeeAuditLog(params: {
+export async function recordEmployeeAuditLog(params: {
   actor?: User | null;
   targetUserId?: string | null;
   targetEmployeeId?: string | null;
@@ -185,13 +186,13 @@ export function recordEmployeeAuditLog(params: {
   newValue?: unknown;
   reason?: string | null;
   ipAddress?: string | null;
-}): EmployeeAuditLogRecord {
+}): Promise<EmployeeAuditLogRecord> {
   const id = `aud_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const createdAt = new Date().toISOString();
   const prevJson = params.previousValue !== undefined ? JSON.stringify(params.previousValue) : null;
   const nextJson = params.newValue !== undefined ? JSON.stringify(params.newValue) : null;
 
-  sqlite
+  await database
     .prepare(
       `INSERT INTO employee_audit_logs (
         id, actor_id, actor_name, actor_email, target_user_id, target_employee_id,
@@ -231,13 +232,13 @@ export function recordEmployeeAuditLog(params: {
   };
 }
 
-export function listEmployeeAuditLogs(filters?: {
+export async function listEmployeeAuditLogs(filters?: {
   targetUserId?: string;
   actionType?: string;
   limit?: number;
-}): EmployeeAuditLogRecord[] {
+}): Promise<EmployeeAuditLogRecord[]> {
   const limit = Math.min(250, Math.max(1, Number(filters?.limit || 100)));
-  const rows = sqlite
+  const rows = await database
     .prepare('SELECT * FROM employee_audit_logs ORDER BY created_at DESC LIMIT ?')
     .all(limit) as any[];
 
@@ -264,19 +265,18 @@ export function listEmployeeAuditLogs(filters?: {
     }));
 }
 
-export function generateNextEmployeeId(): string {
+export async function generateNextEmployeeId(): Promise<string> {
   const nowIso = new Date().toISOString();
-  sqlite.exec('BEGIN IMMEDIATE');
-  try {
-    sqlite
+  return await database.transaction(async () => {
+    await database
       .prepare("INSERT OR IGNORE INTO employee_id_sequence (id, last_seq, updated_at) VALUES ('employee', 0, ?)")
       .run(nowIso);
-    const seqRow = sqlite
+    const seqRow = await database
       .prepare("SELECT last_seq FROM employee_id_sequence WHERE id = 'employee'")
       .get() as { last_seq?: number } | undefined;
 
     // Also inspect existing employee_profiles/users so counter never collides with seeded entries
-    const existingProfiles = sqlite
+    const existingProfiles = await database
       .prepare('SELECT employee_id FROM employee_profiles')
       .all() as Array<{ employee_id?: string }>;
     let maxExisting = Number(seqRow?.last_seq || 0);
@@ -291,24 +291,18 @@ export function generateNextEmployeeId(): string {
     }
 
     const nextSeq = maxExisting + 1;
-    sqlite
+    await database
       .prepare("UPDATE employee_id_sequence SET last_seq = ?, updated_at = ? WHERE id = 'employee'")
       .run(nextSeq, nowIso);
-    sqlite.exec('COMMIT');
     return `AR-EMP-${String(nextSeq).padStart(4, '0')}`;
-  } catch (err) {
-    try {
-      sqlite.exec('ROLLBACK');
-    } catch {}
-    throw err;
-  }
+  });
 }
 
-export function getRoleById(roleId: string | null | undefined): RbacRoleRecord | null {
+export async function getRoleById(roleId: string | null | undefined): Promise<RbacRoleRecord | null> {
   if (!roleId) return null;
-  const row = sqlite.prepare('SELECT * FROM rbac_roles WHERE id = ?').get(roleId) as any;
+  const row = await database.prepare('SELECT * FROM rbac_roles WHERE id = ?').get(roleId) as any;
   if (!row) return null;
-  const countRow = sqlite
+  const countRow = await database
     .prepare('SELECT COUNT(*) AS cnt FROM employee_profiles WHERE role_id = ?')
     .get(row.id) as { cnt?: number } | undefined;
   return {
@@ -325,13 +319,13 @@ export function getRoleById(roleId: string | null | undefined): RbacRoleRecord |
   };
 }
 
-export function listRbacRoles(): RbacRoleRecord[] {
-  const rows = sqlite
+export async function listRbacRoles(): Promise<RbacRoleRecord[]> {
+  const rows = await database
     .prepare('SELECT * FROM rbac_roles WHERE id != ? ORDER BY is_system_protected DESC, created_at ASC')
     .all('role_super_admin') as any[];
 
   const profileCounts = new Map<string, number>();
-  const countRows = sqlite
+  const countRows = await database
     .prepare('SELECT role_id, COUNT(*) AS cnt FROM employee_profiles WHERE role_id IS NOT NULL GROUP BY role_id')
     .all() as Array<{ role_id: string; cnt: number }>;
   for (const r of countRows) {
@@ -352,205 +346,215 @@ export function listRbacRoles(): RbacRoleRecord[] {
   }));
 }
 
-export function syncEmployeesForRole(roleId: string): void {
-  const role = getRoleById(roleId);
-  if (!role) return;
-  const affectedUsers = db
-    .getAllUsersSnapshot()
-    .filter((u) => u.role === 'admin' && u.admin_type === 'employee' && u.role_id === roleId);
+export async function syncEmployeesForRole(roleId: string): Promise<void> {
+  return database.transaction(async () => {
+    const role = await getRoleById(roleId);
+    if (!role) return;
+    const affectedUsers = db
+      .getAllUsersSnapshot()
+      .filter((u) => u.role === 'admin' && u.admin_type === 'employee' && u.role_id === roleId);
 
-  for (const emp of affectedUsers) {
-    const effective = resolveEffectivePermissions({
-      ...emp,
-      role_permissions: role.permissions,
-    });
-    db.updateUser(emp.id, { permissions: effective });
-  }
+    for (const emp of affectedUsers) {
+      const effective = resolveEffectivePermissions({
+        ...emp,
+        role_permissions: role.permissions,
+      });
+      await db.updateUser(emp.id, { permissions: effective });
+    }
+  });
 }
 
-export function createRbacRole(params: {
+export async function createRbacRole(params: {
   name: string;
   description?: string;
   permissions: unknown;
   actor: User;
   ipAddress?: string;
-}): RbacRoleRecord {
-  const name = String(params.name || '').replace(/[<>]/g, '').trim().slice(0, 80);
-  if (!name || name.length < 2) {
-    throw new StaffRbacError('Role name must be at least 2 characters.', 400, 'INVALID_ROLE_NAME');
-  }
-  const existing = sqlite
-    .prepare('SELECT id FROM rbac_roles WHERE LOWER(name) = LOWER(?)')
-    .get(name);
-  if (existing) {
-    throw new StaffRbacError(`A role named "${name}" already exists.`, 409, 'DUPLICATE_ROLE_NAME');
-  }
+}): Promise<RbacRoleRecord> {
+  return database.transaction(async () => {
+    const name = String(params.name || '').replace(/[<>]/g, '').trim().slice(0, 80);
+    if (!name || name.length < 2) {
+      throw new StaffRbacError('Role name must be at least 2 characters.', 400, 'INVALID_ROLE_NAME');
+    }
+    const existing = await database
+      .prepare('SELECT id FROM rbac_roles WHERE LOWER(name) = LOWER(?)')
+      .get(name);
+    if (existing) {
+      throw new StaffRbacError(`A role named "${name}" already exists.`, 409, 'DUPLICATE_ROLE_NAME');
+    }
 
-  const permissions = sanitizePermissionsList(params.permissions);
-  const description = String(params.description || '').replace(/[<>]/g, '').trim().slice(0, 300);
-  const id = `role_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-  const nowIso = new Date().toISOString();
+    const permissions = sanitizePermissionsList(params.permissions);
+    const description = String(params.description || '').replace(/[<>]/g, '').trim().slice(0, 300);
+    const id = `role_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const nowIso = new Date().toISOString();
 
-  sqlite
-    .prepare(
-      `INSERT INTO rbac_roles (
+    await database
+      .prepare(
+        `INSERT INTO rbac_roles (
         id, name, description, is_system_protected, is_template, permissions_json, created_by, created_at, updated_at
       ) VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?)`
-    )
-    .run(id, name, description, JSON.stringify(permissions), params.actor.id, nowIso, nowIso);
+      )
+      .run(id, name, description, JSON.stringify(permissions), params.actor.id, nowIso, nowIso);
 
-  const created = getRoleById(id)!;
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetName: created.name,
-    actionType: 'role_created',
-    newValue: { id: created.id, name: created.name, permissions_count: permissions.length },
-    ipAddress: params.ipAddress,
+    const created = (await getRoleById(id))!;
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetName: created.name,
+      actionType: 'role_created',
+      newValue: { id: created.id, name: created.name, permissions_count: permissions.length },
+      ipAddress: params.ipAddress,
+    });
+    return created;
   });
-  return created;
 }
 
-export function updateRbacRole(params: {
+export async function updateRbacRole(params: {
   roleId: string;
   name?: string;
   description?: string;
   permissions?: unknown;
   actor: User;
   ipAddress?: string;
-}): RbacRoleRecord {
-  const existing = getRoleById(params.roleId);
-  if (!existing) {
-    throw new StaffRbacError('Role not found.', 404, 'ROLE_NOT_FOUND');
-  }
-  if (existing.is_system_protected || existing.id === 'role_super_admin') {
-    throw new StaffRbacError('Super Admin system role cannot be modified.', 403, 'ROLE_PROTECTED');
-  }
+}): Promise<RbacRoleRecord> {
+  return database.transaction(async () => {
+    const existing = await getRoleById(params.roleId);
+    if (!existing) {
+      throw new StaffRbacError('Role not found.', 404, 'ROLE_NOT_FOUND');
+    }
+    if (existing.is_system_protected || existing.id === 'role_super_admin') {
+      throw new StaffRbacError('Super Admin system role cannot be modified.', 403, 'ROLE_PROTECTED');
+    }
 
-  const nextName =
-    params.name !== undefined
-      ? String(params.name).replace(/[<>]/g, '').trim().slice(0, 80)
-      : existing.name;
-  if (!nextName || nextName.length < 2) {
-    throw new StaffRbacError('Role name must be at least 2 characters.', 400, 'INVALID_ROLE_NAME');
-  }
-  const conflict = sqlite
-    .prepare('SELECT id FROM rbac_roles WHERE LOWER(name) = LOWER(?) AND id != ?')
-    .get(nextName, existing.id);
-  if (conflict) {
-    throw new StaffRbacError(`A role named "${nextName}" already exists.`, 409, 'DUPLICATE_ROLE_NAME');
-  }
+    const nextName =
+      params.name !== undefined
+        ? String(params.name).replace(/[<>]/g, '').trim().slice(0, 80)
+        : existing.name;
+    if (!nextName || nextName.length < 2) {
+      throw new StaffRbacError('Role name must be at least 2 characters.', 400, 'INVALID_ROLE_NAME');
+    }
+    const conflict = await database
+      .prepare('SELECT id FROM rbac_roles WHERE LOWER(name) = LOWER(?) AND id != ?')
+      .get(nextName, existing.id);
+    if (conflict) {
+      throw new StaffRbacError(`A role named "${nextName}" already exists.`, 409, 'DUPLICATE_ROLE_NAME');
+    }
 
-  const nextDesc =
-    params.description !== undefined
-      ? String(params.description).replace(/[<>]/g, '').trim().slice(0, 300)
-      : existing.description;
-  const nextPerms =
-    params.permissions !== undefined ? sanitizePermissionsList(params.permissions) : existing.permissions;
+    const nextDesc =
+      params.description !== undefined
+        ? String(params.description).replace(/[<>]/g, '').trim().slice(0, 300)
+        : existing.description;
+    const nextPerms =
+      params.permissions !== undefined ? sanitizePermissionsList(params.permissions) : existing.permissions;
 
-  const nowIso = new Date().toISOString();
-  sqlite
-    .prepare(
-      `UPDATE rbac_roles SET name = ?, description = ?, permissions_json = ?, updated_at = ? WHERE id = ?`
-    )
-    .run(nextName, nextDesc, JSON.stringify(nextPerms), nowIso, existing.id);
+    const nowIso = new Date().toISOString();
+    await database
+      .prepare(
+        `UPDATE rbac_roles SET name = ?, description = ?, permissions_json = ?, updated_at = ? WHERE id = ?`
+      )
+      .run(nextName, nextDesc, JSON.stringify(nextPerms), nowIso, existing.id);
 
-  syncEmployeesForRole(existing.id);
+    await syncEmployeesForRole(existing.id);
 
-  const updated = getRoleById(existing.id)!;
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetName: updated.name,
-    actionType: 'role_updated',
-    previousValue: { name: existing.name, permissions_count: existing.permissions.length },
-    newValue: { name: updated.name, permissions_count: updated.permissions.length },
-    ipAddress: params.ipAddress,
+    const updated = (await getRoleById(existing.id))!;
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetName: updated.name,
+      actionType: 'role_updated',
+      previousValue: { name: existing.name, permissions_count: existing.permissions.length },
+      newValue: { name: updated.name, permissions_count: updated.permissions.length },
+      ipAddress: params.ipAddress,
+    });
+    return updated;
   });
-  return updated;
 }
 
-export function duplicateRbacRole(params: {
+export async function duplicateRbacRole(params: {
   roleId: string;
   newName?: string;
   actor: User;
   ipAddress?: string;
-}): RbacRoleRecord {
-  const source = getRoleById(params.roleId);
-  if (!source) {
-    throw new StaffRbacError('Source role not found.', 404, 'ROLE_NOT_FOUND');
-  }
-  if (source.is_system_protected || source.id === 'role_super_admin') {
-    throw new StaffRbacError('Super Admin system role cannot be duplicated.', 403, 'ROLE_PROTECTED');
-  }
+}): Promise<RbacRoleRecord> {
+  return database.transaction(async () => {
+    const source = await getRoleById(params.roleId);
+    if (!source) {
+      throw new StaffRbacError('Source role not found.', 404, 'ROLE_NOT_FOUND');
+    }
+    if (source.is_system_protected || source.id === 'role_super_admin') {
+      throw new StaffRbacError('Super Admin system role cannot be duplicated.', 403, 'ROLE_PROTECTED');
+    }
 
-  let candidateName = String(params.newName || `${source.name} Copy`)
-    .replace(/[<>]/g, '')
-    .trim()
-    .slice(0, 80);
+    let candidateName = String(params.newName || `${source.name} Copy`)
+      .replace(/[<>]/g, '')
+      .trim()
+      .slice(0, 80);
 
-  let suffix = 2;
-  while (sqlite.prepare('SELECT id FROM rbac_roles WHERE LOWER(name) = LOWER(?)').get(candidateName)) {
-    candidateName = `${source.name} Copy ${suffix++}`.slice(0, 80);
-  }
+    let suffix = 2;
+    while (await database.prepare('SELECT id FROM rbac_roles WHERE LOWER(name) = LOWER(?)').get(candidateName)) {
+      candidateName = `${source.name} Copy ${suffix++}`.slice(0, 80);
+    }
 
-  const id = `role_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-  const nowIso = new Date().toISOString();
-  // Duplicating Super Admin role strips protected/all wildcard and copies granular keys
-  const copiedPerms = source.is_system_protected
-    ? [...ALL_GRANULAR_PERMISSION_KEYS]
-    : [...source.permissions];
+    const id = `role_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const nowIso = new Date().toISOString();
+    // Duplicating Super Admin role strips protected/all wildcard and copies granular keys
+    const copiedPerms = source.is_system_protected
+      ? [...ALL_GRANULAR_PERMISSION_KEYS]
+      : [...source.permissions];
 
-  sqlite
-    .prepare(
-      `INSERT INTO rbac_roles (
+    await database
+      .prepare(
+        `INSERT INTO rbac_roles (
         id, name, description, is_system_protected, is_template, permissions_json, created_by, created_at, updated_at
       ) VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?)`
-    )
-    .run(id, candidateName, source.description, JSON.stringify(copiedPerms), params.actor.id, nowIso, nowIso);
+      )
+      .run(id, candidateName, source.description, JSON.stringify(copiedPerms), params.actor.id, nowIso, nowIso);
 
-  const created = getRoleById(id)!;
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetName: created.name,
-    actionType: 'role_duplicated',
-    previousValue: { sourceRoleId: source.id, sourceRoleName: source.name },
-    newValue: { id: created.id, name: created.name, permissions_count: copiedPerms.length },
-    ipAddress: params.ipAddress,
+    const created = (await getRoleById(id))!;
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetName: created.name,
+      actionType: 'role_duplicated',
+      previousValue: { sourceRoleId: source.id, sourceRoleName: source.name },
+      newValue: { id: created.id, name: created.name, permissions_count: copiedPerms.length },
+      ipAddress: params.ipAddress,
+    });
+    return created;
   });
-  return created;
 }
 
-export function deleteRbacRole(params: {
+export async function deleteRbacRole(params: {
   roleId: string;
   actor: User;
   ipAddress?: string;
-}): void {
-  const existing = getRoleById(params.roleId);
-  if (!existing) {
-    throw new StaffRbacError('Role not found.', 404, 'ROLE_NOT_FOUND');
-  }
-  if (existing.is_system_protected) {
-    throw new StaffRbacError('Super Admin system role cannot be deleted.', 403, 'ROLE_PROTECTED');
-  }
+}): Promise<void> {
+  return database.transaction(async () => {
+    const existing = await getRoleById(params.roleId);
+    if (!existing) {
+      throw new StaffRbacError('Role not found.', 404, 'ROLE_NOT_FOUND');
+    }
+    if (existing.is_system_protected) {
+      throw new StaffRbacError('Super Admin system role cannot be deleted.', 403, 'ROLE_PROTECTED');
+    }
 
-  const assignedCount = sqlite
-    .prepare('SELECT COUNT(*) AS cnt FROM employee_profiles WHERE role_id = ?')
-    .get(existing.id) as { cnt?: number } | undefined;
-  if (Number(assignedCount?.cnt || 0) > 0) {
-    throw new StaffRbacError(
-      'Reassign staff members from this role before deleting it.',
-      409,
-      'ROLE_IN_USE'
-    );
-  }
+    const assignedCount = await database
+      .prepare('SELECT COUNT(*) AS cnt FROM employee_profiles WHERE role_id = ?')
+      .get(existing.id) as { cnt?: number } | undefined;
+    if (Number(assignedCount?.cnt || 0) > 0) {
+      throw new StaffRbacError(
+        'Reassign staff members from this role before deleting it.',
+        409,
+        'ROLE_IN_USE'
+      );
+    }
 
-  sqlite.prepare('DELETE FROM rbac_roles WHERE id = ?').run(existing.id);
+    await database.prepare('DELETE FROM rbac_roles WHERE id = ?').run(existing.id);
 
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetName: existing.name,
-    actionType: 'role_deleted',
-    previousValue: { id: existing.id, name: existing.name },
-    ipAddress: params.ipAddress,
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetName: existing.name,
+      actionType: 'role_deleted',
+      previousValue: { id: existing.id, name: existing.name },
+      ipAddress: params.ipAddress,
+    });
   });
 }
 
@@ -598,7 +602,7 @@ export async function processStaffWebpUpload(params: {
     fs.writeFileSync(absPath, result.data);
 
     // Delete any superseded previous document for same user + docType
-    const existingDocs = sqlite
+    const existingDocs = await database
       .prepare('SELECT id, webp_rel_path FROM employee_documents WHERE employee_user_id = ? AND doc_type = ?')
       .all(params.employeeUserId, params.docType) as Array<{ id: string; webp_rel_path: string }>;
 
@@ -609,11 +613,11 @@ export async function processStaffWebpUpload(params: {
           fs.unlinkSync(oldAbs);
         } catch {}
       }
-      sqlite.prepare('DELETE FROM employee_documents WHERE id = ?').run(oldDoc.id);
+      await database.prepare('DELETE FROM employee_documents WHERE id = ?').run(oldDoc.id);
     }
 
     const nowIso = new Date().toISOString();
-    sqlite
+    await database
       .prepare(
         `INSERT INTO employee_documents (
           id, employee_user_id, doc_type, webp_rel_path, size_bytes, width, height, created_at, updated_at
@@ -648,11 +652,11 @@ export async function processStaffWebpUpload(params: {
   }
 }
 
-export function getStaffDocumentRecord(
+export async function getStaffDocumentRecord(
   userId: string,
   docType: StaffDocumentType
-): { id: string; employee_user_id: string; doc_type: string; webp_rel_path: string; size_bytes: number } | null {
-  const row = sqlite
+): Promise<{ id: string; employee_user_id: string; doc_type: string; webp_rel_path: string; size_bytes: number } | null> {
+  const row = await database
     .prepare('SELECT * FROM employee_documents WHERE employee_user_id = ? AND doc_type = ? ORDER BY created_at DESC LIMIT 1')
     .get(userId, docType) as any;
   return row || null;
@@ -672,7 +676,7 @@ export function resolveAccountStatus(user: Pick<User, 'is_banned' | 'is_suspende
   return 'active';
 }
 
-export function hydrateUserEffectiveAccess(user: User | undefined): User | undefined {
+export async function hydrateUserEffectiveAccess(user: User | undefined): Promise<User | undefined> {
   if (!user || user.role !== 'admin') return user;
 
   // Auto-check suspension expiry for this single employee before evaluating access
@@ -680,13 +684,13 @@ export function hydrateUserEffectiveAccess(user: User | undefined): User | undef
     const expiryMs = new Date(user.suspended_until).getTime();
     if (!Number.isNaN(expiryMs) && Date.now() >= expiryMs) {
       const prevUntil = user.suspended_until;
-      const updated = db.updateUser(user.id, {
+      const updated = await db.updateUser(user.id, {
         is_suspended: false,
         suspended_at: null,
         suspended_until: null,
         suspension_reason: '',
       });
-      sqlite
+      await database
         .prepare(
           `UPDATE employee_profiles
            SET account_status = CASE WHEN account_status = 'banned' THEN 'banned' ELSE 'active' END,
@@ -698,7 +702,7 @@ export function hydrateUserEffectiveAccess(user: User | undefined): User | undef
         )
         .run(new Date().toISOString(), user.id);
 
-      recordEmployeeAuditLog({
+      await recordEmployeeAuditLog({
         actor: null,
         targetUserId: user.id,
         targetEmployeeId: user.employee_id || null,
@@ -709,7 +713,7 @@ export function hydrateUserEffectiveAccess(user: User | undefined): User | undef
         reason: 'Temporary suspension expired automatically.',
       });
 
-      publishUserStatusEvent(user.id, {
+      await publishUserStatusEvent(user.id, {
         is_locked: false,
         is_suspended: false,
         suspension_reason: '',
@@ -731,7 +735,7 @@ export function hydrateUserEffectiveAccess(user: User | undefined): User | undef
     };
   }
 
-  const role = getRoleById(user.role_id);
+  const role = await getRoleById(user.role_id);
   const effective = resolveEffectivePermissions({
     ...user,
     role_permissions: role ? role.permissions : undefined,
@@ -743,14 +747,14 @@ export function hydrateUserEffectiveAccess(user: User | undefined): User | undef
   };
 }
 
-export function buildStaffMemberView(user: User): StaffMemberView {
-  const hydrated = hydrateUserEffectiveAccess(user) || user;
-  const profile = sqlite
+export async function buildStaffMemberView(user: User): Promise<StaffMemberView> {
+  const hydrated = await hydrateUserEffectiveAccess(user) || user;
+  const profile = await database
     .prepare('SELECT * FROM employee_profiles WHERE user_id = ?')
     .get(hydrated.id) as any;
 
   const isSuper = isProtectedSuperAdminSubject(hydrated);
-  const role = isSuper ? getRoleById('role_super_admin') : getRoleById(hydrated.role_id || profile?.role_id);
+  const role = isSuper ? await getRoleById('role_super_admin') : await getRoleById(hydrated.role_id || profile?.role_id);
   const addOverrides = Array.isArray(hydrated.individual_permissions_add)
     ? hydrated.individual_permissions_add
     : [];
@@ -767,9 +771,9 @@ export function buildStaffMemberView(user: User): StaffMemberView {
 
   const status: StaffAccountStatus = isSuper ? 'active' : resolveAccountStatus(hydrated);
 
-  const nidFrontDocId = profile?.nid_front_doc_id || getStaffDocumentRecord(hydrated.id, 'nid_front')?.id || null;
-  const nidBackDocId = profile?.nid_back_doc_id || getStaffDocumentRecord(hydrated.id, 'nid_back')?.id || null;
-  const photoDocId = profile?.photo_doc_id || getStaffDocumentRecord(hydrated.id, 'photo')?.id || null;
+  const nidFrontDocId = profile?.nid_front_doc_id || (await getStaffDocumentRecord(hydrated.id, 'nid_front'))?.id || null;
+  const nidBackDocId = profile?.nid_back_doc_id || (await getStaffDocumentRecord(hydrated.id, 'nid_back'))?.id || null;
+  const photoDocId = profile?.photo_doc_id || (await getStaffDocumentRecord(hydrated.id, 'photo'))?.id || null;
 
   return {
     id: hydrated.id,
@@ -812,9 +816,9 @@ export function buildStaffMemberView(user: User): StaffMemberView {
   };
 }
 
-export function listAllStaffMembers(): StaffMemberView[] {
-  processExpiredSuspensions();
-  return db
+export async function listAllStaffMembers(): Promise<StaffMemberView[]> {
+  await processExpiredSuspensions();
+  return await mapAsync(db
     .getAllUsersSnapshot()
     .filter((u) => u.role === 'admin')
     .sort((a, b) => {
@@ -822,8 +826,7 @@ export function listAllStaffMembers(): StaffMemberView[] {
       const bSuper = isProtectedSuperAdminSubject(b) ? 0 : 1;
       if (aSuper !== bSuper) return aSuper - bSuper;
       return String(b.created_at || '').localeCompare(String(a.created_at || ''));
-    })
-    .map((u) => buildStaffMemberView(u));
+    }), async (u) => await buildStaffMemberView(u));
 }
 
 export async function createEmployeeAccount(params: {
@@ -875,10 +878,10 @@ export async function createEmployeeAccount(params: {
   if (email === PROTECTED_SUPER_ADMIN_EMAIL) {
     throw new StaffRbacError('Protected Super Admin email cannot be used.', 403, 'SUPER_ADMIN_IMMUTABLE');
   }
-  if (db.findUserByEmailAndRole(email, 'admin')) {
+  if (await db.findUserByEmailAndRole(email, 'admin')) {
     throw new StaffRbacError('An admin or staff account with this email already exists.', 409, 'EMAIL_EXISTS');
   }
-  const existingNid = sqlite
+  const existingNid = await database
     .prepare('SELECT user_id FROM employee_profiles WHERE LOWER(nid_number) = LOWER(?)')
     .get(nidNumber);
   if (existingNid) {
@@ -887,7 +890,7 @@ export async function createEmployeeAccount(params: {
 
   let assignedRole: RbacRoleRecord | null = null;
   if (params.roleId) {
-    assignedRole = getRoleById(params.roleId);
+    assignedRole = await getRoleById(params.roleId);
     if (!assignedRole) {
       throw new StaffRbacError('Selected role does not exist.', 400, 'ROLE_NOT_FOUND');
     }
@@ -918,11 +921,11 @@ export async function createEmployeeAccount(params: {
     individual_permissions_revoke: revokePerms,
   });
 
-  const employeeId = generateNextEmployeeId();
+  const employeeId = await generateNextEmployeeId();
   const salt = await bcrypt.genSalt(12);
   const password_hash = await bcrypt.hash(password, salt);
 
-  const createdUser = db.createUser({
+  const createdUser = await db.createUser({
     name,
     email,
     phone,
@@ -982,13 +985,13 @@ export async function createEmployeeAccount(params: {
     }
   } catch (imgErr) {
     // Rollback created user & any partial docs on image conversion failure
-    cleanupEmployeeStorage(createdUser.id);
-    db.deleteUser(createdUser.id);
+    await cleanupEmployeeStorage(createdUser.id);
+    await db.deleteUser(createdUser.id);
     throw imgErr;
   }
 
   const nowIso = new Date().toISOString();
-  sqlite
+  await database
     .prepare(
       `INSERT INTO employee_profiles (
         user_id, employee_id, role_id, nid_number, nid_front_doc_id, nid_back_doc_id, photo_doc_id,
@@ -1009,14 +1012,14 @@ export async function createEmployeeAccount(params: {
     );
 
   if (photoDocId) {
-    db.updateUser(createdUser.id, {
+    await db.updateUser(createdUser.id, {
       avatar: buildEmployeeDocumentUrl(createdUser.id, 'photo'),
     });
   }
 
-  const view = buildStaffMemberView(db.findUserById(createdUser.id)!);
+  const view = await buildStaffMemberView((await db.findUserById(createdUser.id))!);
 
-  recordEmployeeAuditLog({
+  await recordEmployeeAuditLog({
     actor: params.actor,
     targetUserId: view.id,
     targetEmployeeId: view.employee_id,
@@ -1055,14 +1058,14 @@ export async function updateEmployeeAccount(params: {
   actor: User;
   ipAddress?: string;
 }): Promise<StaffMemberView> {
-  const target = db.findUserById(params.targetUserId);
+  const target = await db.findUserById(params.targetUserId);
   if (!target || target.role !== 'admin') {
     throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
   }
   assertTargetNotProtectedSuperAdmin(target);
 
-  const prevView = buildStaffMemberView(target);
-  const existingProfile = sqlite
+  const prevView = await buildStaffMemberView(target);
+  const existingProfile = await database
     .prepare('SELECT * FROM employee_profiles WHERE user_id = ?')
     .get(target.id) as any;
 
@@ -1086,7 +1089,7 @@ export async function updateEmployeeAccount(params: {
       : existingProfile?.nid_number || '';
 
   if (params.nidNumber !== undefined && nextNidNumber) {
-    const conflict = sqlite
+    const conflict = await database
       .prepare('SELECT user_id FROM employee_profiles WHERE LOWER(nid_number) = LOWER(?) AND user_id != ?')
       .get(nextNidNumber, target.id);
     if (conflict) {
@@ -1097,7 +1100,7 @@ export async function updateEmployeeAccount(params: {
   let nextRoleId = params.roleId !== undefined ? params.roleId || null : target.role_id || null;
   let assignedRole: RbacRoleRecord | null = null;
   if (nextRoleId) {
-    assignedRole = getRoleById(nextRoleId);
+    assignedRole = await getRoleById(nextRoleId);
     if (!assignedRole) {
       throw new StaffRbacError('Selected role does not exist.', 400, 'ROLE_NOT_FOUND');
     }
@@ -1186,13 +1189,13 @@ export async function updateEmployeeAccount(params: {
     userUpdates.avatar = buildEmployeeDocumentUrl(target.id, 'photo');
   }
 
-  const empId = target.employee_id || existingProfile?.employee_id || generateNextEmployeeId();
+  const empId = target.employee_id || existingProfile?.employee_id || await generateNextEmployeeId();
   userUpdates.employee_id = empId;
 
-  db.updateUser(target.id, userUpdates);
+  await db.updateUser(target.id, userUpdates);
 
   const nowIso = new Date().toISOString();
-  sqlite
+  await database
     .prepare(
       `INSERT INTO employee_profiles (
         user_id, employee_id, role_id, nid_number, nid_front_doc_id, nid_back_doc_id, photo_doc_id,
@@ -1223,9 +1226,9 @@ export async function updateEmployeeAccount(params: {
       nowIso
     );
 
-  const nextView = buildStaffMemberView(db.findUserById(target.id)!);
+  const nextView = await buildStaffMemberView((await db.findUserById(target.id))!);
 
-  recordEmployeeAuditLog({
+  await recordEmployeeAuditLog({
     actor: params.actor,
     targetUserId: nextView.id,
     targetEmployeeId: nextView.employee_id,
@@ -1247,279 +1250,287 @@ export async function updateEmployeeAccount(params: {
   return nextView;
 }
 
-export function suspendEmployeeAccount(params: {
+export async function suspendEmployeeAccount(params: {
   targetUserId: string;
   durationPreset: string;
   customUntilIso?: string;
   reason: string;
   actor: User;
   ipAddress?: string;
-}): StaffMemberView {
-  const target = db.findUserById(params.targetUserId);
-  if (!target || target.role !== 'admin') {
-    throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
-  }
-  assertTargetNotProtectedSuperAdmin(target);
-  if (target.id === params.actor.id) {
-    throw new StaffRbacError('You cannot suspend your own account.', 400, 'SELF_ACTION_FORBIDDEN');
-  }
-
-  const reason = String(params.reason || '').trim();
-  if (!reason || reason.length < 3) {
-    throw new StaffRbacError('Suspension reason is required.', 400, 'REASON_REQUIRED');
-  }
-
-  const presetDurationsMs: Record<string, number> = {
-    '1h': 1 * 3600 * 1000,
-    '6h': 6 * 3600 * 1000,
-    '12h': 12 * 3600 * 1000,
-    '24h': 24 * 3600 * 1000,
-    '3d': 3 * 24 * 3600 * 1000,
-    '7d': 7 * 24 * 3600 * 1000,
-    '15d': 15 * 24 * 3600 * 1000,
-    '30d': 30 * 24 * 3600 * 1000,
-  };
-
-  let untilIso: string;
-  if (params.durationPreset === 'custom') {
-    const parsed = new Date(String(params.customUntilIso || ''));
-    if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now() + 30000) {
-      throw new StaffRbacError('Custom suspension end date & time must be in the future.', 400, 'INVALID_DURATION');
+}): Promise<StaffMemberView> {
+  return database.transaction(async () => {
+    const target = await db.findUserById(params.targetUserId);
+    if (!target || target.role !== 'admin') {
+      throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
     }
-    untilIso = parsed.toISOString();
-  } else {
-    const ms = presetDurationsMs[params.durationPreset];
-    if (!ms) {
-      throw new StaffRbacError('Invalid suspension duration option.', 400, 'INVALID_DURATION');
+    assertTargetNotProtectedSuperAdmin(target);
+    if (target.id === params.actor.id) {
+      throw new StaffRbacError('You cannot suspend your own account.', 400, 'SELF_ACTION_FORBIDDEN');
     }
-    untilIso = new Date(Date.now() + ms).toISOString();
-  }
 
-  const nowIso = new Date().toISOString();
-  const nextSessionVersion = Number(target.session_version || 1) + 1;
-  db.updateUser(target.id, {
-    is_suspended: true,
-    suspended_at: nowIso,
-    suspended_until: untilIso,
-    suspension_reason: reason,
-    is_banned: false,
-    ban_reason: '',
-    banned_at: null,
-    refresh_token_hash: null,
-    session_version: nextSessionVersion,
-  });
+    const reason = String(params.reason || '').trim();
+    if (!reason || reason.length < 3) {
+      throw new StaffRbacError('Suspension reason is required.', 400, 'REASON_REQUIRED');
+    }
 
-  sqlite
-    .prepare(
-      `UPDATE employee_profiles
+    const presetDurationsMs: Record<string, number> = {
+      '1h': 1 * 3600 * 1000,
+      '6h': 6 * 3600 * 1000,
+      '12h': 12 * 3600 * 1000,
+      '24h': 24 * 3600 * 1000,
+      '3d': 3 * 24 * 3600 * 1000,
+      '7d': 7 * 24 * 3600 * 1000,
+      '15d': 15 * 24 * 3600 * 1000,
+      '30d': 30 * 24 * 3600 * 1000,
+    };
+
+    let untilIso: string;
+    if (params.durationPreset === 'custom') {
+      const parsed = new Date(String(params.customUntilIso || ''));
+      if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now() + 30000) {
+        throw new StaffRbacError('Custom suspension end date & time must be in the future.', 400, 'INVALID_DURATION');
+      }
+      untilIso = parsed.toISOString();
+    } else {
+      const ms = presetDurationsMs[params.durationPreset];
+      if (!ms) {
+        throw new StaffRbacError('Invalid suspension duration option.', 400, 'INVALID_DURATION');
+      }
+      untilIso = new Date(Date.now() + ms).toISOString();
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextSessionVersion = Number(target.session_version || 1) + 1;
+    await db.updateUser(target.id, {
+      is_suspended: true,
+      suspended_at: nowIso,
+      suspended_until: untilIso,
+      suspension_reason: reason,
+      is_banned: false,
+      ban_reason: '',
+      banned_at: null,
+      refresh_token_hash: null,
+      session_version: nextSessionVersion,
+    });
+
+    await database
+      .prepare(
+        `UPDATE employee_profiles
        SET account_status = 'suspended', suspended_at = ?, suspended_until = ?, suspension_reason = ?, ban_reason = NULL, banned_at = NULL, updated_at = ?
        WHERE user_id = ?`
-    )
-    .run(nowIso, untilIso, reason, nowIso, target.id);
+      )
+      .run(nowIso, untilIso, reason, nowIso, target.id);
 
-  publishUserStatusEvent(target.id, {
-    is_locked: false,
-    is_suspended: true,
-    suspension_reason: reason,
-    suspended_at: nowIso,
-    suspended_until: untilIso,
-    is_banned: false,
-    ban_reason: '',
-    banned_at: null,
-  });
+    await publishUserStatusEvent(target.id, {
+      is_locked: false,
+      is_suspended: true,
+      suspension_reason: reason,
+      suspended_at: nowIso,
+      suspended_until: untilIso,
+      is_banned: false,
+      ban_reason: '',
+      banned_at: null,
+    });
 
-  const view = buildStaffMemberView(db.findUserById(target.id)!);
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetUserId: view.id,
-    targetEmployeeId: view.employee_id,
-    targetName: view.name,
-    actionType: 'employee_suspended',
-    newValue: { suspended_until: untilIso, durationPreset: params.durationPreset },
-    reason,
-    ipAddress: params.ipAddress,
+    const view = await buildStaffMemberView((await db.findUserById(target.id))!);
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetUserId: view.id,
+      targetEmployeeId: view.employee_id,
+      targetName: view.name,
+      actionType: 'employee_suspended',
+      newValue: { suspended_until: untilIso, durationPreset: params.durationPreset },
+      reason,
+      ipAddress: params.ipAddress,
+    });
+    return view;
   });
-  return view;
 }
 
-export function unsuspendEmployeeAccount(params: {
+export async function unsuspendEmployeeAccount(params: {
   targetUserId: string;
   actor: User;
   ipAddress?: string;
-}): StaffMemberView {
-  const target = db.findUserById(params.targetUserId);
-  if (!target || target.role !== 'admin') {
-    throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
-  }
-  assertTargetNotProtectedSuperAdmin(target);
+}): Promise<StaffMemberView> {
+  return database.transaction(async () => {
+    const target = await db.findUserById(params.targetUserId);
+    if (!target || target.role !== 'admin') {
+      throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
+    }
+    assertTargetNotProtectedSuperAdmin(target);
 
-  const prevReason = target.suspension_reason || '';
-  const prevUntil = target.suspended_until || null;
+    const prevReason = target.suspension_reason || '';
+    const prevUntil = target.suspended_until || null;
 
-  db.updateUser(target.id, {
-    is_suspended: false,
-    suspended_at: null,
-    suspended_until: null,
-    suspension_reason: '',
-  });
+    await db.updateUser(target.id, {
+      is_suspended: false,
+      suspended_at: null,
+      suspended_until: null,
+      suspension_reason: '',
+    });
 
-  sqlite
-    .prepare(
-      `UPDATE employee_profiles
+    await database
+      .prepare(
+        `UPDATE employee_profiles
        SET account_status = CASE WHEN account_status = 'banned' THEN 'banned' ELSE 'active' END,
            suspended_at = NULL,
            suspended_until = NULL,
            suspension_reason = NULL,
            updated_at = ?
        WHERE user_id = ?`
-    )
-    .run(new Date().toISOString(), target.id);
+      )
+      .run(new Date().toISOString(), target.id);
 
-  publishUserStatusEvent(target.id, {
-    is_locked: false,
-    is_suspended: false,
-    suspension_reason: '',
-    suspended_at: null,
-    suspended_until: null,
-    is_banned: Boolean(target.is_banned),
-    ban_reason: target.ban_reason || '',
-    banned_at: target.banned_at || null,
-  });
+    await publishUserStatusEvent(target.id, {
+      is_locked: false,
+      is_suspended: false,
+      suspension_reason: '',
+      suspended_at: null,
+      suspended_until: null,
+      is_banned: Boolean(target.is_banned),
+      ban_reason: target.ban_reason || '',
+      banned_at: target.banned_at || null,
+    });
 
-  const view = buildStaffMemberView(db.findUserById(target.id)!);
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetUserId: view.id,
-    targetEmployeeId: view.employee_id,
-    targetName: view.name,
-    actionType: 'employee_unsuspended',
-    previousValue: { suspension_reason: prevReason, suspended_until: prevUntil },
-    newValue: { account_status: view.account_status },
-    ipAddress: params.ipAddress,
+    const view = await buildStaffMemberView((await db.findUserById(target.id))!);
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetUserId: view.id,
+      targetEmployeeId: view.employee_id,
+      targetName: view.name,
+      actionType: 'employee_unsuspended',
+      previousValue: { suspension_reason: prevReason, suspended_until: prevUntil },
+      newValue: { account_status: view.account_status },
+      ipAddress: params.ipAddress,
+    });
+    return view;
   });
-  return view;
 }
 
-export function banEmployeeAccount(params: {
+export async function banEmployeeAccount(params: {
   targetUserId: string;
   reason: string;
   actor: User;
   ipAddress?: string;
-}): StaffMemberView {
-  const target = db.findUserById(params.targetUserId);
-  if (!target || target.role !== 'admin') {
-    throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
-  }
-  assertTargetNotProtectedSuperAdmin(target);
-  if (target.id === params.actor.id) {
-    throw new StaffRbacError('You cannot ban your own account.', 400, 'SELF_ACTION_FORBIDDEN');
-  }
+}): Promise<StaffMemberView> {
+  return database.transaction(async () => {
+    const target = await db.findUserById(params.targetUserId);
+    if (!target || target.role !== 'admin') {
+      throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
+    }
+    assertTargetNotProtectedSuperAdmin(target);
+    if (target.id === params.actor.id) {
+      throw new StaffRbacError('You cannot ban your own account.', 400, 'SELF_ACTION_FORBIDDEN');
+    }
 
-  const reason = String(params.reason || '').trim();
-  if (!reason || reason.length < 3) {
-    throw new StaffRbacError('Ban reason is required.', 400, 'REASON_REQUIRED');
-  }
+    const reason = String(params.reason || '').trim();
+    if (!reason || reason.length < 3) {
+      throw new StaffRbacError('Ban reason is required.', 400, 'REASON_REQUIRED');
+    }
 
-  const nowIso = new Date().toISOString();
-  const nextSessionVersion = Number(target.session_version || 1) + 1;
-  db.updateUser(target.id, {
-    is_banned: true,
-    ban_reason: reason,
-    banned_at: nowIso,
-    is_suspended: false,
-    suspended_at: null,
-    suspended_until: null,
-    suspension_reason: '',
-    refresh_token_hash: null,
-    session_version: nextSessionVersion,
-  });
+    const nowIso = new Date().toISOString();
+    const nextSessionVersion = Number(target.session_version || 1) + 1;
+    await db.updateUser(target.id, {
+      is_banned: true,
+      ban_reason: reason,
+      banned_at: nowIso,
+      is_suspended: false,
+      suspended_at: null,
+      suspended_until: null,
+      suspension_reason: '',
+      refresh_token_hash: null,
+      session_version: nextSessionVersion,
+    });
 
-  sqlite
-    .prepare(
-      `UPDATE employee_profiles
+    await database
+      .prepare(
+        `UPDATE employee_profiles
        SET account_status = 'banned', ban_reason = ?, banned_at = ?, suspended_at = NULL, suspended_until = NULL, suspension_reason = NULL, updated_at = ?
        WHERE user_id = ?`
-    )
-    .run(reason, nowIso, nowIso, target.id);
+      )
+      .run(reason, nowIso, nowIso, target.id);
 
-  publishUserStatusEvent(target.id, {
-    is_locked: false,
-    is_suspended: false,
-    suspension_reason: '',
-    suspended_at: null,
-    suspended_until: null,
-    is_banned: true,
-    ban_reason: reason,
-    banned_at: nowIso,
-  });
+    await publishUserStatusEvent(target.id, {
+      is_locked: false,
+      is_suspended: false,
+      suspension_reason: '',
+      suspended_at: null,
+      suspended_until: null,
+      is_banned: true,
+      ban_reason: reason,
+      banned_at: nowIso,
+    });
 
-  const view = buildStaffMemberView(db.findUserById(target.id)!);
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetUserId: view.id,
-    targetEmployeeId: view.employee_id,
-    targetName: view.name,
-    actionType: 'employee_banned',
-    newValue: { account_status: 'banned' },
-    reason,
-    ipAddress: params.ipAddress,
+    const view = await buildStaffMemberView((await db.findUserById(target.id))!);
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetUserId: view.id,
+      targetEmployeeId: view.employee_id,
+      targetName: view.name,
+      actionType: 'employee_banned',
+      newValue: { account_status: 'banned' },
+      reason,
+      ipAddress: params.ipAddress,
+    });
+    return view;
   });
-  return view;
 }
 
-export function unbanEmployeeAccount(params: {
+export async function unbanEmployeeAccount(params: {
   targetUserId: string;
   actor: User;
   ipAddress?: string;
-}): StaffMemberView {
-  const target = db.findUserById(params.targetUserId);
-  if (!target || target.role !== 'admin') {
-    throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
-  }
-  assertTargetNotProtectedSuperAdmin(target);
+}): Promise<StaffMemberView> {
+  return database.transaction(async () => {
+    const target = await db.findUserById(params.targetUserId);
+    if (!target || target.role !== 'admin') {
+      throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
+    }
+    assertTargetNotProtectedSuperAdmin(target);
 
-  const prevReason = target.ban_reason || '';
-  db.updateUser(target.id, {
-    is_banned: false,
-    ban_reason: '',
-    banned_at: null,
-  });
+    const prevReason = target.ban_reason || '';
+    await db.updateUser(target.id, {
+      is_banned: false,
+      ban_reason: '',
+      banned_at: null,
+    });
 
-  sqlite
-    .prepare(
-      `UPDATE employee_profiles
+    await database
+      .prepare(
+        `UPDATE employee_profiles
        SET account_status = 'active', ban_reason = NULL, banned_at = NULL, updated_at = ?
        WHERE user_id = ?`
-    )
-    .run(new Date().toISOString(), target.id);
+      )
+      .run(new Date().toISOString(), target.id);
 
-  publishUserStatusEvent(target.id, {
-    is_locked: false,
-    is_suspended: false,
-    suspension_reason: '',
-    suspended_at: null,
-    suspended_until: null,
-    is_banned: false,
-    ban_reason: '',
-    banned_at: null,
-  });
+    await publishUserStatusEvent(target.id, {
+      is_locked: false,
+      is_suspended: false,
+      suspension_reason: '',
+      suspended_at: null,
+      suspended_until: null,
+      is_banned: false,
+      ban_reason: '',
+      banned_at: null,
+    });
 
-  const view = buildStaffMemberView(db.findUserById(target.id)!);
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetUserId: view.id,
-    targetEmployeeId: view.employee_id,
-    targetName: view.name,
-    actionType: 'employee_unbanned',
-    previousValue: { ban_reason: prevReason },
-    newValue: { account_status: 'active' },
-    ipAddress: params.ipAddress,
+    const view = await buildStaffMemberView((await db.findUserById(target.id))!);
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetUserId: view.id,
+      targetEmployeeId: view.employee_id,
+      targetName: view.name,
+      actionType: 'employee_unbanned',
+      previousValue: { ban_reason: prevReason },
+      newValue: { account_status: 'active' },
+      ipAddress: params.ipAddress,
+    });
+    return view;
   });
-  return view;
 }
 
-function cleanupEmployeeStorage(userId: string): void {
-  const docs = sqlite
+async function cleanupEmployeeStorage(userId: string): Promise<void> {
+  const docs = await database
     .prepare('SELECT id, webp_rel_path FROM employee_documents WHERE employee_user_id = ?')
     .all(userId) as Array<{ id: string; webp_rel_path: string }>;
   for (const doc of docs) {
@@ -1530,7 +1541,7 @@ function cleanupEmployeeStorage(userId: string): void {
       } catch {}
     }
   }
-  sqlite.prepare('DELETE FROM employee_documents WHERE employee_user_id = ?').run(userId);
+  await database.prepare('DELETE FROM employee_documents WHERE employee_user_id = ?').run(userId);
   ensurePrivateStaffRoot();
   const userDir = path.resolve(PRIVATE_STAFF_ROOT, userId);
   if (userDir.startsWith(PRIVATE_STAFF_ROOT + path.sep) && fs.existsSync(userDir)) {
@@ -1540,56 +1551,58 @@ function cleanupEmployeeStorage(userId: string): void {
   }
 }
 
-export function permanentlyDeleteEmployeeAccount(params: {
+export async function permanentlyDeleteEmployeeAccount(params: {
   targetUserId: string;
   actor: User;
   ipAddress?: string;
-}): { deletedEmployeeId: string | null; deletedName: string } {
-  const target = db.findUserById(params.targetUserId);
-  if (!target || target.role !== 'admin') {
-    throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
-  }
-  assertTargetNotProtectedSuperAdmin(target);
-  if (target.id === params.actor.id) {
-    throw new StaffRbacError('You cannot delete your own account.', 400, 'SELF_ACTION_FORBIDDEN');
-  }
+}): Promise<{ deletedEmployeeId: string | null; deletedName: string }> {
+  return database.transaction(async () => {
+    const target = await db.findUserById(params.targetUserId);
+    if (!target || target.role !== 'admin') {
+      throw new StaffRbacError('Employee account not found.', 404, 'EMPLOYEE_NOT_FOUND');
+    }
+    assertTargetNotProtectedSuperAdmin(target);
+    if (target.id === params.actor.id) {
+      throw new StaffRbacError('You cannot delete your own account.', 400, 'SELF_ACTION_FORBIDDEN');
+    }
 
-  const profile = sqlite
-    .prepare('SELECT employee_id FROM employee_profiles WHERE user_id = ?')
-    .get(target.id) as { employee_id?: string } | undefined;
-  const employeeId = target.employee_id || profile?.employee_id || null;
-  const deletedName = target.name;
+    const profile = await database
+      .prepare('SELECT employee_id FROM employee_profiles WHERE user_id = ?')
+      .get(target.id) as { employee_id?: string } | undefined;
+    const employeeId = target.employee_id || profile?.employee_id || null;
+    const deletedName = target.name;
 
-  // Notify connected clients immediately before removing record
-  publishUserStatusEvent(target.id, {
-    is_locked: true,
-    is_banned: true,
-    ban_reason: 'This staff account has been permanently removed by Super Admin.',
+    // Notify connected clients immediately before removing record
+    await publishUserStatusEvent(target.id, {
+      is_locked: true,
+      is_banned: true,
+      ban_reason: 'This staff account has been permanently removed by Super Admin.',
+    });
+
+    await cleanupEmployeeStorage(target.id);
+    await database.prepare('DELETE FROM employee_profiles WHERE user_id = ?').run(target.id);
+    await db.deleteUser(target.id);
+
+    await recordEmployeeAuditLog({
+      actor: params.actor,
+      targetUserId: target.id,
+      targetEmployeeId: employeeId,
+      targetName: deletedName,
+      actionType: 'employee_deleted',
+      previousValue: {
+        employee_id: employeeId,
+        email: target.email,
+        designation: target.designation,
+      },
+      reason: 'Permanent deletion by authorized administrator.',
+      ipAddress: params.ipAddress,
+    });
+
+    return { deletedEmployeeId: employeeId, deletedName };
   });
-
-  cleanupEmployeeStorage(target.id);
-  sqlite.prepare('DELETE FROM employee_profiles WHERE user_id = ?').run(target.id);
-  db.deleteUser(target.id);
-
-  recordEmployeeAuditLog({
-    actor: params.actor,
-    targetUserId: target.id,
-    targetEmployeeId: employeeId,
-    targetName: deletedName,
-    actionType: 'employee_deleted',
-    previousValue: {
-      employee_id: employeeId,
-      email: target.email,
-      designation: target.designation,
-    },
-    reason: 'Permanent deletion by authorized administrator.',
-    ipAddress: params.ipAddress,
-  });
-
-  return { deletedEmployeeId: employeeId, deletedName };
 }
 
-export function processExpiredSuspensions(): number {
+export async function processExpiredSuspensions(): Promise<number> {
   const nowMs = Date.now();
   const candidates = db
     .getAllUsersSnapshot()
@@ -1606,7 +1619,7 @@ export function processExpiredSuspensions(): number {
   for (const emp of candidates) {
     const untilMs = new Date(emp.suspended_until!).getTime();
     if (!Number.isNaN(untilMs) && nowMs >= untilMs) {
-      hydrateUserEffectiveAccess(emp);
+      await hydrateUserEffectiveAccess(emp);
       count += 1;
     }
   }
@@ -1615,12 +1628,12 @@ export function processExpiredSuspensions(): number {
 
 let suspensionSweepTimer: NodeJS.Timeout | null = null;
 
-export function startEmployeeSuspensionScheduler(): void {
+export async function startEmployeeSuspensionScheduler(): Promise<void> {
   if (suspensionSweepTimer) return;
-  processExpiredSuspensions();
-  suspensionSweepTimer = setInterval(() => {
+  await processExpiredSuspensions();
+  suspensionSweepTimer = setInterval(async () => {
     try {
-      processExpiredSuspensions();
+      await processExpiredSuspensions();
     } catch (err) {
       console.error('Suspension sweep scheduler error:', err);
     }
@@ -1628,12 +1641,12 @@ export function startEmployeeSuspensionScheduler(): void {
   suspensionSweepTimer.unref();
 }
 
-export function canUserAccessStaffDocument(
+export async function canUserAccessStaffDocument(
   actor: User | undefined,
   targetUserId: string
-): boolean {
+): Promise<boolean> {
   if (!actor || actor.role !== 'admin') return false;
-  const hydrated = hydrateUserEffectiveAccess(actor) || actor;
+  const hydrated = await hydrateUserEffectiveAccess(actor) || actor;
   if (
     !isProtectedSuperAdminSubject(hydrated) &&
     (hydrated.is_banned || (hydrated.admin_type === 'employee' && hydrated.is_suspended))

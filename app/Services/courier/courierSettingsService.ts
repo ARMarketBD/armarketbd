@@ -1,5 +1,5 @@
 import { INTEGRATION_SANDBOX } from '../../../config/app';
-import { sqlite } from '../../../database/drizzle';
+import { database } from '../../../database/drizzle';
 import { isSameGateway, validateExternalGatewayUrl } from '../communicationSettingsService';
 import { decryptSecret, encryptSecret, maskSecretPreview } from '../cryptoService';
 import { isValidBangladeshMobile, normalizeMobileNumber } from '../smsService';
@@ -40,15 +40,15 @@ export class CourierSettingsError extends Error {
   readonly status = 400;
 }
 
-function getRow(): any {
-  const read = () => sqlite.prepare('SELECT * FROM courier_settings WHERE id = ?').get(COURIER_PROVIDER) as any;
-  const existing = read();
+async function getRow(): Promise<any> {
+  const read = async () => await database.prepare('SELECT * FROM courier_settings WHERE id = ?').get(COURIER_PROVIDER) as any;
+  const existing = await read();
   if (existing) return existing;
   const now = new Date().toISOString();
-  sqlite
+  await database
     .prepare('INSERT OR IGNORE INTO courier_settings (id, provider, created_at, updated_at) VALUES (?, ?, ?, ?)')
     .run(COURIER_PROVIDER, COURIER_PROVIDER, now, now);
-  return read();
+  return await read();
 }
 
 export interface CourierConfig {
@@ -59,8 +59,8 @@ export interface CourierConfig {
 }
 
 /** Server use only: holds the decrypted payout account. */
-export function getCourierConfig(): CourierConfig {
-  const row = getRow();
+export async function getCourierConfig(): Promise<CourierConfig> {
+  const row = await getRow();
   return {
     enabled: Boolean(row.is_enabled),
     merchantCode: row.merchant_code || '',
@@ -82,8 +82,8 @@ export function getCourierConfig(): CourierConfig {
   };
 }
 
-export function getCourierClient(): CourierClient {
-  const row = getRow();
+export async function getCourierClient(): Promise<CourierClient> {
+  const row = await getRow();
   const credentials = {
     baseUrl: validateExternalGatewayUrl(row.api_base_url || PAPERFLY_DEFAULT_URL, false),
     username: decryptSecret(row.username_enc),
@@ -97,8 +97,8 @@ export function getCourierClient(): CourierClient {
 }
 
 /** Safe to send to the admin screen: secrets are only shown masked. */
-export function getCourierSettingsMasked() {
-  const row = getRow();
+export async function getCourierSettingsMasked() {
+  const row = await getRow();
   const secrets = Object.fromEntries(
     Object.entries(SECRET_FIELDS).flatMap(([field, column]) => [
       [`has_${field}`, Boolean(row[column])],
@@ -121,8 +121,8 @@ export function getCourierSettingsMasked() {
   };
 }
 
-export function saveCourierSettings(input: Record<string, unknown>, updatedBy: string) {
-  const row = getRow();
+export async function saveCourierSettings(input: Record<string, unknown>, updatedBy: string) {
+  const row = await getRow();
   const next: Record<string, string | number | null> = {};
 
   for (const [field, limit] of Object.entries(TEXT_FIELDS)) {
@@ -185,10 +185,10 @@ export function saveCourierSettings(input: Record<string, unknown>, updatedBy: s
   }
 
   Object.assign(next, { updated_by: updatedBy, updated_at: new Date().toISOString() });
-  sqlite
+  await database
     .prepare(`UPDATE courier_settings SET ${Object.keys(next).map((column) => `${column} = ?`).join(', ')} WHERE id = ?`)
     .run(...Object.values(next), COURIER_PROVIDER);
-  return getCourierSettingsMasked();
+  return await getCourierSettingsMasked();
 }
 
 /**
@@ -198,11 +198,11 @@ export function saveCourierSettings(input: Record<string, unknown>, updatedBy: s
 export async function testCourierConnection(): Promise<{ success: boolean; message: string }> {
   let error = '';
   try {
-    await getCourierClient().trackOrder('AR-CONNECTION-TEST', getCourierConfig().merchantCode);
+    await (await getCourierClient()).trackOrder('AR-CONNECTION-TEST', (await getCourierConfig()).merchantCode);
   } catch (err: any) {
     if (!(err instanceof CourierError && err.kind === 'invalid')) error = err?.message || 'The connection test failed.';
   }
-  sqlite
+  await database
     .prepare('UPDATE courier_settings SET connection_status = ?, last_tested_at = ?, last_error = ? WHERE id = ?')
     .run(error ? 'error' : 'connected', new Date().toISOString(), error || null, COURIER_PROVIDER);
   return error
