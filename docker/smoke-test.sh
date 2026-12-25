@@ -60,7 +60,7 @@ order="$(grep -oE 'HTTP server closed|Stopping PostgreSQL|database system is shu
 grep -q "was not properly shut down" <<<"$logs" && fail "PostgreSQL was not shut down cleanly"
 echo "ok: clean shutdown in order, data kept"
 
-docker compose exec -T app sh -c 'kill -9 "$(head -1 "$PGDATA/postmaster.pid")"' || true
+docker compose exec -T --user postgres app sh -c 'kill -9 "$(head -1 "$PGDATA/postmaster.pid")"' || true
 sleep 3
 ready "PostgreSQL crash"
 stored first "PostgreSQL crash"

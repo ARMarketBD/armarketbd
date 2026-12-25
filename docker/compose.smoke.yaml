@@ -1,6 +1,8 @@
 # Used by docker/smoke-test.sh on top of compose.yaml.
 services:
   app:
+    # As on Render, where root cannot signal the processes of other users.
+    cap_drop: [KILL]
     environment:
       APP_ENV: production
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL}
