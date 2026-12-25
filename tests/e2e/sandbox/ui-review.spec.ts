@@ -67,44 +67,47 @@ test('captures and checks the core UI at mobile, tablet and desktop sizes in bot
         await page.close();
       }
 
+      await context.close();
     }
+  }
 
-    for (const route of accountRoutes) {
-      const accountContext = await browser.newContext({ baseURL: BASE_URL });
-      const login = await accountContext.request.post('/api/auth/login', {
-        data: { email: route.email, password: PASSWORD },
-      });
-      expect(login.ok(), `Sandbox login failed for ${route.email} (HTTP ${login.status()})`).toBeTruthy();
+  // Authenticate once per account so the sandbox login rate limiter is not triggered by viewport checks.
+  for (const route of accountRoutes) {
+    const accountContext = await browser.newContext({ baseURL: BASE_URL });
+    const login = await accountContext.request.post('/api/auth/login', {
+      data: { email: route.email, password: PASSWORD },
+    });
+    expect(login.ok(), `Sandbox login failed for ${route.email} (HTTP ${login.status()})`).toBeTruthy();
 
-      const page = await accountContext.newPage();
-      const pageErrors: string[] = [];
-      page.on('pageerror', (error) => pageErrors.push(error.message));
-      await page.goto('/');
-      for (const viewport of viewports) {
-        for (const theme of themes) {
-          pageErrors.length = 0;
-          await page.setViewportSize(viewport);
-          await page.evaluate((selectedTheme) => localStorage.setItem('theme', selectedTheme), theme);
-          await page.goto(route.path, { waitUntil: 'domcontentloaded' });
-          await page.locator('body').waitFor({ state: 'visible' });
-          await page.waitForTimeout(500);
-          expect(await page.locator('html').evaluate((element) => element.classList.contains('dark'))).toBe(theme === 'dark');
+    const page = await accountContext.newPage();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await page.goto('/');
 
-          const screenshotPath = testInfo.outputPath(`ui-review/${route.name}-${viewport.width}-${theme}.png`);
-          await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled' });
+    for (const viewport of viewports) {
+      for (const theme of themes) {
+        pageErrors.length = 0;
+        await page.setViewportSize(viewport);
+        await page.evaluate((selectedTheme) => localStorage.setItem('theme', selectedTheme), theme);
+        await page.goto(route.path, { waitUntil: 'domcontentloaded' });
+        await page.locator('body').waitFor({ state: 'visible' });
+        await page.waitForTimeout(500);
+        expect(await page.locator('html').evaluate((element) => element.classList.contains('dark'))).toBe(theme === 'dark');
 
-          const dimensions = await page.evaluate(() => ({
-            viewport: window.innerWidth,
-            document: document.documentElement.scrollWidth,
-            body: document.body.scrollWidth,
-          }));
-          expect(Math.max(dimensions.document, dimensions.body), `${route.path} overflows at ${viewport.width}px in ${theme} mode`).toBeLessThanOrEqual(dimensions.viewport + 1);
-          expect(pageErrors, `${route.path} raised browser errors`).toEqual([]);
-        }
+        const screenshotPath = testInfo.outputPath(`ui-review/${route.name}-${viewport.width}-${theme}.png`);
+        await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled' });
+
+        const dimensions = await page.evaluate(() => ({
+          viewport: window.innerWidth,
+          document: document.documentElement.scrollWidth,
+          body: document.body.scrollWidth,
+        }));
+        expect(Math.max(dimensions.document, dimensions.body), `${route.path} overflows at ${viewport.width}px in ${theme} mode`).toBeLessThanOrEqual(dimensions.viewport + 1);
+        expect(pageErrors, `${route.path} raised browser errors`).toEqual([]);
       }
-      await accountContext.close();
     }
-    }
+
+    await accountContext.close();
   }
 });
 
@@ -137,4 +140,3 @@ test('cart and sign-in dialogs open and can be dismissed', async ({ page }, test
   await page.keyboard.press('Escape');
   await expect(authDialog).toBeHidden();
 });
-
