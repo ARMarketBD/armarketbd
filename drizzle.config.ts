@@ -35,7 +35,7 @@ const config = connection.driver === 'sqlite'
           user: connection.username,
           password: connection.password,
           database: connection.database,
-          ssl: connection.ssl,
+          ssl: connection.ssl ? {} : undefined,
         },
       });
 
