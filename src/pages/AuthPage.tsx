@@ -501,7 +501,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <Button
                 type="button"
                 onClick={() => {
-                  setMode('register');
+                  if (onNavigatePage) onNavigatePage('register', '/register');
+                  else setMode('register');
                   setErrorMessage(null);
                   setSuccessMessage(null);
                 }}
