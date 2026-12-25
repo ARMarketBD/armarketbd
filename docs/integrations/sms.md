@@ -48,7 +48,7 @@ Automated sandbox tests use a local MiMSMS-compatible server and do not send rea
 
 ##### Production Testing
 
-Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
+Send a test message to a phone number you control. Confirm receipt and review the communication log. Check the provider account's destination restrictions and message charges.
 
 #### Troubleshooting
 
@@ -88,11 +88,11 @@ Use **Communication Settings > SMS** to select SSL Wireless, enter the provider 
 
 ##### Sandbox Testing
 
-Use **Test SMS Connection** with a phone number you control. Confirm receipt and review the communication log. Live messages may consume paid credit.
+No local sandbox is provided for this provider. Use its own test mode if available; otherwise treat connection tests as live messages that may consume credit.
 
 ##### Production Testing
 
-Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
+Send a test message to a phone number you control. Confirm receipt and review the communication log. Check the provider account's destination restrictions and message charges.
 
 #### Troubleshooting
 
@@ -128,11 +128,11 @@ Use **Communication Settings > SMS** to select BulkSMSBD, enter the provider det
 
 ##### Sandbox Testing
 
-Use **Test SMS Connection** with a phone number you control. Confirm receipt and review the communication log. Live messages may consume paid credit.
+No local sandbox is provided for this provider. Use its own test mode if available; otherwise treat connection tests as live messages that may consume credit.
 
 ##### Production Testing
 
-Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
+Send a test message to a phone number you control. Confirm receipt and review the communication log. Check the provider account's destination restrictions and message charges.
 
 #### Troubleshooting
 
@@ -172,7 +172,7 @@ Send a test SMS only to a number permitted by your Twilio account. Confirm recei
 
 ##### Production Testing
 
-Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
+Send a test message to a phone number you control. Confirm receipt and review the communication log. Check the provider account's destination restrictions and message charges.
 
 #### Troubleshooting
 
@@ -212,7 +212,7 @@ Use the connection test with a number you control. Verify both the provider resp
 
 ##### Production Testing
 
-Use the provider's connection test with a phone number you control. Confirm that the message arrives and review the communication log. Live messages may consume paid credit; for Twilio, ensure the destination is permitted by your account.
+Send a test message to a phone number you control. Confirm receipt and review the communication log. Check the provider account's destination restrictions and message charges.
 
 #### Troubleshooting
 
