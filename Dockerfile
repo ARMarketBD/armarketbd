@@ -18,19 +18,24 @@ RUN cp .env.example .env \
     && bun run build \
     && rm .env
 
-# Run the application on Node.js so node:sqlite uses the supported runtime.
+# Run Node.js and PostgreSQL in the same container. PostgreSQL data must be
+# mounted on durable storage when SELF_HOSTED_POSTGRES is enabled.
 FROM node:22-bookworm-slim AS runtime
 
 ENV NODE_ENV=production
 WORKDIR /app
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-15 gosu \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build --chown=node:node /app /app
+COPY docker/entrypoint.sh /usr/local/bin/armarket-entrypoint
+RUN chmod 0755 /usr/local/bin/armarket-entrypoint \
+    && mkdir -p /app/storage/data /app/storage/uploads /app/storage/private /var/lib/postgresql/data \
+    && chown -R node:node /app/storage \
+    && chown -R postgres:postgres /var/lib/postgresql
 
-RUN mkdir -p /app/storage/data /app/storage/uploads /app/storage/private \
-    && chown -R node:node /app/storage
+EXPOSE 3000 5432
 
-USER node
-
-EXPOSE 3000
-
-CMD ["node", "--import", "tsx", "bootstrap/app.ts"]
+ENTRYPOINT ["/usr/local/bin/armarket-entrypoint"]
