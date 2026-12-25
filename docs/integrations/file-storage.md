@@ -32,6 +32,10 @@ Set FILESYSTEM_DISK=local in the server environment. Ensure the application proc
 2. Create or verify the storage directory and its ownership/permissions for the application process.
 3. Restart or redeploy the application if required by your environment.
 
+##### Interface Setup
+
+Use the application's normal upload feature to add files. There is no separate provider dashboard or storage-provider screen required for the local driver.
+
 #### Live Testing
 
 Upload a test file through an application feature that uses storage. Confirm that the upload succeeds and that the file can be retrieved through the application. Remove the test file afterward.
@@ -65,6 +69,10 @@ Set FILESYSTEM_DISK to the S3 driver configured by the application. For Cloudfla
 2. Create credentials with the required bucket permissions.
 3. Set the bucket, region, credentials and endpoint in the server environment.
 4. Select the S3 filesystem disk and deploy the configuration.
+
+##### Interface Setup
+
+Use the application's normal upload and file-management features. Configure the bucket and credentials with the provider and server environment; do not expect a separate in-app screen for S3 account credentials.
 
 #### Live Testing
 
