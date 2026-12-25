@@ -436,6 +436,7 @@ export function initializeDatabase() {
       shipping_address TEXT,
       idempotency_key TEXT,
       courier_dispatch TEXT,
+      call_state TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -1098,6 +1099,35 @@ export function initializeDatabase() {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS call_logs (
+      id TEXT PRIMARY KEY,
+      provider_call_id TEXT,
+      direction TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      order_id TEXT,
+      phone_masked TEXT NOT NULL,
+      status TEXT NOT NULL,
+      digits TEXT,
+      duration_seconds INTEGER,
+      error TEXT,
+      initiated_by TEXT,
+      answered_at TEXT,
+      ended_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_call_logs_created ON call_logs(created_at);
+    CREATE INDEX IF NOT EXISTS idx_call_logs_order ON call_logs(order_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_call_logs_provider ON call_logs(provider_call_id);
+
+    CREATE TABLE IF NOT EXISTS call_events (
+      call_id TEXT NOT NULL REFERENCES call_logs(id) ON DELETE CASCADE,
+      event_key TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (call_id, event_key)
+    );
+
     CREATE TABLE IF NOT EXISTS courier_settings (
       id TEXT PRIMARY KEY,
       provider TEXT NOT NULL DEFAULT 'paperfly',
@@ -1451,6 +1481,7 @@ export function initializeDatabase() {
       ['grand_total', 'REAL'],
       ['buyer_thana', 'TEXT'],
       ['courier_dispatch', 'TEXT'],
+      ['call_state', 'TEXT'],
     ];
     for (const [colName, colDef] of importerOrderCols) {
       if (!orderCols.includes(colName)) {
@@ -2294,8 +2325,10 @@ export function parseProductRow(row: any): any {
 
 export function parseOrderRow(row: any): any {
   if (!row) return undefined;
+  const { call_state: callState, ...columns } = row;
   return {
-    ...row,
+    ...columns,
+    ...(typeof callState === 'string' ? safeJsonParse(callState, {}) : {}),
     items: typeof row.items === 'string' ? safeJsonParse(row.items, []) : row.items || [],
     status_history: typeof row.status_history === 'string' ? safeJsonParse(row.status_history, undefined) : row.status_history,
     total_amount: Number(row.total_amount || 0),

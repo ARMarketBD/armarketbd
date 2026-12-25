@@ -27,20 +27,20 @@ import {
 } from '../app/Services/staffRbacService';
 import { MAX_PRODUCT_IMAGES, normalizeProductMediaInput } from '../app/Support/productMedia';
 import {
-  getIvrSettings,
-  hideIvrKey,
-  saveIvrSettings,
-  triggerTestCall,
   dispatchOutboundIvrCall,
   enqueueOrderForIvr,
-  handleIvrCallback,
+  getIvrSettingsView,
   getLiveCallMonitor,
-  manualConfirmOrder,
+  hideIvrKey,
+  IvrSettingsError,
   manualCancelOrder,
+  manualConfirmOrder,
   manualMarkUnanswered,
   manualRetryCall,
-  simulateBulkOrders,
+  saveIvrSettings,
+  triggerTestCall,
 } from '../app/Services/ivrService';
+import { listCalls } from '../app/Services/callLogService';
 import { getImageSettings, updateImageSettings } from '../app/Services/imageSettingsService';
 import {
   enqueueReprocessAllAssets,
@@ -257,6 +257,16 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
   }
 
   if (p === '/platform-settings') {
+    // The calling key has its own permission, whichever way it is sent.
+    const changesCalling = m !== 'GET' && (req.body?.section === 'ipNumberApi' || Boolean(req.body?.data?.ipNumberApi));
+    if (changesCalling || (m === 'GET' && hasModuleActionPermission(actor, 'ip-number-api', 'view'))) {
+      if (changesCalling && !hasModuleActionPermission(actor, 'ip-number-api', 'edit')) {
+        deny('ip-number-api:edit');
+        return;
+      }
+      next();
+      return;
+    }
     const mods: SidebarModuleKey[] = [
       'advance-payment-settings',
       'website-seo',
@@ -1117,8 +1127,8 @@ let platformSettings: Record<string, any> = {
     },
   },
   ipNumberApi: {
-    gatewayUrl: 'https://api.your-pbx-provider.com/v1',
-    apiAuthKey: 'pbx_live_key_9938a8e104fbd73a8829',
+    gatewayUrl: '',
+    apiAuthKey: '',
     autoRetryPolicy: true,
     maxRetries: 3,
     retryInterval: 30,
@@ -1171,7 +1181,7 @@ function saveSettingsToDisk() {
 adminRouter.get('/platform-settings', (_req: Request, res: Response): void => {
   res.json({
     success: true,
-    settings: { ...platformSettings, ipNumberApi: hideIvrKey(platformSettings.ipNumberApi) },
+    settings: { ...platformSettings, ipNumberApi: getIvrSettingsView() },
   });
 });
 
@@ -1200,9 +1210,13 @@ adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
     res.json({
       success: true,
       message: 'Platform settings saved successfully.',
-      settings: { ...platformSettings, ipNumberApi: hideIvrKey(platformSettings.ipNumberApi) },
+      settings: { ...platformSettings, ipNumberApi: getIvrSettingsView() },
     });
   } catch (error) {
+    if (error instanceof IvrSettingsError) {
+      res.status(400).json({ success: false, error: error.message });
+      return;
+    }
     res.status(500).json({ error: 'Failed to save settings.' });
   }
 });
@@ -1575,111 +1589,53 @@ adminRouter.put('/locations/display-settings', (req: Request, res: Response): vo
   }
 });
 
-/**
- * GET /api/admin/ivr/settings
- * Retrieves active IVR configuration
- */
+/** Calling provider settings, without the key. */
 adminRouter.get('/ivr/settings', (_req: Request, res: Response): void => {
+  res.json({ success: true, settings: getIvrSettingsView() });
+});
+
+/** Call history. Phone numbers are masked. */
+adminRouter.get('/ivr/calls', (req: Request, res: Response): void => {
   try {
-    const config = getIvrSettings();
-    res.json({
-      success: true,
-      settings: hideIvrKey(config),
-    });
-  } catch (error) {
-    res.status(500).json({ error: 'Failed to fetch IVR settings' });
+    const { search, page, page_size: pageSize } = req.query;
+    res.json({ success: true, ...listCalls({ search: String(search || '').trim(), page: Number(page), pageSize: Number(pageSize) }) });
+  } catch (error: any) {
+    console.error('Error loading call history:', error?.name);
+    res.status(500).json({ success: false, error: 'Failed to load the call history.' });
   }
 });
 
-/**
- * POST /api/admin/ivr/test-call
- * Triggers outbound test IVR call and returns real HTTP status feedback
- */
+/** Calls an admin's own number to check the provider. */
 adminRouter.post('/ivr/test-call', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { phone, test_order_id } = req.body;
-    const testPhone = phone || '+880 1711-000000';
-    const result = await triggerTestCall(testPhone, test_order_id);
-    res.json(result);
+    const result = await triggerTestCall(String(req.body?.phone || ''), req.user?.email);
+    res.status(result.success ? 200 : 400).json(result);
   } catch (error: any) {
-    console.error('Error during test call dispatch:', error);
-    res.status(500).json({
-      success: false,
-      httpStatus: 500,
-      error: error.message || 'Internal error dispatching test call',
-    });
+    console.error('Test call error:', error?.name);
+    res.status(500).json({ success: false, error: 'The test call failed.' });
   }
 });
 
-/**
- * POST /api/admin/ivr/dispatch-call
- * Triggers an immediate outbound IVR confirmation call for an existing order
- */
+/** Calls the customer of an order. The number always comes from the order. */
 adminRouter.post('/ivr/dispatch-call', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { order_id, phone } = req.body;
-    if (!order_id) {
-      res.status(400).json({ success: false, error: 'Order ID is required' });
-      return;
+    const result = await dispatchOutboundIvrCall(String(req.body?.order_id || ''), { initiatedBy: req.user?.email });
+    if (result.success) {
+      db.recordActivityLog({
+        action: 'Called customer',
+        category: 'order',
+        actor_id: req.user?.id,
+        actor_name: req.user?.name,
+        actor_email: req.user?.email,
+        actor_role: req.user?.admin_type || req.user?.role,
+        ip: req.ip,
+        details: `Called the customer of order ${req.body.order_id}`,
+      });
     }
-    if (db.isSyntheticOrderId(order_id)) {
-      res.status(400).json({ success: false, error: 'Synthetic or test order IDs cannot be dispatched.' });
-      return;
-    }
-    const existingOrder = db.findOrderById(order_id);
-    if (!existingOrder) {
-      res.status(404).json({ success: false, error: `Order #${order_id} does not exist.` });
-      return;
-    }
-    const result = await dispatchOutboundIvrCall(order_id, phone);
-    res.json(result);
+    res.status(result.success ? 200 : 400).json(result);
   } catch (error: any) {
-    console.error('Error dispatching IVR call:', error);
-    res.status(500).json({ success: false, error: error.message || 'Failed to dispatch IVR call' });
-  }
-});
-
-/**
- * POST /api/admin/ivr/simulate-keypress
- * Simulates a DTMF Keypress (1: Confirm, 2: Cancel, 9: Agent, or unanswered/busy)
- */
-adminRouter.post('/ivr/simulate-keypress', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { order_id, keypress } = req.body;
-    if (!order_id || !keypress) {
-      res.status(400).json({ success: false, error: 'order_id and keypress are required' });
-      return;
-    }
-    if (db.isSyntheticOrderId(order_id)) {
-      res.status(400).json({ success: false, error: 'Synthetic or test order IDs are not permitted.' });
-      return;
-    }
-
-    const payload: any = {
-      order_id,
-      call_id: `sim_${Date.now()}`,
-      duration_seconds: 15,
-    };
-
-    if (keypress === '1' || keypress === '2' || keypress === '9') {
-      payload.digits = keypress;
-      payload.event = keypress === '1' ? 'confirm' : keypress === '2' ? 'cancel' : 'support_transfer';
-      payload.call_status = 'answered';
-    } else {
-      payload.call_status = keypress; // 'unanswered' | 'busy' | 'failed'
-      payload.event = keypress === 'busy' ? 'busy' : 'no_answer';
-    }
-
-    const callbackResult = await handleIvrCallback(payload);
-    const updatedOrder = db.findOrderById(order_id);
-
-    res.json({
-      ...callbackResult,
-      order: updatedOrder,
-    });
-  } catch (error: any) {
-    console.error('Error simulating IVR keypress:', error);
-    res.status(500).json({ success: false, error: error.message || 'Failed to simulate keypress' });
+    console.error('Call error:', error?.name);
+    res.status(500).json({ success: false, error: 'The call failed.' });
   }
 });
 
@@ -1757,28 +1713,18 @@ adminRouter.post('/ivr/manual-unanswered', (req: Request, res: Response): void =
  */
 adminRouter.post('/ivr/manual-retry', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { order_id, phone } = req.body;
+    const { order_id } = req.body;
     if (!order_id) {
       res.status(400).json({ success: false, error: 'Order ID is required' });
       return;
     }
-    const result = await manualRetryCall(order_id, phone);
+    const result = await manualRetryCall(order_id);
     res.json(result);
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message || 'Failed to retry call' });
   }
 });
 
-/**
- * POST /api/admin/ivr/simulate-bulk
- * PERMANENTLY DISABLED: Prevent fake/mock bulk order generation
- */
-adminRouter.post('/ivr/simulate-bulk', async (_req: Request, res: Response): Promise<void> => {
-  res.status(403).json({
-    success: false,
-    error: 'Simulated bulk order creation is permanently disabled.',
-  });
-});
 
 /**
  * GET /api/admin/activity-logs

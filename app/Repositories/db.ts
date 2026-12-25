@@ -1233,6 +1233,17 @@ function syncProductInventoryNotifications(
   return { notified: false, cleared: false, meta: null };
 }
 
+/** Confirmation call fields, stored together as JSON in orders.call_state. */
+const ORDER_CALL_FIELDS = [
+  'ivr_status',
+  'ivr_attempts',
+  'ivr_last_call',
+  'ivr_next_retry',
+  'ivr_call_id',
+  'ivr_notes',
+  'cancellation_reason',
+] as const;
+
 function saveOrdersToDisk() {
   try {
     if (!fs.existsSync(DATA_DIR)) {
@@ -1252,7 +1263,7 @@ function saveOrdersToDisk() {
         order_segment, coupon_code, coupon_discount, applied_discount, is_free_shipping, coupon_funded_by,
         commission_rate, commission_amount, status, status_history, invoice_number, invoice_url,
         delivery_partner, tracking_code, estimated_delivery, shipping_cost, shipping_address,
-        idempotency_key, courier_dispatch, created_at, updated_at
+        idempotency_key, courier_dispatch, call_state, created_at, updated_at
       ) VALUES (
         ?, ?, ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
@@ -1264,7 +1275,7 @@ function saveOrdersToDisk() {
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, ?
+        ?, ?, ?, ?, ?
       )
       ON CONFLICT(id) DO UPDATE SET
         buyer_id = excluded.buyer_id,
@@ -1325,6 +1336,7 @@ function saveOrdersToDisk() {
         shipping_address = excluded.shipping_address,
         idempotency_key = COALESCE(excluded.idempotency_key, orders.idempotency_key),
         courier_dispatch = excluded.courier_dispatch,
+        call_state = excluded.call_state,
         updated_at = excluded.updated_at
     `);
 
@@ -1372,6 +1384,7 @@ function saveOrdersToDisk() {
         o.shipping_address || null,
         o.idempotency_key || null,
         o.courier_dispatch ? JSON.stringify(o.courier_dispatch) : null,
+        JSON.stringify(Object.fromEntries(ORDER_CALL_FIELDS.map((field) => [field, o[field]]))),
         o.created_at || new Date().toISOString(), o.updated_at || new Date().toISOString()
       );
     }

@@ -193,6 +193,7 @@ export const ordersTable = sqliteTable('orders', {
   shipping_address: text('shipping_address'),
   idempotency_key: text('idempotency_key'),
   courier_dispatch: text('courier_dispatch'), // JSON summary for order lists; courier_shipments holds the real data
+  call_state: text('call_state'), // JSON with the confirmation call fields (ivr_*) and the cancellation reason
   created_at: text('created_at').notNull(),
   updated_at: text('updated_at').notNull(),
 });
@@ -969,6 +970,32 @@ export const courierAreasTable = sqliteTable('courier_areas', {
   provider: text('provider').notNull(),
   district: text('district').notNull(),
   thana: text('thana').notNull(),
+});
+
+/** Phone calls. Only a masked number is kept, and call audio is never stored. */
+export const callLogsTable = sqliteTable('call_logs', {
+  id: text('id').primaryKey(),
+  provider_call_id: text('provider_call_id'),
+  direction: text('direction').notNull(), // 'outbound' | 'inbound'
+  purpose: text('purpose').notNull(), // 'confirmation' | 'retry' | 'test' | 'inbound'
+  order_id: text('order_id'),
+  phone_masked: text('phone_masked').notNull(),
+  status: text('status').notNull(), // See CallStatus in app/Services/callLogService.ts
+  digits: text('digits'),
+  duration_seconds: integer('duration_seconds'),
+  error: text('error'),
+  initiated_by: text('initiated_by'),
+  answered_at: text('answered_at'),
+  ended_at: text('ended_at'),
+  created_at: text('created_at').notNull(),
+  updated_at: text('updated_at').notNull(),
+});
+
+/** Webhook events already handled, so a repeated one changes nothing. */
+export const callEventsTable = sqliteTable('call_events', {
+  call_id: text('call_id').notNull(),
+  event_key: text('event_key').notNull(),
+  created_at: text('created_at').notNull(),
 });
 
 export const homepageBannersTable = sqliteTable('homepage_banners', {
