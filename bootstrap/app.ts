@@ -103,6 +103,8 @@ async function startServer() {
     if (!product) {
       res.status(404);
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    } else if ((product as any).noindex === true || (product as any).is_indexable === false || /noindex/i.test(String((product as any).meta_robots || ''))) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     }
     next();
   });
