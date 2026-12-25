@@ -53,7 +53,7 @@ function classify(err: any): DatabaseErrorKind {
   if (POSTGRES_KINDS[code]) return POSTGRES_KINDS[code];
   if (MYSQL_KINDS[code]) return MYSQL_KINDS[code];
   if (CONNECTION_CODES.has(code)) return 'connection';
-  if (/Connection terminated|connection timeout|Pool is closed|Can't add new command when connection is in closed state/i.test(message)) return 'connection';
+  if (/Connection terminated|Client has encountered a connection error|connection timeout|Pool is closed|Can't add new command when connection is in closed state/i.test(message)) return 'connection';
   if (/UNIQUE constraint failed/.test(message)) return 'unique';
   if (/FOREIGN KEY constraint failed/.test(message)) return 'foreign_key';
   if (/CHECK constraint failed/.test(message)) return 'check';

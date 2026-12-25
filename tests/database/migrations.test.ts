@@ -147,6 +147,41 @@ describe.runIf(configured.driver !== 'sqlite')('versioned migrations', () => {
   });
 });
 
+describe.runIf(configured.driver !== 'sqlite')('lost connections', () => {
+  it('fail the transaction they interrupt, and are replaced for the next query', async () => {
+    const connection = await createTestDatabase(configured as NetworkConnectionConfig);
+    const [appEngine, adminEngine] = [createNetworkDatabase(connection), createNetworkDatabase(connection)];
+    open.push(appEngine, adminEngine);
+    const app = new DatabaseClient(() => appEngine);
+    const admin = new DatabaseClient(() => adminEngine);
+    await app.exec('CREATE TABLE probe (id INTEGER PRIMARY KEY)');
+
+    const dropConnections = async () => {
+      if (configured.driver === 'pgsql') {
+        await admin.prepare('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()').all();
+      } else {
+        const own = 'SELECT id FROM information_schema.processlist WHERE db = DATABASE() AND id <> CONNECTION_ID()';
+        for (const { id } of await admin.prepare(own).all()) await admin.exec(`KILL ${id}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    };
+
+    await dropConnections();
+    await app.prepare('INSERT INTO probe (id) VALUES (1)').run();
+
+    await expect(
+      app.transaction(async () => {
+        await app.prepare('INSERT INTO probe (id) VALUES (2)').run();
+        await dropConnections();
+        await app.prepare('INSERT INTO probe (id) VALUES (3)').run();
+      })
+    ).rejects.toMatchObject({ kind: 'connection' });
+
+    await app.transaction(() => app.prepare('INSERT INTO probe (id) VALUES (4)').run());
+    expect((await app.prepare('SELECT id FROM probe ORDER BY id').all()).map((row) => row.id)).toEqual([1, 4]);
+  });
+});
+
 describe('SQLite files from older versions', () => {
   it('get the tables and columns they lack and keep their data', () => {
     const sqlite = new DatabaseSync(path.join(temporaryFolder(), 'old.db'));

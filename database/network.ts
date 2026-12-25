@@ -127,8 +127,10 @@ function createPostgres(connection: NetworkConnectionConfig): NetworkDatabase {
     keepAlive: true,
     types: pgTypes,
   });
-  // Without a listener, a server restart while a connection is idle would crash the process.
+  // A lost connection is also reported as an event, which stops the process when nobody listens. The pool
+  // covers idle connections only, so connections in use need their own listener. Their query rejects too.
   pool.on('error', (err) => console.warn('[Database] Idle PostgreSQL connection closed:', err.message));
+  pool.on('connect', (client) => void client.on('error', () => {}));
   const drizzle = drizzlePg(pool, { schema: pgSchema });
 
   return {
