@@ -27,6 +27,8 @@ services:
         value: "5432"
       - key: DB_DATABASE
         value: armarket
+      - key: SQLITE_DATABASE
+        value: /tmp/armarket-data/armarket.db
       - key: DB_USERNAME
         value: armarket
       - key: DB_PASSWORD
