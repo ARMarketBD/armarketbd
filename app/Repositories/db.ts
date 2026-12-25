@@ -2247,6 +2247,24 @@ export function registerOrderDeductionHooks(hooks: OrderDeductionHooks): void {
   orderDeductionHooks = { ...orderDeductionHooks, ...hooks };
 }
 
+type OrderStatusListener = (orderId: string, status: string) => void;
+const orderStatusListeners: OrderStatusListener[] = [];
+
+/** Runs the listener after an order's status has changed and been saved. */
+export function onOrderStatusChange(listener: OrderStatusListener): void {
+  orderStatusListeners.push(listener);
+}
+
+function notifyOrderStatusChange(orderId: string, status: string): void {
+  for (const listener of orderStatusListeners) {
+    try {
+      listener(orderId, status);
+    } catch (err) {
+      console.error('Order status listener error:', err);
+    }
+  }
+}
+
 export const db = {
   drizzle: drizzleDb,
   sqlite,
@@ -3238,11 +3256,24 @@ export const db = {
       status: string;
     }> = [];
 
+    // Parcels that came back, or are still being reviewed, must not release earnings.
+    const parcelReviews = new Map(
+      (
+        sqlite
+          .prepare(
+            `SELECT order_id, review_status, review_outcome FROM courier_shipments
+             WHERE seller_id = ? AND status <> 'cancelled' AND review_status IS NOT NULL`
+          )
+          .all(sellerId) as Array<{ order_id: string; review_status: string; review_outcome: string | null }>
+      ).map((row) => [row.order_id, row.review_status === 'pending' ? 'pending' : row.review_outcome])
+    );
+
     for (const order of sellerOrders) {
       const st = String(order.status || '').trim().toLowerCase();
+      const parcelReview = parcelReviews.get(order.id);
       const ivr = String((order as any).ivr_status || '').trim().toLowerCase();
       const isCanceled =
-        st === 'cancelled' || st === 'canceled' || st === 'rejected' || ivr === 'cancelled';
+        st === 'cancelled' || st === 'canceled' || st === 'rejected' || ivr === 'cancelled' || parcelReview === 'returned';
 
       const isDirectSeller = (order as any).seller_id === sellerId;
       const sellerItems = order.items.filter((item) => {
@@ -3264,7 +3295,7 @@ export const db = {
       }
 
       // STRICT ESCROW GUARDRAIL: Only strictly 'delivered' or 'completed' unlocks payout/revenue
-      const isDelivered = st === 'delivered' || st === 'completed';
+      const isDelivered = (st === 'delivered' || st === 'completed') && parcelReview !== 'pending';
 
       if (!isDelivered) {
         escrowLockedAmount += orderGross;
@@ -4152,6 +4183,7 @@ export const db = {
       } catch (hookErr) {
         console.error('Order deduction lifecycle hook error:', hookErr);
       }
+      notifyOrderStatusChange(order.id, nextStatus);
     }
 
     return order;
@@ -4218,6 +4250,7 @@ export const db = {
     } catch (hookErr) {
       console.error('Order deduction lifecycle hook error:', hookErr);
     }
+    if (s !== prevStatus) notifyOrderStatusChange(order.id, s);
 
     return order;
   },

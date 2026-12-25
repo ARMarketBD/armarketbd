@@ -22,6 +22,7 @@ import { validateImporterProductConfig } from '../src/utils/importShipping';
 import { isProductLowStock } from '../src/utils/inventory';
 import { MAX_PRODUCT_IMAGES, normalizeProductMediaInput } from '../app/Support/productMedia';
 import { dispatchOrderStatusNotifications } from '../app/Services/notificationDispatchService';
+import { sellerCourierRouter } from './courierRoutes';
 import { sellerDeductionRouter } from './deductionRoutes';
 
 export const sellerRouter = Router();
@@ -51,6 +52,7 @@ const kycImageUpload = multer({
 sellerRouter.use(authMiddleware);
 sellerRouter.use(requireRole('seller'));
 sellerRouter.use('/deductions', sellerDeductionRouter);
+sellerRouter.use('/courier', sellerCourierRouter);
 
 /**
  * POST /api/seller/kyc/upload-image
@@ -1192,18 +1194,6 @@ function executeOrderStatusTransition(
     },
   };
 
-  if (newStatus === 'ready_for_shipment' || newStatus === 'ready_for_bangladesh_delivery') {
-    updates.courier_dispatch = {
-      courier: 'Steadfast / RedX Express API',
-      tracking_id: `STF-${Math.floor(100000 + Math.random() * 900000)}`,
-      dispatched_at: new Date().toISOString(),
-      status: 'booking_requested',
-      message: isImport
-        ? 'Automated courier API request triggered successfully. Parcel ready for pickup in Bangladesh warehouse.'
-        : 'Automated courier API request triggered successfully. Parcel ready for pickup.',
-    };
-  }
-
   const previousStatus = String(order.status || 'pending').toLowerCase();
   const updatedOrder = db.updateOrder(order.id, updates);
 
@@ -1248,11 +1238,7 @@ const handleSellerOrderStatusUpdate = (req: Request, res: Response): void => {
 
     res.json({
       success: true,
-      message: `Order status updated to ${newStatus.toUpperCase()}${
-        newStatus === 'ready_for_shipment' || newStatus === 'ready_for_bangladesh_delivery'
-          ? ' & Courier API Booking Requested!'
-          : ''
-      }`,
+      message: `Order status updated to ${newStatus.toUpperCase()}`,
       order: result.order,
     });
   } catch (error) {

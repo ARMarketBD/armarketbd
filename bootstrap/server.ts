@@ -41,6 +41,7 @@ import {
   startNotificationQueueWorker,
   stopNotificationQueueWorker,
 } from '../app/Services/notificationQueueService';
+import { getCustomerShipments, startCourierWorker } from '../app/Services/courier/courierShipmentService';
 import { startMimsmsWorker } from '../app/Services/mimsmsService';
 import {
   getTrendingProducts,
@@ -569,6 +570,7 @@ async function startServer() {
             shipped_at: statusHistory.shipped_at,
             delivered_at: statusHistory.delivered_at,
           },
+          shipments: getCustomerShipments(matchedOrder.id),
           items: enrichedItems.map((item: any) => ({
             product_id: item.product_id,
             title: item.title || item.product_title || item.name,
@@ -708,6 +710,8 @@ async function startServer() {
     startNotificationQueueWorker();
     // Start MiMSMS delivery report and balance checks
     startMimsmsWorker();
+    // Start courier registrations, shipments, cancellations and tracking
+    startCourierWorker();
     // Start 15-minute Seller Automatic Deduction scheduler
     startSellerDeductionScheduler();
     // Start 30-second Market Feed poll expiry & notification worker

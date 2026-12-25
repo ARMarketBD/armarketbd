@@ -1101,7 +1101,6 @@ export function initializeDatabase() {
       id TEXT PRIMARY KEY,
       provider TEXT NOT NULL DEFAULT 'paperfly',
       is_enabled INTEGER NOT NULL DEFAULT 0,
-      sandbox_mode INTEGER NOT NULL DEFAULT 1,
       api_base_url TEXT,
       username_enc TEXT,
       password_enc TEXT,
@@ -1137,8 +1136,10 @@ export function initializeDatabase() {
       pickup_address TEXT,
       pickup_district TEXT,
       pickup_thana TEXT,
+      pickup_changed INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'pending',
       attempts INTEGER NOT NULL DEFAULT 0,
+      next_run_at TEXT,
       last_error TEXT,
       registered_at TEXT,
       created_at TEXT NOT NULL,
@@ -1161,9 +1162,18 @@ export function initializeDatabase() {
       cod_amount REAL NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'pending',
       attempts INTEGER NOT NULL DEFAULT 0,
-      max_attempts INTEGER NOT NULL DEFAULT 3,
+      max_attempts INTEGER NOT NULL DEFAULT 5,
       next_run_at TEXT,
       last_error TEXT,
+      error_code TEXT,
+      needs_check INTEGER NOT NULL DEFAULT 0,
+      cancel_state TEXT,
+      cancel_attempts INTEGER NOT NULL DEFAULT 0,
+      review_status TEXT,
+      review_outcome TEXT,
+      review_note TEXT,
+      reviewed_by TEXT,
+      reviewed_at TEXT,
       submitted_at TEXT,
       last_synced_at TEXT,
       delivered_at TEXT,
@@ -1188,6 +1198,13 @@ export function initializeDatabase() {
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_events_dedup ON courier_shipment_events(shipment_id, event_type, occurred_at);
+
+    CREATE TABLE IF NOT EXISTS courier_areas (
+      provider TEXT NOT NULL,
+      district TEXT NOT NULL,
+      thana TEXT NOT NULL,
+      PRIMARY KEY (provider, district, thana)
+    );
 
     CREATE TABLE IF NOT EXISTS courier_thana_map (
       id TEXT PRIMARY KEY,
@@ -2075,7 +2092,32 @@ export function initializeDatabase() {
     }
   }
 
+  addMissingCourierColumns();
   initializeHomepageBanners();
+}
+
+/** Updates courier tables that were created before these columns existed. */
+function addMissingCourierColumns(): void {
+  const added: Record<string, Record<string, string>> = {
+    courier_merchants: { pickup_changed: 'INTEGER NOT NULL DEFAULT 0', next_run_at: 'TEXT' },
+    courier_shipments: {
+      error_code: 'TEXT',
+      needs_check: 'INTEGER NOT NULL DEFAULT 0',
+      cancel_state: 'TEXT',
+      cancel_attempts: 'INTEGER NOT NULL DEFAULT 0',
+      review_status: 'TEXT',
+      review_outcome: 'TEXT',
+      review_note: 'TEXT',
+      reviewed_by: 'TEXT',
+      reviewed_at: 'TEXT',
+    },
+  };
+  for (const [table, columns] of Object.entries(added)) {
+    const existing = new Set(sqlite.prepare(`PRAGMA table_info('${table}')`).all().map((c: any) => c.name));
+    for (const [column, type] of Object.entries(columns)) {
+      if (!existing.has(column)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type};`);
+    }
+  }
 }
 
 /** Creates the homepage banner table and fills it with the original banners, once. */

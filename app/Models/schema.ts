@@ -963,6 +963,13 @@ export const smsDeliveryChecksTable = sqliteTable('sms_delivery_checks', {
   created_at: text('created_at').notNull(),
 });
 
+/** The courier's own list of places, imported by an admin. */
+export const courierAreasTable = sqliteTable('courier_areas', {
+  provider: text('provider').notNull(),
+  district: text('district').notNull(),
+  thana: text('thana').notNull(),
+});
+
 export const homepageBannersTable = sqliteTable('homepage_banners', {
   id: text('id').primaryKey(),
   kind: text('kind').notNull(), // 'main' | 'side' | 'category'
@@ -984,7 +991,6 @@ export const courierSettingsTable = sqliteTable('courier_settings', {
   id: text('id').primaryKey(),
   provider: text('provider').notNull().default('paperfly'),
   is_enabled: integer('is_enabled').notNull().default(0),
-  sandbox_mode: integer('sandbox_mode').notNull().default(1),
   api_base_url: text('api_base_url'),
   username_enc: text('username_enc'),
   password_enc: text('password_enc'),
@@ -1020,8 +1026,10 @@ export const courierMerchantsTable = sqliteTable('courier_merchants', {
   pickup_address: text('pickup_address'),
   pickup_district: text('pickup_district'),
   pickup_thana: text('pickup_thana'),
-  status: text('status').notNull().default('pending'), // 'pending' | 'registered' | 'failed'
+  pickup_changed: integer('pickup_changed').notNull().default(0), // Changed after registration, so orders must carry the address
+  status: text('status').notNull().default('pending'), // 'pending' | 'registered' | 'needs_code' | 'failed'
   attempts: integer('attempts').notNull().default(0),
+  next_run_at: text('next_run_at'),
   last_error: text('last_error'),
   registered_at: text('registered_at'),
   created_at: text('created_at').notNull(),
@@ -1042,9 +1050,18 @@ export const courierShipmentsTable = sqliteTable('courier_shipments', {
   cod_amount: real('cod_amount').notNull().default(0),
   status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'submitted' | 'picked' | 'in_transit' | 'out_for_delivery' | 'on_hold' | 'delivered' | 'partial' | 'returned' | 'cancelled' | 'failed'
   attempts: integer('attempts').notNull().default(0),
-  max_attempts: integer('max_attempts').notNull().default(3),
+  max_attempts: integer('max_attempts').notNull().default(5),
   next_run_at: text('next_run_at'),
   last_error: text('last_error'),
+  error_code: text('error_code'), // Why a shipment is blocked, so it can be released when that is fixed
+  needs_check: integer('needs_check').notNull().default(0), // The courier may already have this order
+  cancel_state: text('cancel_state'), // 'requested' | 'failed'
+  cancel_attempts: integer('cancel_attempts').notNull().default(0),
+  review_status: text('review_status'), // 'pending' | 'resolved', for returned and partly delivered parcels
+  review_outcome: text('review_outcome'), // 'delivered' | 'returned'
+  review_note: text('review_note'),
+  reviewed_by: text('reviewed_by'),
+  reviewed_at: text('reviewed_at'),
   submitted_at: text('submitted_at'),
   last_synced_at: text('last_synced_at'),
   delivered_at: text('delivered_at'),

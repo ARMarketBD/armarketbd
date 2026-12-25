@@ -118,6 +118,8 @@ import { refreshSmsBalance } from '../app/Services/mimsmsService';
 import { smsService } from '../app/Services/smsService';
 import { emailService } from '../app/Services/emailService';
 import { notificationQueueService } from '../app/Services/notificationQueueService';
+import { hasPendingCourierReview } from '../app/Services/courier/courierShipmentService';
+import { adminCourierRouter } from './courierRoutes';
 import { adminDeductionRouter } from './deductionRoutes';
 
 export const adminRouter = Router();
@@ -358,6 +360,16 @@ function enforceGranularAdminRbac(req: Request, res: Response, next: NextFunctio
   if (/^\/products\/[^/]+\/courier-status$/.test(p)) {
     if (!hasAnyPerm(actor, [['manage-courier', 'edit'], ['manage-product', 'edit'], ['order-management', 'edit']])) {
       deny('manage-courier:edit');
+      return;
+    }
+    next();
+    return;
+  }
+
+  if (p === '/courier' || p.startsWith('/courier/')) {
+    const act: RbacAction = m === 'GET' ? 'view' : 'edit';
+    if (!hasModuleActionPermission(actor, 'manage-courier', act)) {
+      deny(`manage-courier:${act}`);
       return;
     }
     next();
@@ -930,7 +942,7 @@ adminRouter.get('/orders', (req: Request, res: Response): void => {
 const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
   try {
     const rawId = req.params?.id || req.body?.order_id || req.body?.id || req.body?.orderId;
-    const { status: rawStatus, courier_dispatch } = req.body || {};
+    const { status: rawStatus } = req.body || {};
 
     if (!rawId) {
       res.status(400).json({ success: false, error: 'Order ID is required.' });
@@ -970,6 +982,14 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
 
     const previousStatus = String(order.status || 'pending').trim().toLowerCase();
 
+    if (['delivered', 'completed'].includes(normalizedStatus) && hasPendingCourierReview(order.id)) {
+      res.status(409).json({
+        success: false,
+        error: 'A returned or partly delivered parcel in this order needs a review first. Open Manage Courier to record the result.',
+      });
+      return;
+    }
+
     // Update order status in database & SQLite
     let updated = db.updateOrderStatus(order.id, normalizedStatus);
     if (!updated) {
@@ -979,11 +999,6 @@ const handleAdminOrderStatusUpdate = (req: Request, res: Response): void => {
     if (!updated) {
       res.status(500).json({ success: false, error: 'Failed to update order in database.' });
       return;
-    }
-
-    // If courier dispatch info is provided, merge and persist
-    if (courier_dispatch) {
-      updated = db.updateOrder(order.id, { courier_dispatch }) || updated;
     }
 
     // Post-commit Customer & Seller in-app notifications + Email queue (suppressed automatically if status unchanged)
@@ -2387,7 +2402,6 @@ adminRouter.patch('/products/:id/courier-status', (req: Request, res: Response):
   try {
     const { id } = req.params;
     const { status } = req.body;
-    const trackingId = `PATHAO-IMP-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const updated = db.updateProduct(id, {
       courier_status: status || 'ready_for_delivery',
@@ -2400,9 +2414,8 @@ adminRouter.patch('/products/:id/courier-status', (req: Request, res: Response):
 
     res.json({
       success: true,
-      message: `Courier status changed to '${status || 'ready_for_delivery'}'. Automated Courier API unlocked with Tracking ID: ${trackingId}`,
+      message: `Courier status changed to '${status || 'ready_for_delivery'}'.`,
       product: updated,
-      trackingId,
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to update courier status.' });
@@ -5181,6 +5194,7 @@ adminRouter.post('/communication/queue/flush', async (_req: Request, res: Respon
 });
 
 adminRouter.use('/deductions', adminDeductionRouter);
+adminRouter.use('/courier', adminCourierRouter);
 
 
 
