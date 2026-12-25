@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ProductCard } from '../components/ProductCard';
 import { Product, ProductSegment } from '../types/marketplace';
+import { updatePageSeo } from '../utils/seo';
 import { ShopSidebarFilter } from '../components/ShopSidebarFilter';
 import { ProductToolbarControls } from '../components/ProductToolbarControls';
 import { LoadMorePagination } from '../components/LoadMorePagination';
@@ -171,6 +172,33 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     selectedSellerLevel,
     searchQuery,
   ]);
+
+  useEffect(() => {
+    if (!selectedCategory) {
+      updatePageSeo({
+        title: 'Shop Products | AR Market BD',
+        description: 'Explore retail, wholesale, and import products from AR Market BD sellers.',
+        canonicalPath: '/shop',
+      });
+      return;
+    }
+
+    const categoryTitle = `Buy ${selectedCategory} Products Online | AR Market BD`;
+    const categoryDescription = `Explore ${selectedCategory} products from trusted AR Market BD sellers. Compare available retail, wholesale, and import options.`;
+    updatePageSeo({
+      title: categoryTitle,
+      description: categoryDescription,
+      ogTitle: categoryTitle,
+      ogDescription: categoryDescription,
+      canonicalPath: `/shop?category=${encodeURIComponent(selectedCategory)}`,
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: categoryTitle,
+        description: categoryDescription,
+      },
+    });
+  }, [selectedCategory]);
 
   // Automatically reset visibleCount back to pageSize when any filter, search, or pageSize changes
   useEffect(() => {

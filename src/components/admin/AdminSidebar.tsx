@@ -31,8 +31,6 @@ import {
   ChevronRight,
   Search,
   X,
-  FileCode,
-  Compass,
   Sliders,
   Ticket,
   Wallet,
@@ -109,10 +107,6 @@ export type AdminViewKey =
   | 'role-permission'
   | 'admin-management'
   // Platform & System Settings
-  | 'website-seo'
-  | 'seo-general-identity'
-  | 'seo-xml-sitemap'
-  | 'seo-robots-txt'
   | 'payment-requests'
   | 'ip-number-api'
   | 'live-chat'
@@ -177,9 +171,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   liveChatUnreadCount = 0,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [seoExpanded, setSeoExpanded] = useState(
-    activeView.startsWith('seo-') || activeView === 'website-seo'
-  );
   const [levelExpanded, setLevelExpanded] = useState(
     activeView.startsWith('level-management')
   );
@@ -591,20 +582,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       {
         title: 'Platform & System Settings',
         items: [
-          ...(canShow('website-seo')
-            ? [
-                {
-                  key: 'website-seo' as AdminViewKey,
-                  label: 'Website & SEO',
-                  icon: Globe,
-                  subItems: [
-                    { key: 'seo-general-identity' as AdminViewKey, label: 'General Identity', icon: Compass },
-                    { key: 'seo-xml-sitemap' as AdminViewKey, label: 'XML Sitemap', icon: FileCode },
-                    { key: 'seo-robots-txt' as AdminViewKey, label: 'Robots.txt Protocol', icon: ScrollText },
-                  ],
-                },
-              ]
-            : []),
           ...(canShow('payment-requests')
             ? [
                 {
@@ -718,12 +695,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         if (window.innerWidth < 1024) {
           onCloseMobile();
         }
-      } else if (item.key === 'website-seo') {
-        const next = !seoExpanded;
-        setSeoExpanded(next);
-        if (next && !activeView.startsWith('seo-')) {
-          onSelectView('seo-general-identity');
-        }
       } else if (item.key === 'communication-settings') {
         const next = !communicationExpanded;
         setCommunicationExpanded(next);
@@ -815,8 +786,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       ? locationExpanded || activeView.startsWith('location-management')
                       : item.key === 'level-management'
                       ? levelExpanded || activeView.startsWith('level-management')
-                      : item.key === 'website-seo'
-                      ? seoExpanded
                       : item.key === 'communication-settings'
                       ? communicationExpanded || activeView.startsWith('communication-')
                       : item.key === 'seller-deduction-management'

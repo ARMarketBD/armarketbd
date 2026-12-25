@@ -34,6 +34,7 @@ import { imageDeliveryMiddleware } from '../app/Http/Middleware/imageDeliveryMid
 import { startImageQueueWorker } from '../app/Services/imageOptimizationService';
 import { startKycBackgroundService } from '../app/Services/kycImageService';
 import { getPublicSellerLevelMap } from '../app/Services/levelService';
+import { getRobotsTxt, getSitemapIndexXml, getSitemapXml, getSitemapSiteOrigin } from '../app/Services/seoSitemapService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
 import { handleCheckout, getServerDeliverySettings } from '../routes/checkoutRoutes';
 import { ensureLocationsSeeded, locationService } from '../app/Services/locationService';
@@ -201,6 +202,40 @@ async function startServer() {
   app.use('/api/tickets', ticketRouter);
   app.use('/api', marketplaceRouter);
   app.use('/api/upload', uploadRouter);
+
+  // Search-engine discovery endpoints are generated from current public marketplace data.
+  app.get('/robots.txt', (req, res) => {
+    res.type('text/plain').set('Cache-Control', 'public, max-age=300').send(getRobotsTxt(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`)));
+  });
+
+  app.get('/sitemap.xml', async (req, res) => {
+    try {
+      const xml = await getSitemapIndexXml(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`));
+      res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(xml);
+    } catch (error) {
+      console.error('[SEO] Failed to generate sitemap index:', error);
+      res.status(500).type('text/plain').send('Sitemap generation failed.');
+    }
+  });
+
+  app.get(/^\/sitemap-(pages|products|categories|stores|blog)(?:-(\d+))?\.xml$/, async (req, res) => {
+    try {
+      const match = String(req.path || '').match(/^\/sitemap-(pages|products|categories|stores|blog)(?:-(\d+))?\.xml$/);
+      if (!match) {
+        res.status(404).type('text/plain').send('Sitemap not found.');
+        return;
+      }
+      const xml = await getSitemapXml(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`), match[1], Number(match[2] || 1));
+      if (!xml) {
+        res.status(404).type('text/plain').send('Sitemap not found.');
+        return;
+      }
+      res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(xml);
+    } catch (error) {
+      console.error('[SEO] Failed to generate sitemap:', error);
+      res.status(500).type('text/plain').send('Sitemap generation failed.');
+    }
+  });
 
   // Public endpoint for active coupons (for real-time dashboard & checkout sync)
   app.get('/api/coupons', (_req, res) => {

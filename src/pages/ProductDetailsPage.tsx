@@ -35,6 +35,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { Product } from '../types/marketplace';
+import { resetDefaultSeo, updatePageSeo } from '../utils/seo';
 import { ProductReviews } from '../components/ProductReviews';
 import { authApi, AuthUser, secureFetch } from '../services/authApi';
 import { OptimizedImage } from '../components/OptimizedImage';
@@ -84,6 +85,45 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     if (!Array.isArray(allProducts) || allProducts.length === 0) return undefined;
     return allProducts.find((p) => p.id === productId) || allProducts[0];
   }, [productId, allProducts]);
+
+  useEffect(() => {
+    if (!product) {
+      resetDefaultSeo();
+      return;
+    }
+
+    const seoTitle = String((product as any).meta_title || '').trim() || `${product.title} | AR Market BD`;
+    const seoDescription = String((product as any).meta_description || '').trim() ||
+      String(product.description || '').replace(/\s+/g, ' ').slice(0, 160) ||
+      `Explore ${product.title} on AR Market BD.`;
+    const image = product.image || (Array.isArray(product.images) ? product.images[0] : undefined);
+    updatePageSeo({
+      title: seoTitle,
+      description: seoDescription,
+      ogTitle: seoTitle,
+      ogDescription: seoDescription,
+      ogImage: image,
+      ogType: 'product',
+      canonicalPath: `/product/${encodeURIComponent(product.id)}`,
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: product.title,
+        description: seoDescription,
+        image: image ? [image] : undefined,
+        sku: product.id,
+        brand: product.brand ? { '@type': 'Brand', name: product.brand } : undefined,
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: 'BDT',
+          price: Number(product.price || 0),
+          availability: product.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+          url: `${window.location.origin}/product/${encodeURIComponent(product.id)}`,
+        },
+      },
+    });
+    return () => resetDefaultSeo();
+  }, [product]);
 
   const lastTrackedProductIdRef = useRef<string | null>(null);
   useEffect(() => {

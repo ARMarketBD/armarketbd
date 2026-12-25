@@ -4,7 +4,6 @@ import { AdminSidebar, AdminViewKey } from '../../components/admin/AdminSidebar'
 import { AdminHeader } from '../../components/admin/AdminHeader';
 import { AdminProfileSecurityModal } from '../../components/admin/AdminProfileSecurityModal';
 import { DashboardOverviewView } from '../../components/admin/views/DashboardOverviewView';
-import { WebsiteSeoView } from '../../components/admin/views/WebsiteSeoView';
 import { SellerVerificationView } from '../../components/admin/views/SellerVerificationView';
 import { ManageSellersView } from '../../components/admin/views/ManageSellersView';
 import { ManageCustomersView } from '../../components/admin/views/ManageCustomersView';
@@ -198,7 +197,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     for (const mod of RBAC_MODULES) {
       if (canSeeSidebarModule(user, mod.key)) {
         if (mod.key === 'location-management') return 'location-management-countries';
-        if (mod.key === 'website-seo') return 'seo-general-identity';
         if (mod.key === 'social-footer') return 'slider-settings';
         if (mod.key === 'communication-settings') return 'communication-sms';
         if (mod.key === 'seller-deduction-management') {
@@ -683,18 +681,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
               {activeView === 'order-management' && (
                 <OrderManagementView onShowToast={onShowToast} />
-              )}
-
-              {(activeView === 'website-seo' || activeView === 'seo-general-identity') && (
-                <WebsiteSeoView initialSubTab="general-identity" onShowToast={onShowToast} />
-              )}
-
-              {activeView === 'seo-xml-sitemap' && (
-                <WebsiteSeoView initialSubTab="xml-sitemap" onShowToast={onShowToast} />
-              )}
-
-              {activeView === 'seo-robots-txt' && (
-                <WebsiteSeoView initialSubTab="robots-txt" onShowToast={onShowToast} />
               )}
 
               {activeView === 'ip-number-api' && (

@@ -188,7 +188,10 @@ export default function App() {
 
   // Search, Category & Brand Filter State
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilterCategory, setSelectedFilterCategory] = useState<string | null>(null);
+  const [selectedFilterCategory, setSelectedFilterCategory] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('category');
+  });
   const [selectedFilterBrand, setSelectedFilterBrand] = useState<string>('');
 
   // 100% Real Database Products List State (Zero mock data fallback)
@@ -493,6 +496,10 @@ export default function App() {
         setSelectedBlogSlug(decodeURIComponent(blogMatch[1]));
       }
       const cleanUrlPath = urlPath.split('?')[0];
+      if (cleanUrlPath === '/shop') {
+        const category = new URL(urlPath, window.location.origin).searchParams.get('category');
+        setSelectedFilterCategory(category || null);
+      }
       const profileMatch = cleanUrlPath.match(/^\/profile\/([^/?#]+)/i);
       if (profileMatch) {
         setSelectedProfileId(decodeURIComponent(profileMatch[1]));
