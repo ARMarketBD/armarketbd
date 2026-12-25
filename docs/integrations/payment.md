@@ -44,7 +44,11 @@ Use the checkout/payment settings to control Cash on Delivery availability. Veri
 
 ##### Sandbox Testing
 
-No automated payment-provider sandbox is available for these manual payment methods. Use a clearly marked test order and test instructions; do not submit a real transfer during sandbox testing.Place a test order using Cash on Delivery and verify the selected method, amount due and order status in the admin order view. Do not dispatch a real parcel for a test.
+No automated payment-provider sandbox is available for these manual payment methods. Use a clearly marked test order and test instructions; do not submit a real transfer during sandbox testing.
+
+##### Production Testing
+
+Place a test order using Cash on Delivery and verify the selected method, amount due and order status in the admin order view. Do not dispatch a real parcel for a test.
 
 #### Troubleshooting
 
@@ -81,7 +85,9 @@ Use the admin advance-payment settings to maintain the shop's receiving account 
 
 ##### Sandbox Testing
 
-No automated payment-provider sandbox is available for these manual payment methods. Use a clearly marked test order and test instructions; do not submit a real transfer during sandbox testing.##### Production Testing
+No automated payment-provider sandbox is available for these manual payment methods. Use a clearly marked test order and test instructions; do not submit a real transfer during sandbox testing.
+
+##### Production Testing
 
 For a production check, use an account you control and a low-value transfer only with explicit approval. Reconcile the transfer manually before changing the order's payment status.
 
