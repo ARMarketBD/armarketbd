@@ -19,8 +19,8 @@ const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET |
     ? crypto.createHmac('sha256', accessSecret).update('armarket:jwt:refresh:v1').digest('hex')
     : undefined);
 
-if (isProduction && (!accessSecret || accessSecret.length < 32)) {
-  throw new Error('JWT_ACCESS_SECRET must be configured with at least 32 characters in production.');
+if (isProduction && (!accessSecret || accessSecret.length < 32 || !refreshSecret || refreshSecret.length < 32)) {
+  throw new Error('JWT_ACCESS_SECRET must be configured with at least 32 characters in production, and any explicit JWT_REFRESH_SECRET must also be at least 32 characters.');
 }
 
 export const JWT_ACCESS_SECRET = accessSecret || crypto.randomBytes(48).toString('hex');
