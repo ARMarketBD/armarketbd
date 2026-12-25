@@ -4,10 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx bootstrap/server.ts",
+    "dev": "tsx bootstrap/app.ts",
     "build": "vite build",
-    "start": "tsx bootstrap/server.ts",
-    "admin:create": "tsx scripts/create-admin.ts",
+    "start": "tsx bootstrap/app.ts",
+    "admin": "tsx scripts/create-admin.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
