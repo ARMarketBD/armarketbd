@@ -1055,6 +1055,10 @@ export default function App() {
           onOpenCart={() => setIsCartOpen(true)}
           onOpenWishlist={() => setIsWishlistOpen(true)}
           onOpenAuth={(mode = 'signin') => {
+            if (mode === 'register') {
+              handleNavigatePage('register', '/register');
+              return;
+            }
             setAuthModalMode(mode);
             setIsAuthOpen(true);
           }}
@@ -1506,8 +1510,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       localStorage.setItem('ar_return_url', '/checkout');
-                      setAuthModalMode('register');
-                      setIsAuthOpen(true);
+                      handleNavigatePage('register', '/register');
                     }}
                     variant="secondary" size="lg" className="w-full"
                   >
