@@ -179,7 +179,7 @@ describe(`Drizzle database contract: ${process.env.DB_CONNECTION ?? 'sqlite'}`, 
       total: count(),
     }).from(accounts).groupBy(accounts.status);
     expect(rows.reduce((total: number, row: any) => total + Number(row.total), 0)).toBe(3);
-    expect(rows.map((row: any) => row.status).sort()).toEqual([null, 'active', 'pending']);
+    expect(rows.map((row: any) => row.status ?? '~').sort()).toEqual(['active', 'pending', '~']);
   });
 
   it('inserts, updates and reads back a record', async () => {
