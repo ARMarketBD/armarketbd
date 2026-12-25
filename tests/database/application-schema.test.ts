@@ -80,7 +80,7 @@ describe(`application schema query coverage: ${process.env.DB_CONNECTION ?? 'sql
 
       for (const { exportName, table, tableName } of tables) {
         try {
-          await runtime.db.select().from(table).limit(1);
+          await (runtime.db as any).select().from(table).limit(1);
         } catch (error) {
           failures.push(`${exportName} (${tableName}): ${error instanceof Error ? error.message : String(error)}`);
         }
