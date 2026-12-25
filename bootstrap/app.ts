@@ -22,7 +22,7 @@ import { attachChatWebSocketServer } from '../app/Services/chatWebSocketHub';
 import { db } from '../app/Repositories/db';
 import { closeHealthySqlite } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
-import { PORT, FRONTEND_URL, APP_URL } from '../config/app';
+import { PORT, FRONTEND_URL, APP_URL, NODE_ENV } from '../config/app';
 import { checkoutRateLimiter, csrfProtection } from '../app/Http/Middleware/security';
 import { startIvrScheduler } from '../app/Services/ivrService';
 import { ivrWebhookRouter } from '../routes/ivrWebhookRoutes';
@@ -602,7 +602,7 @@ async function startServer() {
     res.status(404).json({ success: false, error: 'API endpoint not found.' });
   });
 
-  const isProduction = process.env.NODE_ENV === 'production';
+  const isProduction = NODE_ENV === 'production';
   let viteInstance: any = null;
 
   if (!isProduction) {
