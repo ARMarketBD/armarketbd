@@ -23,6 +23,7 @@ import { chatRouter, adminChatRouter } from '../routes/chatRoutes';
 import { attachChatWebSocketServer } from '../app/Services/chatWebSocketHub';
 import { db } from '../app/Repositories/db';
 import { ensureBootstrapAdmin } from '../app/Services/adminBootstrapService';
+import { warnAboutUnreadableSecrets } from '../app/Services/secretMigrationService';
 import { closeDatabase } from '../database/drizzle';
 import { tokenService } from '../app/Services/tokenService';
 import { PORT, FRONTEND_URL, APP_URL, NODE_ENV } from '../config/app';
@@ -64,6 +65,7 @@ const __dirname = path.dirname(__filename);
 
 async function startServer() {
   await ensureBootstrapAdmin();
+  await warnAboutUnreadableSecrets();
   await ensureLocationsSeeded();
   await ensureMarketFeedSynced();
   const app = express();

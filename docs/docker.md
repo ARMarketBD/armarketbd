@@ -52,7 +52,7 @@ DB_CONNECTION=mysql DB_URL=mysql://user:password@db.example.com:3306/armarket do
 1. Open the Render Blueprint deployment flow and connect this repository.
 2. Select the repository's `render.yaml` Blueprint and deploy.
 
-The Blueprint builds the Docker image, generates a JWT secret, and prompts you to provide `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` as secret environment values. Use a valid email and a unique password of at least 16 characters. On the first production startup, the app creates that email as the super-admin if it does not already exist. Later restarts do not reset or change the existing account's password. No database service, shell access, or manual CLI command is required.
+The Blueprint builds the Docker image, generates a JWT secret and the `APP_KEY` that encrypts saved credentials, and prompts you to provide `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` as secret environment values. Use a valid email and a unique password of at least 16 characters. On the first production startup, the app creates that email as the super-admin if it does not already exist. Later restarts do not reset or change the existing account's password. No database service, shell access, or manual CLI command is required.
 
 The Blueprint uses the Free plan and runs PostgreSQL inside the same container as the app. Render generates its password. Do not add a PostgreSQL service in the dashboard. After a deploy, `/api/health` should answer `"driver":"pgsql"`.
 

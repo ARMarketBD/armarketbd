@@ -15,7 +15,7 @@ const env = {
   DB_DATABASE: path.join(dataDir, 'sqlite.db'),
   JWT_ACCESS_SECRET: 'e2e-only-access-secret-0123456789abcdef',
   JWT_REFRESH_SECRET: 'e2e-only-refresh-secret-0123456789abcdef',
-  APP_ENCRYPTION_KEY: 'e'.repeat(64),
+  APP_KEY: 'e'.repeat(64),
 };
 
 export default defineConfig({

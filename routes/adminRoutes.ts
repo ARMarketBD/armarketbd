@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { UPLOADS_DIR, PLATFORM_SETTINGS_FILE } from '../config/paths';
+import { EncryptionKeyError } from '../app/Services/cryptoService';
 import crypto from 'crypto';
 import multer from 'multer';
 import sharp from 'sharp';
@@ -1226,7 +1227,7 @@ adminRouter.post('/platform-settings', (req: Request, res: Response): void => {
       settings: { ...platformSettings, ipNumberApi: getIvrSettingsView() },
     });
   } catch (error) {
-    if (error instanceof IvrSettingsError) {
+    if (error instanceof IvrSettingsError || error instanceof EncryptionKeyError) {
       res.status(400).json({ success: false, error: error.message });
       return;
     }

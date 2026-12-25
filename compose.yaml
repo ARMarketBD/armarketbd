@@ -28,6 +28,7 @@ services:
       SELF_HOSTED_POSTGRES: ${SELF_HOSTED_POSTGRES:-false}
       PGDATA: /var/lib/postgresql/data/pgdata
       DATA_DIR: /app/storage/data
+      APP_KEY: ${APP_KEY:-}
       JWT_SECRET: ${JWT_SECRET:-local-docker-only-change-this-secret-before-production}
     volumes:
       - armarket-storage:/app/storage

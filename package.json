@@ -8,6 +8,8 @@
     "build": "vite build",
     "start": "tsx bootstrap/app.ts",
     "admin": "tsx scripts/create-admin.ts",
+    "keys:check": "tsx scripts/migrate-encryption-key.ts --check",
+    "keys:migrate": "tsx scripts/migrate-encryption-key.ts",
     "db:schema": "tsx scripts/generate-dialect-schemas.ts",
     "db:generate": "tsx scripts/generate-migrations.ts",
     "preview": "vite preview",

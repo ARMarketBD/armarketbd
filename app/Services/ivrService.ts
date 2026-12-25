@@ -1,5 +1,4 @@
 import { forEachAsync } from '../Support/asyncCollections';
-import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { PLATFORM_SETTINGS_FILE } from '../../config/paths';
@@ -20,7 +19,7 @@ import {
 } from './callLogService';
 import { isSameGateway, validateExternalGatewayUrl } from './communicationSettingsService';
 import {
-  decryptSecret as decryptStoredKey,
+  decryptSecret,
   encryptSecret,
   isEncryptedSecret,
   maskPhoneNumber,
@@ -100,30 +99,12 @@ function isRealOrderEligibleForIvrQueue(o: Order): boolean {
 
 const SETTINGS_FILE = PLATFORM_SETTINGS_FILE;
 
-/** Earlier versions encrypted the key this way. Kept only to read it; saving uses cryptoService. */
-function decryptLegacyKey(cipherText: string): string {
-  if (!cipherText.includes(':')) return cipherText;
-  try {
-    const secret = process.env.PBX_ENCRYPTION_SECRET || 'armarket_bd_secure_pbx_crypto_vault_key_2026_32bytes!';
-    const [ivHex, encrypted] = cipherText.split(':');
-    const key = crypto.createHash('sha256').update(secret).digest();
-    const decipher = crypto.createDecipheriv('aes-256-cbc', key, Buffer.from(ivHex, 'hex'));
-    return decipher.update(encrypted, 'hex', 'utf8') + decipher.final('utf8');
-  } catch {
-    return '';
-  }
-}
-
-function decryptSecret(stored: string): string {
-  return isEncryptedSecret(stored) ? decryptStoredKey(stored) : decryptLegacyKey(stored);
-}
-
 /**
  * Mask secret key for safe UI display (e.g., "••••••••8829")
  */
 export function maskSecret(key: string): string {
   if (!key) return '';
-  const plain = decryptSecret(key);
+  const plain = isEncryptedSecret(key) ? decryptSecret(key) : key;
   if (plain.length <= 10) return '••••••••••••';
   return `••••••••${plain.slice(-4)}`;
 }
@@ -173,7 +154,7 @@ export function getIvrSettings(): IvrConfig {
         return {
           gatewayUrl: storedUrl.includes(EXAMPLE_HOST) ? '' : storedUrl,
           apiAuthKey: rawKey,
-          encryptedAuthKey: stored.encryptedAuthKey || encryptSecret(rawKey),
+          encryptedAuthKey: storedKey === EXAMPLE_KEY ? '' : stored.encryptedAuthKey || '',
           autoRetryPolicy: typeof stored.autoRetryPolicy === 'boolean' ? stored.autoRetryPolicy : DEFAULT_IVR_CONFIG.autoRetryPolicy,
           maxRetries: Number(stored.maxRetries) || DEFAULT_IVR_CONFIG.maxRetries,
           retryInterval: Number(stored.retryInterval) || DEFAULT_IVR_CONFIG.retryInterval,
@@ -185,7 +166,7 @@ export function getIvrSettings(): IvrConfig {
   } catch (err) {
     console.error('Error reading IVR settings from disk:', err);
   }
-  return { ...DEFAULT_IVR_CONFIG, encryptedAuthKey: encryptSecret(DEFAULT_IVR_CONFIG.apiAuthKey) };
+  return { ...DEFAULT_IVR_CONFIG };
 }
 
 export function isCallingConfigured(settings: IvrConfig = getIvrSettings()): boolean {
@@ -217,8 +198,10 @@ export function saveIvrSettings(settings: Partial<IvrConfig>): IvrConfig {
     const current = getIvrSettings();
     // The screen shows the saved key as dots. Sending that back, or nothing, keeps the saved key.
     const sentKey = String(settings.apiAuthKey || '').trim();
-    const plainAuthKey = sentKey && !sentKey.includes('•') ? sentKey : current.apiAuthKey.trim();
-    const encryptedKey = encryptSecret(plainAuthKey);
+    const isNewKey = Boolean(sentKey) && !sentKey.includes('•');
+    const plainAuthKey = isNewKey ? sentKey : current.apiAuthKey.trim();
+    // A saved key that APP_KEY cannot read is kept, so that it can still be migrated.
+    const encryptedKey = encryptSecret(plainAuthKey) || current.encryptedAuthKey || '';
 
     const gatewayUrl = String(settings.gatewayUrl ?? current.gatewayUrl).trim();
     if (gatewayUrl) {
@@ -229,7 +212,7 @@ export function saveIvrSettings(settings: Partial<IvrConfig>): IvrConfig {
       }
       if (!gatewayUrl.startsWith('https://')) throw new IvrSettingsError('The gateway address must start with https://.');
       // Otherwise anyone who can edit this screen could send the hidden key to their own server.
-      if (plainAuthKey && plainAuthKey !== sentKey && !isSameGateway(gatewayUrl, current.gatewayUrl)) {
+      if (encryptedKey && !isNewKey && !isSameGateway(gatewayUrl, current.gatewayUrl)) {
         throw new IvrSettingsError('Enter the API key again when you change the gateway address.');
       }
     }
