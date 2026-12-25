@@ -48,3 +48,15 @@ These findings are the migration baseline, not claims of multi-database support.
 - [ ] Type-check, application tests, database matrix, and Docker smoke tests pass.
 
 Do not mark this work complete based on connection tests alone. The repository layer, migrations, and application call sites must all work on each supported database.
+
+
+## Render production target
+
+PostgreSQL is the intended production database on Render; SQLite remains supported for local development and the SQLite CI contract. The application remains a Docker web service. The production connection must be supplied through Render environment variables (prefer a private/internal PostgreSQL connection URL), never committed credentials.
+
+- [ ] Finish and verify PostgreSQL support across schemas, migrations, repositories, transactions, startup, health checks, and shutdown.
+- [ ] Provision/attach the Render PostgreSQL database and configure the app's `DB_CONNECTION=pgsql` and private `DB_URL` only after the PostgreSQL runtime tests pass.
+- [ ] Keep SQLite as the local default and keep SQLite in the CI database matrix.
+- [ ] Verify Render deployment health and persistence using PostgreSQL before changing the production service away from SQLite.
+
+Do not set Render's production `DB_CONNECTION` to `pgsql` yet: the current runtime intentionally rejects it until the repository and schema migration is complete. Changing the environment variable before then would prevent the application from starting.
