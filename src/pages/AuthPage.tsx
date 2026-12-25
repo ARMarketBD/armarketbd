@@ -506,7 +506,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   setErrorMessage(null);
                   setSuccessMessage(null);
                 }}
-                variant={mode === 'register' || mode === 'register_otp' ? 'outline' : 'ghost'} size="sm"
+                variant="ghost" size="sm"
               >
                 Create Account
               </Button>
