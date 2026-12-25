@@ -141,4 +141,34 @@ describe('database configuration', () => {
     expect(description).toContain('pgsql://postgres@127.0.0.1:5432/armarket');
     expect(description).not.toContain('do-not-log-this');
   });
+  it('decodes reserved URL characters in network credentials', () => {
+    const config = buildDatabaseConfig({
+      DB_URL: 'postgresql://app%40team:p%40ss%3Aword@db.example.test:5544/market',
+    });
+    expect(config.connections.pgsql).toMatchObject({
+      username: 'app@team',
+      password: 'p@ss:word',
+      host: 'db.example.test',
+      port: 5544,
+    });
+  });
+
+  it('rejects invalid network ports supplied through a URL', () => {
+    expect(() => buildDatabaseConfig({
+      DB_URL: 'postgres://user:pass@localhost:70000/market',
+    })).toThrow(/DB_URL is not a valid URL/);
+  });
+
+  it('does not leak a malformed DB_URL when parsing fails', () => {
+    const secretUrl = 'postgres://user:very-secret@[invalid';
+    let message = '';
+    try {
+      buildDatabaseConfig({ DB_URL: secretUrl });
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toBe('DB_URL is not a valid URL.');
+    expect(message).not.toContain('very-secret');
+  });
+
 });
