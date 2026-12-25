@@ -4,6 +4,7 @@ import { and, asc, count, eq, gt, isNull, like, sum } from 'drizzle-orm';
 type Runtime = { db: any; accounts: any; transfers: any; close: () => Promise<void> };
 
 async function connect(): Promise<Runtime> {
+  const loadDriver = (specifier: string) => import(specifier);
   const driver = process.env.DB_CONNECTION ?? 'sqlite';
 
   if (driver === 'sqlite') {
@@ -35,7 +36,7 @@ async function connect(): Promise<Runtime> {
 
   if (driver === 'pgsql') {
     const [{ Pool }, { drizzle }, core] = await Promise.all([
-      import('pg'),
+      loadDriver('pg'),
       import('drizzle-orm/node-postgres'),
       import('drizzle-orm/pg-core'),
     ]);
@@ -63,7 +64,7 @@ async function connect(): Promise<Runtime> {
 
   if (driver === 'mysql') {
     const [{ createPool }, { drizzle }, core] = await Promise.all([
-      import('mysql2/promise'),
+      loadDriver('mysql2/promise'),
       import('drizzle-orm/mysql2'),
       import('drizzle-orm/mysql-core'),
     ]);
