@@ -98,6 +98,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   }, [onNavigateAdmin, onNavigatePage, onNavigateHome]);
 
+  // Keep the visible auth view in sync when navigation switches between /login and /register.
+  useEffect(() => {
+    setMode(initialMode === 'verify' ? 'verify' : initialMode === 'register' ? 'register' : initialMode === 'forgot' ? 'forgot' : 'login');
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  }, [initialMode]);
+
   // Redirect authenticated users away from auth forms
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -473,7 +480,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <p className="mt-2 text-sm text-muted-foreground">Join AR Market BD and start shopping from trusted sellers.</p>
               <div className="mt-4 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <span>Already have an account?</span>
-                <Button type="button" variant="link" className="h-auto p-0 text-primary" onClick={() => { setMode('login'); setErrorMessage(null); setSuccessMessage(null); }}>Sign in</Button>
+                <Button type="button" variant="link" className="h-auto p-0 text-primary" onClick={() => { if (onNavigatePage) onNavigatePage('login', '/login'); else setMode('login'); setErrorMessage(null); setSuccessMessage(null); }}>Sign in</Button>
               </div>
             </div>
           ) : (
