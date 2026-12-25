@@ -40,7 +40,7 @@ describe('SQLite & Drizzle Database Integration Tests', () => {
 
   it('should support insert and select on coupons table', async () => {
     const testCode = 'UNITTESTCOUPON';
-    await database.prepare('INSERT OR REPLACE INTO coupons (id, code, discount_type, value, status, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+    await database.prepare('INSERT INTO coupons (id, code, discount_type, value, status, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
       'cpn_test_123',
       testCode,
       'percentage',

@@ -34,6 +34,7 @@ const poolSettings = () => ({
   max: readLimit('DB_POOL_MAX', 10),
   idleTimeout: readLimit('DB_POOL_IDLE_TIMEOUT', 30_000),
   connectTimeout: readLimit('DB_CONNECT_TIMEOUT', 10_000),
+  lockTimeout: Math.ceil(readLimit('DB_LOCK_TIMEOUT', 60_000)),
 });
 
 /** DB_SSL_VERIFY=false accepts a self-signed server certificate. Verification stays on by default. */
@@ -63,16 +64,19 @@ const pgTypes = {
   },
 };
 
-/** PostgreSQL text cannot hold a zero character; SQLite and MySQL can. */
-const withoutNul = (params: QueryParameter[]) =>
-  params.map((value) => (typeof value === 'string' && value.includes('\u0000') ? value.replaceAll('\u0000', '') : value));
+/** PostgreSQL text cannot hold a null character. Refuse it, because removing it would change the user's data. */
+function rejectNullCharacters(params: QueryParameter[]): void {
+  const index = params.findIndex((value) => typeof value === 'string' && value.includes('\u0000'));
+  if (index !== -1) throw new DatabaseError('other', `Query parameter ${index + 1} contains a null character, which PostgreSQL cannot store.`);
+}
 
 async function queryPostgres(target: pg.Pool | pg.PoolClient, query: CompiledQuery, params: QueryParameter[]): Promise<QueryResult> {
-  const result = await target.query(query.sql, withoutNul(params));
+  rejectNullCharacters(params);
+  const result = await target.query(query.sql, params);
   return { rows: result.rows, changes: result.rowCount ?? 0 };
 }
 
-class PostgresTransaction implements TransactionSession {
+export class PostgresTransaction implements TransactionSession {
   constructor(private readonly client: pg.PoolClient) {}
 
   /**
@@ -100,9 +104,11 @@ class PostgresTransaction implements TransactionSession {
     await this.finish('ROLLBACK');
   }
 
-  private async finish(statement: string): Promise<void> {
+  private async finish(statement: 'COMMIT' | 'ROLLBACK'): Promise<void> {
     try {
-      await this.client.query(statement);
+      const { command } = await this.client.query(statement);
+      // PostgreSQL answers COMMIT with ROLLBACK, and no error, when the transaction had already failed.
+      if (command !== statement) throw new DatabaseError('other', 'The database rolled the transaction back instead of saving it.');
       this.client.release();
     } catch (err) {
       // Unknown state: drop the connection instead of returning it to the pool.
@@ -142,6 +148,7 @@ function createPostgres(connection: NetworkConnectionConfig): NetworkDatabase {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
+        await client.query(`SET LOCAL lock_timeout = ${settings.lockTimeout}`);
         await client.query('SELECT pg_advisory_xact_lock($1)', [WRITE_LOCK]);
       } catch (err) {
         client.release(true);
@@ -192,7 +199,7 @@ async function queryMysql(target: PoolConnection, query: CompiledQuery, params: 
   }
 }
 
-class MysqlTransaction implements TransactionSession {
+export class MysqlTransaction implements TransactionSession {
   constructor(private readonly client: PoolConnection, private readonly lockName: string) {}
 
   query(query: CompiledQuery, params: QueryParameter[]): Promise<QueryResult> {
@@ -210,11 +217,17 @@ class MysqlTransaction implements TransactionSession {
   private async finish(statement: string): Promise<void> {
     try {
       await this.client.query(statement);
-      await this.client.query('SELECT RELEASE_LOCK(?)', [this.lockName]);
-      this.client.release();
     } catch (err) {
       this.client.destroy();
       throw err;
+    }
+    // The transaction is finished, so a failure here must not report it as failed. Closing the connection frees the lock.
+    try {
+      const [rows] = await this.client.query<RowDataPacket[]>('SELECT RELEASE_LOCK(?) AS released', [this.lockName]);
+      if (Number(rows[0]?.released) !== 1) throw new Error('The lock was not held.');
+      this.client.release();
+    } catch {
+      this.client.destroy();
     }
   }
 }
@@ -276,7 +289,7 @@ function createMysql(connection: NetworkConnectionConfig): NetworkDatabase {
     async begin() {
       const client = await connect();
       try {
-        await lock(client, lockName(WRITE_LOCK), 60);
+        await lock(client, lockName(WRITE_LOCK), Math.ceil(settings.lockTimeout / 1000));
         await client.query('START TRANSACTION');
       } catch (err) {
         client.destroy();

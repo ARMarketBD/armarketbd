@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DatabaseDriver } from '../config/database';
-import { compileQuery, splitStatements, type CompiledQuery, type PrimaryKeys } from './dialect';
-import { toDatabaseError } from './errors';
+import { compileQuery, splitStatements, type CompiledQuery } from './dialect';
+import { commitFailure, toDatabaseError } from './errors';
 
 export type QueryParameter = string | number | bigint | null | Uint8Array;
 
@@ -86,7 +86,7 @@ export class DatabaseClient {
   private readonly writeLock = new Mutex();
   private readonly compiled = new Map<string, CompiledQuery>();
 
-  constructor(private readonly adapter: () => EngineAdapter, private readonly primaryKeys: PrimaryKeys = {}) {}
+  constructor(private readonly adapter: () => EngineAdapter) {}
 
   get dialect(): DatabaseDriver {
     return this.adapter().dialect;
@@ -133,9 +133,16 @@ export class DatabaseClient {
         scope.active = false;
         done();
         await session.commit().catch((err) => {
-          throw toDatabaseError(err);
+          throw commitFailure(err);
         });
-        for (const callback of scope.afterCommit) callback();
+        // The data is saved, so a failing callback must not make the caller think that it is not.
+        for (const callback of scope.afterCommit) {
+          try {
+            callback();
+          } catch (err) {
+            console.error('[Database] Work after a commit failed:', err);
+          }
+        }
         return result;
       } catch (err) {
         const wasActive = scope.active;
@@ -196,7 +203,7 @@ export class DatabaseClient {
   private compile(sql: string): CompiledQuery {
     let query = this.compiled.get(sql);
     if (!query) {
-      query = compileQuery(sql, this.dialect, this.primaryKeys);
+      query = compileQuery(sql, this.dialect);
       // Lists such as IN (?, ?, ?) make many variants, so the cache must not grow for ever.
       if (this.compiled.size >= 2000) this.compiled.clear();
       this.compiled.set(sql, query);

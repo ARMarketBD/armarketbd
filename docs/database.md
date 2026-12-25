@@ -35,6 +35,7 @@ Optional settings for MySQL and PostgreSQL:
 | `DB_POOL_MAX` | `10` | Most connections open at once |
 | `DB_POOL_IDLE_TIMEOUT` | `30000` | Milliseconds before an idle connection closes |
 | `DB_CONNECT_TIMEOUT` | `10000` | Milliseconds to wait for a connection |
+| `DB_LOCK_TIMEOUT` | `60000` | Milliseconds a transaction waits for a lock that another process holds |
 
 ## Supported engines
 
@@ -97,8 +98,16 @@ there is no built-in copy tool from SQLite to PostgreSQL or MySQL yet.
 
 - Text compares byte by byte on all engines (`"C"` / `utf8mb4_0900_bin`), as in SQLite. `LIKE` ignores case. In
   MySQL that includes accented letters (`É` and `é`); elsewhere only A-Z.
-- PostgreSQL text cannot hold a zero character, so it is removed there.
+- PostgreSQL text cannot hold a null character, so a query with one fails there.
 - `POST` routes answer an error, instead of success, when the database refuses a new account or order.
+
+## Recovering a damaged SQLite file
+
+The app rebuilds damaged indexes itself. For any other damage it stops, and never deletes or replaces the file.
+
+1. Stop the app and copy the database file together with its `-wal` and `-shm` files.
+2. Restore a backup, or try `sqlite3 copy.db .recover | sqlite3 recovered.db` on the copy.
+3. Check the result, move the damaged files away, put the good file in place and start the app.
 
 ## Health and shutdown
 

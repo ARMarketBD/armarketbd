@@ -1,8 +1,6 @@
 import os from 'os';
 import path from 'path';
-import { getTableName, is, Table } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/sqlite-proxy';
-import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { describeConnection } from '../config/database';
 import * as sqliteSchema from '../app/Models/schema';
 import { resolveConnection } from './connection';
@@ -91,18 +89,8 @@ async function waitUntilReachable(engine: Engine): Promise<void> {
 const engine = await openEngine();
 await waitUntilReachable(engine);
 
-const primaryKeys = Object.fromEntries(
-  Object.values(sqliteSchema)
-    .filter((table) => is(table, Table))
-    .map((table) => {
-      const { columns, primaryKeys: composite } = getTableConfig(table as any);
-      const single = columns.filter((column) => column.primary);
-      return [getTableName(table as any), (single.length ? single : composite.flatMap((key) => key.columns)).map((c) => c.name)];
-    })
-);
-
 /** Runs application SQL on whichever engine is configured. See database/client.ts. */
-export const database = new DatabaseClient(() => engine.adapter, primaryKeys);
+export const database = new DatabaseClient(() => engine.adapter);
 
 /** Creates or upgrades the tables and adds the rows the app needs to start. Safe to repeat. */
 export async function initializeDatabase(): Promise<void> {

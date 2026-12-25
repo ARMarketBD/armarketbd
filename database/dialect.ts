@@ -19,9 +19,6 @@ export interface CompiledQuery {
   isUpsert: boolean;
 }
 
-/** Primary key columns by table, needed for `INSERT OR REPLACE` on PostgreSQL. */
-export type PrimaryKeys = Record<string, string[]>;
-
 const LITERAL = /\u0001(\d+)\u0001/g;
 
 function maskLiterals(sql: string): { text: string; literals: string[] } {
@@ -76,16 +73,9 @@ function rewriteScalarMinMax(text: string): string {
 const CONFLICT = /\bON\s+CONFLICT\s*(?:\(([^)]*)\))?\s*DO\s+(NOTHING|UPDATE\s+SET\s+([\s\S]*))\s*;?\s*$/i;
 const withoutEnd = (text: string) => text.replace(/[\s;]+$/, '');
 
-function compilePostgres(text: string, primaryKeys: PrimaryKeys): string {
+function compilePostgres(text: string): string {
   if (/^\s*INSERT\s+OR\s+IGNORE\b/i.test(text)) {
     text = `${withoutEnd(text.replace(/\bINSERT\s+OR\s+IGNORE\b/i, 'INSERT'))} ON CONFLICT DO NOTHING`;
-  } else if (/^\s*INSERT\s+OR\s+REPLACE\b/i.test(text)) {
-    const target = /INTO\s+(\w+)\s*\(([^)]*)\)/i.exec(text);
-    const keys = target && primaryKeys[target[1]];
-    if (!target || !keys) throw new Error('INSERT OR REPLACE needs a column list and a table with a known primary key.');
-    const columns = target[2].split(',').map((column) => column.trim());
-    const updates = columns.filter((column) => !keys.includes(column)).map((column) => `${column} = excluded.${column}`);
-    text = `${withoutEnd(text.replace(/\bINSERT\s+OR\s+REPLACE\b/i, 'INSERT'))} ON CONFLICT (${keys.join(', ')}) DO UPDATE SET ${updates.join(', ')}`;
   }
   let index = 0;
   return rewriteScalarMinMax(text)
@@ -102,9 +92,6 @@ function compileMysql(text: string): CompiledQuery {
     // Not INSERT IGNORE: that would also hide truncated values and missing parents.
     ignoreDuplicates = true;
     text = text.replace(/\bINSERT\s+OR\s+IGNORE\b/i, 'INSERT');
-  } else if (/^\s*INSERT\s+OR\s+REPLACE\b/i.test(text)) {
-    isUpsert = true;
-    text = text.replace(/\bINSERT\s+OR\s+REPLACE\b/i, 'REPLACE');
   }
   const conflict = CONFLICT.exec(text);
   if (conflict) {
@@ -129,12 +116,14 @@ function compileMysql(text: string): CompiledQuery {
   return { sql, ignoreDuplicates, isUpsert };
 }
 
-export function compileQuery(sql: string, dialect: DatabaseDriver, primaryKeys: PrimaryKeys = {}): CompiledQuery {
+export function compileQuery(sql: string, dialect: DatabaseDriver): CompiledQuery {
+  // It deletes the old row in SQLite and MySQL, which no PostgreSQL statement does.
+  if (/^\s*INSERT\s+OR\s+REPLACE\b/i.test(sql)) throw new Error('Use ON CONFLICT (...) DO UPDATE instead of INSERT OR REPLACE.');
   if (dialect === 'sqlite') return { sql, ignoreDuplicates: false, isUpsert: false };
   const { text, literals } = maskLiterals(sql);
   if (dialect === 'pgsql') {
     return {
-      sql: compilePostgres(text, primaryKeys).replace(LITERAL, (_all, i) => literals[Number(i)]),
+      sql: compilePostgres(text).replace(LITERAL, (_all, i) => literals[Number(i)]),
       ignoreDuplicates: false,
       isUpsert: false,
     };

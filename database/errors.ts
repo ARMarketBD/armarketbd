@@ -74,6 +74,16 @@ export function toDatabaseError(err: unknown): DatabaseError {
   });
 }
 
+/** The connection can die after COMMIT was sent and before the answer, so the result is not known. */
+export function commitFailure(err: unknown): DatabaseError {
+  const error = toDatabaseError(err);
+  if (error.kind !== 'connection') return error;
+  return new DatabaseError('connection', `The connection was lost during COMMIT, so the change may or may not be saved: ${error.message}`, {
+    code: 'COMMIT_UNKNOWN',
+    cause: err,
+  });
+}
+
 export const isUniqueViolation = (err: unknown): boolean => toDatabaseError(err).kind === 'unique';
 
 const HINTS: Record<string, string> = {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileQuery, splitStatements } from '../../database/dialect';
 
-const pg = (sql: string, keys = {}) => compileQuery(sql, 'pgsql', keys).sql;
+const pg = (sql: string) => compileQuery(sql, 'pgsql').sql;
 const mysql = (sql: string) => compileQuery(sql, 'mysql');
 
 describe('SQL compiler', () => {
@@ -20,10 +20,10 @@ describe('SQL compiler', () => {
     expect(mysql('INSERT INTO t (a) VALUES (?) ON CONFLICT(a) DO NOTHING').ignoreDuplicates).toBe(true);
   });
 
-  it('translates INSERT OR REPLACE with the primary key of the table', () => {
-    expect(pg('INSERT OR REPLACE INTO t (id, a) VALUES (?, ?)', { t: ['id'] })).toContain('ON CONFLICT (id) DO UPDATE SET a = excluded.a');
-    expect(() => pg('INSERT OR REPLACE INTO t (id, a) VALUES (?, ?)')).toThrow('known primary key');
-    expect(mysql('INSERT OR REPLACE INTO t (id) VALUES (?)').sql).toMatch(/^REPLACE INTO/);
+  it('refuses INSERT OR REPLACE, which cannot behave the same everywhere', () => {
+    for (const dialect of ['sqlite', 'pgsql', 'mysql'] as const) {
+      expect(() => compileQuery('INSERT OR REPLACE INTO t (id) VALUES (?)', dialect)).toThrow('ON CONFLICT');
+    }
   });
 
   it('protects MySQL upserts from changing a row that clashed on another key', () => {

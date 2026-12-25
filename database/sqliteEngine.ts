@@ -3,6 +3,7 @@ import path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import type { EngineAdapter, QueryParameter, QueryResult, TransactionSession } from './client';
 import type { CompiledQuery } from './dialect';
+import { DatabaseError } from './errors';
 
 /** SQLite file, opened with Node's built-in driver. */
 export interface SqliteEngine extends EngineAdapter {
@@ -10,6 +11,7 @@ export interface SqliteEngine extends EngineAdapter {
   readonly connection: DatabaseSync;
 }
 
+/** For temporary test databases only. */
 export function removeSqliteFiles(targetPath: string) {
   for (const suffix of ['', '-wal', '-shm']) {
     const file = `${targetPath}${suffix}`;
@@ -80,38 +82,38 @@ function validateSqliteSchemaAndTables(instance: DatabaseSync) {
   }
 }
 
-function openHealthySqlite(file: string): DatabaseSync {
-  let instance: DatabaseSync | null = null;
+/** SQLite deletes the -wal file when it opens a file with a damaged header, so look at the header first. */
+function checkSqliteHeader(file: string): void {
+  if (file === ':memory:' || !fs.existsSync(file) || fs.statSync(file).size === 0) return;
+  const header = Buffer.alloc(16);
+  const handle = fs.openSync(file, 'r');
   try {
+    fs.readSync(handle, header, 0, 16, 0);
+  } finally {
+    fs.closeSync(handle);
+  }
+  if (header.toString('latin1') !== 'SQLite format 3\0') throw new Error('file is not a database');
+}
+
+/** Never deletes or replaces the file: even a damaged one, or its -wal file, may hold the only copy of the data. */
+function openHealthySqlite(file: string): DatabaseSync {
+  let instance: DatabaseSync | undefined;
+  try {
+    checkSqliteHeader(file);
     instance = new DatabaseSync(file);
     configureSqlitePragmas(instance);
     validateSqliteSchemaAndTables(instance);
     return instance;
   } catch (err: any) {
-    console.warn('⚠️ Detected corrupted or malformed SQLite database, attempting recovery:', err?.message || err);
     try {
       instance?.close();
-    } catch (_) {}
-
-    // First attempt recovery by clearing stale lock/shm/wal files without destroying data
-    try {
-      for (const suffix of ['-shm', '-wal']) {
-        const lockFile = `${file}${suffix}`;
-        if (fs.existsSync(lockFile)) {
-          fs.unlinkSync(lockFile);
-        }
-      }
-      const retryInstance = new DatabaseSync(file);
-      configureSqlitePragmas(retryInstance);
-      validateSqliteSchemaAndTables(retryInstance);
-      return retryInstance;
-    } catch (_) {
-      // If recovery failed, reinitialize pristine database file
-      removeSqliteFiles(file);
-      const fresh = new DatabaseSync(file);
-      configureSqlitePragmas(fresh);
-      return fresh;
-    }
+    } catch {}
+    throw new DatabaseError(
+      'connection',
+      `Cannot open the SQLite database ${file}: ${err?.message || err}. The file was not changed or replaced. ` +
+        'See "Recovering a damaged SQLite file" in docs/database.md.',
+      { code: err?.code, cause: err }
+    );
   }
 }
 

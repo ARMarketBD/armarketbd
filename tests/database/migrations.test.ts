@@ -8,6 +8,8 @@ import type { NetworkConnectionConfig } from '../../config/database';
 import { resolveConnection } from '../../database/connection';
 import { activeSchema, database, initializeDatabase } from '../../database/drizzle';
 import { DatabaseClient } from '../../database/client';
+import { DatabaseError } from '../../database/errors';
+import { createSqliteEngine } from '../../database/sqliteEngine';
 import { createNetworkDatabase, type NetworkDatabase } from '../../database/network';
 import { initializeSqliteSchema } from '../../database/sqliteSchema';
 import { createTestDatabase } from '../../database/testDatabase';
@@ -182,6 +184,30 @@ describe.runIf(configured.driver !== 'sqlite')('lost connections', () => {
   });
 });
 
+describe.runIf(configured.driver !== 'sqlite')('the write lock', () => {
+  const twoServers = async () => {
+    const connection = await createTestDatabase(configured as NetworkConnectionConfig);
+    const engines = [createNetworkDatabase(connection), createNetworkDatabase(connection)];
+    open.push(...engines);
+    return engines.map((engine) => new DatabaseClient(() => engine));
+  };
+
+  it('gives up with an error when another server holds it too long, then works again', async () => {
+    process.env.DB_LOCK_TIMEOUT = '1000';
+    const [first, second] = await twoServers().finally(() => delete process.env.DB_LOCK_TIMEOUT);
+    await first.transaction(async () => {
+      await expect(second.transaction(async () => 'never')).rejects.toBeInstanceOf(DatabaseError);
+    });
+    expect(await second.transaction(async () => 'free')).toBe('free');
+  });
+
+  it('is free again after a transaction fails', async () => {
+    const [first, second] = await twoServers();
+    await first.transaction(() => first.prepare('SELECT * FROM missing_table').all()).catch(() => {});
+    expect(await second.transaction(async () => 'free')).toBe('free');
+  });
+});
+
 describe('SQLite files from older versions', () => {
   it('get the tables and columns they lack and keep their data', () => {
     const sqlite = new DatabaseSync(path.join(temporaryFolder(), 'old.db'));
@@ -198,5 +224,17 @@ describe('SQLite files from older versions', () => {
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('communication_settings') WHERE name = 'sms_username'").get()).toMatchObject({ n: 1 });
     expect(sqlite.prepare('SELECT id, name FROM brands').all().map((row: any) => row.name)).toEqual(['Old']);
     sqlite.close();
+  });
+});
+
+describe('a damaged SQLite file', () => {
+  it('stops the app and stays exactly as it was, with its -wal file', () => {
+    const file = path.join(temporaryFolder(), 'damaged.db');
+    fs.writeFileSync(file, 'not a database, but maybe the only copy '.repeat(200));
+    fs.writeFileSync(`${file}-wal`, 'recent changes');
+    const before = fs.readFileSync(file);
+    expect(() => createSqliteEngine(file)).toThrow(/was not changed or replaced.*docs\/database\.md/);
+    expect(fs.readFileSync(file).equals(before)).toBe(true);
+    expect(fs.readFileSync(`${file}-wal`, 'utf-8')).toBe('recent changes');
   });
 });

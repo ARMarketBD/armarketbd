@@ -73,6 +73,36 @@ describe(`database client on ${database.dialect}`, () => {
       expect(await names("SELECT name FROM brands WHERE name LIKE ? ESCAPE '\\'", '%\\%%')).toEqual(['Fifty % Off']);
     });
 
+    it('gives two-argument MAX and MIN the same result, next to the aggregates', async () => {
+      await addExpense('a', 3);
+      await addExpense('b', 8);
+      const row = await database
+        .prepare('SELECT MAX(amount) AS top, MAX(0, MIN(SUM(amount), 10)) AS capped, MAX(0, 5 - SUM(amount)) AS floored FROM platform_expenses')
+        .get();
+      expect(row).toEqual({ top: 8, capped: 10, floored: 0 });
+      await database.prepare('UPDATE platform_expenses SET amount = MAX(0, amount - ?) WHERE id = ?').run(5, 'a');
+      expect(await amountOf('a')).toBe(0);
+    });
+
+    it('binds parameters in order around question marks inside text', async () => {
+      const row = await database.prepare("SELECT name, 'why?' AS q FROM brands WHERE name = ? AND slug <> '?' AND id IN (?, ?)");
+      await addBrand('a', 'what?');
+      expect(await row.all('what?', 'x', 'a')).toEqual([{ name: 'what?', q: 'why?' }]);
+    });
+
+    it('keeps null values, and stores or refuses null characters without changing the text', async () => {
+      expect(await database.prepare('SELECT COALESCE(?, ?) AS v').get(null, 'x')).toEqual({ v: 'x' });
+      const write = addBrand('a', 'a\u0000b');
+      if (database.dialect === 'pgsql') {
+        await expect(write).rejects.toThrow('Query parameter 2 contains a null character');
+        expect(await brandNames()).toEqual([]);
+      } else {
+        await write;
+        expect(await database.prepare('SELECT LENGTH(slug) AS n FROM brands').get()).toEqual({ n: 1 });
+        if (database.dialect === 'mysql') expect(await brandNames()).toEqual(['a\u0000b']);
+      }
+    });
+
     it('keeps Bangla, emoji, quotes and line breaks unchanged', async () => {
       const text = `বাংলা 🛒 'single' "double" \\ back\nline`;
       await addBrand('a', text);
@@ -233,6 +263,19 @@ describe(`database client on ${database.dialect}`, () => {
         })
         .catch(() => {});
       expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports success when only work after the commit fails', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await database.transaction(async () => {
+        await addBrand('a');
+        database.afterCommit(() => {
+          throw new Error('late');
+        });
+      });
+      expect(log).toHaveBeenCalled();
+      log.mockRestore();
+      expect(await brandNames()).toEqual(['a']);
     });
 
     it('works normally again after a failed transaction', async () => {

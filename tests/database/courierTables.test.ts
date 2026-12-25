@@ -78,7 +78,7 @@ describe('courier tables', () => {
   it.runIf(database.dialect === 'sqlite')('adds the tables to an existing database without changing its data', async () => {
     for (const table of [...TABLES].reverse()) await database.exec(`DROP TABLE ${getTableConfig(table).name}`);
     const thanas = await count('thanas');
-    await database.prepare("INSERT OR REPLACE INTO brands (id, name, slug) VALUES ('courier_keep', 'Keep', 'courier-keep')").run();
+    await database.prepare("INSERT INTO brands (id, name, slug) VALUES ('courier_keep', 'Keep', 'courier-keep')").run();
 
     await initializeDatabase();
 
