@@ -59,7 +59,7 @@ async function connect(): Promise<Runtime> {
     await pool.query('DROP TABLE IF EXISTS contract_accounts');
     await pool.query('CREATE TABLE contract_accounts (id SERIAL PRIMARY KEY, email VARCHAR(255) NOT NULL UNIQUE, balance INTEGER NOT NULL CHECK (balance >= 0), status VARCHAR(40) NULL)');
     await pool.query('CREATE TABLE contract_transfers (id SERIAL PRIMARY KEY, from_account INTEGER NOT NULL REFERENCES contract_accounts(id), to_account INTEGER NOT NULL REFERENCES contract_accounts(id), amount INTEGER NOT NULL CHECK (amount > 0))');
-    return { db: drizzle(pool, { schema: { accounts, transfers }, mode: 'default' }), accounts, transfers, close: async () => { await pool.end(); } };
+    return { db: drizzle(pool, { schema: { accounts, transfers } }), accounts, transfers, close: async () => { await pool.end(); } };
   }
 
   if (driver === 'mysql') {
