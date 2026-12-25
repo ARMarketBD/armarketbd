@@ -123,10 +123,7 @@ async function collectPublishedBlogs(): Promise<SitemapEntry[]> {
 async function buildSnapshot(siteOrigin: string): Promise<SitemapSnapshot> {
   const origin = getSitemapSiteOrigin(siteOrigin);
   const products = db.getAllProducts().filter((product) =>
-    Number(product.stock || 0) > 0 &&
-    product.status !== 'out_of_stock' &&
-    product.status !== 'draft' &&
-    product.status !== 'archived'
+    product.status === 'active' || (!product.status && Number(product.stock || 0) > 0)
   );
 
   const categories = Array.from(new Set(
@@ -185,7 +182,7 @@ async function buildSnapshot(siteOrigin: string): Promise<SitemapSnapshot> {
       const lastmodValues = chunk.map((entry) => validLastmod(entry.lastmod)).filter(Boolean) as string[];
       indexEntries.push({
         path: `${origin}/${fileName}`,
-        ...(lastmodValues.length ? { lastmod: lastmodValues.sort().at(-1) } : {}),
+        ...(lastmodValues.length ? { lastmod: lastmodValues.sort()[lastmodValues.length - 1] } : {}),
       });
       documents.set(fileName, buildUrlSet(chunk));
     });
