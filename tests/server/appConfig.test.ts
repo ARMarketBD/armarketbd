@@ -25,28 +25,28 @@ describe('application environment configuration', () => {
     expect(config.APP_LOCALE).toBe('en');
   });
 
-  it('derives a separate refresh signing key from the documented access secret', async () => {
+  it('derives independent access and refresh signing keys from one JWT_SECRET', async () => {
     vi.stubEnv('APP_ENV', 'production');
-    vi.stubEnv('JWT_ACCESS_SECRET', 'a'.repeat(64));
+    vi.stubEnv('JWT_SECRET', 'a'.repeat(64));
+    vi.stubEnv('JWT_ACCESS_SECRET', '');
     vi.stubEnv('JWT_REFRESH_SECRET', '');
-    vi.stubEnv('JWT_SECRET', '');
 
     const config = await import('../../config/app');
 
     expect(config.NODE_ENV).toBe('production');
-    expect(config.JWT_ACCESS_SECRET).toBe('a'.repeat(64));
-    expect(config.JWT_REFRESH_SECRET).not.toBe(config.JWT_ACCESS_SECRET);
+    expect(config.JWT_ACCESS_SECRET).not.toBe(config.JWT_REFRESH_SECRET);
+    expect(config.JWT_ACCESS_SECRET).toHaveLength(64);
     expect(config.JWT_REFRESH_SECRET).toHaveLength(64);
   });
 
-  it('rejects a weak documented JWT access secret in production', async () => {
+  it('rejects a weak JWT_SECRET in production', async () => {
     vi.stubEnv('APP_ENV', 'production');
-    vi.stubEnv('JWT_ACCESS_SECRET', 'jwt-secret');
+    vi.stubEnv('JWT_SECRET', 'jwt-secret');
+    vi.stubEnv('JWT_ACCESS_SECRET', '');
     vi.stubEnv('JWT_REFRESH_SECRET', '');
-    vi.stubEnv('JWT_SECRET', '');
 
     await expect(import('../../config/app')).rejects.toThrow(
-      /JWT_ACCESS_SECRET must be configured with at least 32 characters/
+      /JWT_SECRET must be configured with at least 32 characters/
     );
   });
 });
