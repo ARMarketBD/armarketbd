@@ -30,6 +30,10 @@ You need an active MiMSMS API key, an approved Sender ID, and the server's publi
 2. In **Communication Settings > SMS**, choose MiMSMS and enter the username, API key and Sender ID.
 3. Turn off Sandbox Test Mode, enable the SMS gateway and save.
 
+##### Interface Setup
+
+Use **Communication Settings > SMS** to select the provider, enter its credentials, set the Sender ID, control Sandbox Test Mode and enable or disable the gateway. Use **Test SMS Connection** and **Communication Logs** for the corresponding checks.
+
 #### Live Testing
 
 Live tests use paid SMS credit. Use **Test SMS Connection** with your own number, confirm that the message arrives, then check **Communication Logs** after approximately five minutes for a Delivered status. Automated sandbox tests do not send real SMS or validate your account.
@@ -58,6 +62,10 @@ Configure the account credentials and sender information issued by SSL Wireless 
 2. Select SSL Wireless in the SMS communication settings.
 3. Enter the account details, enable the gateway and save.
 
+##### Interface Setup
+
+Use **Communication Settings > SMS** to select SSL Wireless, enter the provider details, enable the gateway and save.
+
 #### Live Testing
 
 Use the SMS connection test with a phone number you control. Confirm receipt and review the communication log.
@@ -81,6 +89,10 @@ Configure the credentials and sender information supplied by BulkSMSBD in **Comm
 1. Obtain API access and an approved Sender ID from BulkSMSBD.
 2. Select BulkSMSBD in the SMS communication settings.
 3. Enter the account details, enable the gateway and save.
+
+##### Interface Setup
+
+Use **Communication Settings > SMS** to select BulkSMSBD, enter the provider details, enable the gateway and save.
 
 #### Live Testing
 
@@ -106,6 +118,10 @@ Use the account credentials and sender or messaging configuration issued by Twil
 2. Select Twilio in the SMS communication settings.
 3. Enter the account details, enable the gateway and save.
 
+##### Interface Setup
+
+Use **Communication Settings > SMS** to select Twilio, enter the account and sender details, enable the gateway and save.
+
 #### Live Testing
 
 Send a test SMS only to a number permitted by your Twilio account. Confirm receipt and review the communication log.
@@ -129,6 +145,10 @@ Use the endpoint, authentication details, request format and response format req
 1. Obtain the API request and response specifications from the SMS vendor.
 2. Enter the endpoint and required settings in the SMS communication settings.
 3. Enable the gateway and save.
+
+##### Interface Setup
+
+Use the custom HTTP provider fields in **Communication Settings > SMS** to enter the endpoint and the request, authentication and response settings exposed by the application.
 
 #### Live Testing
 
