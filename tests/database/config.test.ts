@@ -130,6 +130,14 @@ describe('database configuration', () => {
       .toBe(path.resolve(process.cwd(), 'storage/custom.db'));
   });
 
+  it('prefers SQLITE_DATABASE when DB_DATABASE is a network database name', () => {
+    expect(buildDatabaseConfig({
+      DB_CONNECTION: 'sqlite',
+      DB_DATABASE: 'armarket',
+      SQLITE_DATABASE: '/tmp/armarket-data/armarket.db',
+    }).connections.sqlite.database).toBe('/tmp/armarket-data/armarket.db');
+  });
+
   it('supports SQLite in-memory databases', () => {
     expect(buildDatabaseConfig({ DB_DATABASE: ':memory:' }).connections.sqlite.database).toBe(':memory:');
     expect(buildDatabaseConfig({ DB_URL: 'sqlite::memory:' }).connections.sqlite.database).toBe(':memory:');
