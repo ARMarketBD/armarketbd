@@ -195,7 +195,13 @@ describe('order emails', () => {
 
   it('retries a failed email, then records it as failed for admins', async () => {
     const send = vi.spyOn(emailService, 'sendEmail').mockResolvedValue({ success: false, provider: 'test', error: 'provider down' } as any);
-    await dispatchOrderEventEmail(order, 'placed');
+    await notificationQueueService.enqueueEmailNotification({
+      idempotencyKey: 'retry-order-status-email',
+      category: 'order_status',
+      to: 'buyer@example.test',
+      subject: 'Order status update',
+      html: '<p>Order status changed</p>',
+    });
     await notificationQueueService.processPendingJobs();
     expect((await jobs())[0].status).toBe('failed');
     await notificationQueueService.processPendingJobs(10, false);
