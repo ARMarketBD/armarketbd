@@ -360,7 +360,7 @@ describe('amount to collect', () => {
 describe('sending shipments', () => {
   it('sends one parcel for each seller, once, with the right pickup and amount', async () => {
     await central();
-    const id = await addOrder({ items: [item(sellerA, 750), item(sellerB, 250, { segment: 'import' })], due_amount: 1000, grand_total: 1000 });
+    const id = await addOrder({ items: [item(sellerA, 500), item(sellerA, 250, { segment: 'wholesale' }), item(sellerB, 250, { segment: 'import' })], due_amount: 1000, grand_total: 1000 });
     await ready(id);
     await createOrderShipments(id);
     await processPendingShipments();
@@ -380,7 +380,15 @@ describe('sending shipments', () => {
       custPhone: '01812345678',
       customerThana: thanas[1].toUpperCase(),
     });
-    expect(sent(sellerB)).toMatchObject({ merchantCode: 'M-MAIN', packagePrice: '250', pickMerchantAddress: '' });
+    expect(sent(sellerB)).toMatchObject({
+      merchantCode: 'M-MAIN',
+      packagePrice: '250',
+      pickMerchantName: '',
+      pickMerchantAddress: '',
+      pickMerchantThana: '',
+      pickMerchantDistrict: '',
+      pickupMerchantPhone: '',
+    });
     expect(paperfly.registrations).toHaveLength(0);
     expect(shipments.every((s) => /^TRACK-/.test(s.tracking_number!))).toBe(true);
     expect(db.findOrderById(id)!.courier_dispatch).toMatchObject({ provider: 'paperfly' });
