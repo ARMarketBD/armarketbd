@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { database } from '../../database/drizzle';
 import { DatabaseError } from '../../database/errors';
 import { NOTIFICATION_QUEUE_ENABLED } from '../../config/app';
-import { emailService } from './emailService';
+import { emailService, isAllowedNotificationEmailCategory } from './emailService';
 import { smsService } from './smsService';
 import { recordCommunicationLog } from './communicationSettingsService';
 import { maskEmailAddress, maskPhoneNumber } from './cryptoService';
@@ -16,7 +16,7 @@ export interface NotificationJobRecord {
   recipient_user_id: string | null;
   subject: string | null;
   payload_json: string;
-  status: 'pending' | 'processing' | 'sent' | 'failed' | 'permanent_failure';
+  status: 'pending' | 'processing' | 'sent' | 'skipped' | 'failed' | 'permanent_failure';
   attempts: number;
   max_attempts: number;
   next_run_at: string;
@@ -44,6 +44,10 @@ export const notificationQueueService = {
     maxAttempts?: number;
     metadata?: Record<string, unknown>;
   }): Promise<{ enqueued: boolean; jobId?: string }> {
+    if (!isAllowedNotificationEmailCategory(input.category)) {
+      return { enqueued: false };
+    }
+
     const cleanTo = String(input.to || '').trim().toLowerCase();
     if (!cleanTo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTo)) {
       return { enqueued: false };
@@ -193,6 +197,17 @@ export const notificationQueueService = {
           error: 'Unknown channel',
         };
 
+        if (job.channel === 'email' && !isAllowedNotificationEmailCategory(job.category)) {
+          await database
+            .prepare(
+              `UPDATE notification_jobs
+               SET status = 'skipped', attempts = ?, last_error = ?, updated_at = ?
+               WHERE id = ?`
+            )
+            .run(attemptIndex, 'Skipped by email notification policy', new Date().toISOString(), job.id);
+          continue;
+        }
+
         if (job.channel === 'email') {
           dispatchResult = await emailService.sendEmail({
             to: job.recipient_address,
@@ -212,6 +227,16 @@ export const notificationQueueService = {
         }
 
         const finishNow = new Date().toISOString();
+        if (dispatchResult.status === 'skipped') {
+          await database
+            .prepare(
+              `UPDATE notification_jobs
+               SET status = 'skipped', attempts = ?, last_error = ?, updated_at = ?
+               WHERE id = ?`
+            )
+            .run(attemptIndex, dispatchResult.message || 'Skipped by email notification policy', finishNow, job.id);
+          continue;
+        }
         if (dispatchResult.success) {
           await database
             .prepare(
@@ -271,7 +296,7 @@ export const notificationQueueService = {
     const rows = await database
       .prepare('SELECT status, COUNT(*) AS cnt FROM notification_jobs GROUP BY status')
       .all() as Array<{ status: string; cnt: number }>;
-    const counts = { pending: 0, failed: 0, permanent_failure: 0, sent: 0 };
+    const counts = { pending: 0, failed: 0, permanent_failure: 0, sent: 0, skipped: 0 };
     for (const r of rows) {
       if (r.status in counts) {
         (counts as any)[r.status] = Number(r.cnt || 0);
