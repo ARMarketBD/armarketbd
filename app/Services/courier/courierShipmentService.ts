@@ -259,8 +259,9 @@ export async function submitShipment(id: string): Promise<void> {
 export async function processPendingShipments(limit = 10): Promise<void> {
   if (!(await getCourierConfig()).enabled) return;
   // Legacy seller-registration failures happened before a parcel was submitted.
-  // Release only records with no tracking/submission and no uncertain request,
-  // so the central merchant can safely submit them from the configured warehouse.
+  // Paperfly explicitly rejects these with "seller not registered"; this is a
+  // definite refusal, not an uncertain submission. The old code can leave needs_check=1
+  // because it saves the merchant code before calling Paperfly, so do not gate on it.
   await database
     .prepare(
       `UPDATE courier_shipments
@@ -268,7 +269,7 @@ export async function processPendingShipments(limit = 10): Promise<void> {
            attempts = 0, needs_check = 0, last_error = NULL, error_code = NULL,
            next_run_at = ?, updated_at = ?
        WHERE provider = ? AND status = 'failed'
-         AND submitted_at IS NULL AND tracking_number IS NULL AND needs_check = 0
+         AND submitted_at IS NULL AND tracking_number IS NULL
          AND (error_code = 'seller_not_registered'
               OR last_error = 'The seller is not registered with Paperfly yet.')`
     )
@@ -294,7 +295,21 @@ export async function retryShipment(id: string): Promise<void> {
     const shipment = await getShipment(id);
     if (!shipment) throw new CourierSettingsError('Shipment not found.');
     if (shipment.status !== 'failed') throw new CourierSettingsError('Only a failed shipment can be sent again.');
-    await update(id, { status: 'pending', attempts: 0, last_error: null, error_code: null, next_run_at: new Date().toISOString() });
+    const legacySellerRegistrationFailure =
+      shipment.submitted_at === null &&
+      shipment.tracking_number === null &&
+      (shipment.error_code === 'seller_not_registered' ||
+        shipment.last_error === 'The seller is not registered with Paperfly yet.');
+    await update(id, {
+      status: 'pending',
+      attempts: 0,
+      last_error: null,
+      error_code: null,
+      next_run_at: new Date().toISOString(),
+      ...(legacySellerRegistrationFailure
+        ? { pickup_type: 'warehouse', merchant_code: null, needs_check: 0 }
+        : {}),
+    });
   });
 }
 
