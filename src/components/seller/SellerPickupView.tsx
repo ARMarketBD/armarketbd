@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { courierApi, PickupDetails } from '../../services/courierApi';
 import { PickupDetailsForm } from '../PickupDetailsForm';
-import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 
 export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> = ({ onShowToast }) => {
@@ -23,17 +22,12 @@ export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> 
           <MapPin className="w-5 h-5 text-primary" />
           Pickup details
         </h2>
-        <p className="text-xs text-muted-foreground mt-1">The courier uses this address to collect your parcels.</p>
+        <p className="text-xs text-muted-foreground mt-1">Optional contact and address details for our team. The courier collects every parcel from the AR Market BD central warehouse, not from this address.</p>
       </div>
       {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
       {!pickup && !error && <p className="text-xs text-muted-foreground">Loading...</p>}
       {pickup && (
         <>
-          {!pickup.is_complete && (
-            <p className="p-3 rounded-xl text-xs font-semibold bg-warning/8 border border-warning/30 text-warning">
-              Add your pickup details. Your orders cannot be sent with the courier until then.
-            </p>
-          )}
           <PickupDetailsForm
             initial={pickup}
             onSave={async (details) => {
@@ -44,28 +38,5 @@ export const SellerPickupView: React.FC<{ onShowToast: (msg: string) => void }> 
         </>
       )}
     </Card>
-  );
-};
-
-/** Asks an approved seller to add pickup details. Shows nothing once they are complete. */
-export const PickupReminder: React.FC<{ onOpen: () => void }> = ({ onOpen }) => {
-  const [isMissing, setIsMissing] = useState(false);
-  useEffect(() => {
-    courierApi
-      .getOwnPickup()
-      .then((res) => setIsMissing(!res.pickup.is_complete))
-      .catch(() => undefined);
-  }, []);
-  if (!isMissing) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-warning/8 border border-warning/30 text-warning">
-      <p className="text-xs font-semibold">Add your pickup address so the courier can collect your parcels.</p>
-      <Button
-        type="button"
-        onClick={onOpen}
-      >
-        Add pickup details
-      </Button>
-    </div>
   );
 };

@@ -58,6 +58,10 @@ export interface CourierShipment {
   updated_at: string;
 }
 
+/** Saved by earlier versions, which refused to send a parcel until its seller had a Paperfly account. */
+const LEGACY_SELLER_CODE = 'seller_not_registered';
+const LEGACY_SELLER_ERROR = 'The seller is not registered with Paperfly yet.';
+
 const READY_STATUSES = ['ready_for_shipment', 'ready_for_bangladesh_delivery'];
 /** With the courier and not finished yet. */
 const ACTIVE_STATUSES = ['submitted', 'picked', 'in_transit', 'out_for_delivery', 'on_hold'];
@@ -260,17 +264,19 @@ export async function submitShipment(id: string): Promise<void> {
 export async function processPendingShipments(limit = 10): Promise<void> {
   if (!(await getCourierConfig()).enabled) return;
   const now = new Date().toISOString();
-  // This legacy error was raised before any Paperfly request was sent. Requeue it safely
-  // under the central merchant instead of requiring an admin to retry every old shipment.
+  // The legacy error was raised before the parcel was sent to Paperfly, so sending it now cannot create it twice.
+  // Only orders still waiting for delivery: an admin may have sent an older one in another way.
   await database
     .prepare(
       `UPDATE courier_shipments
-       SET status = 'pending', merchant_code = NULL, needs_check = 0, error_code = NULL,
-           last_error = NULL, next_run_at = ?, updated_at = ?
-       WHERE provider = ? AND status = 'failed' AND error_code = 'seller_not_registered'
-         AND cancel_state IS NULL`
+       SET status = 'pending', pickup_type = 'warehouse', merchant_code = NULL, attempts = 0, needs_check = 0,
+           error_code = NULL, last_error = NULL, next_run_at = ?, updated_at = ?
+       WHERE provider = ? AND status = 'failed' AND cancel_state IS NULL
+         AND submitted_at IS NULL AND tracking_number IS NULL
+         AND (error_code = ? OR last_error = ?)
+         AND order_id IN (SELECT id FROM orders WHERE LOWER(status) IN (${quoted(READY_STATUSES)}))`
     )
-    .run(now, now, COURIER_PROVIDER);
+    .run(now, now, COURIER_PROVIDER, LEGACY_SELLER_CODE, LEGACY_SELLER_ERROR);
   // Left over from a server stop. The request may have reached Paperfly, so it is checked first.
   await database
     .prepare(
@@ -295,8 +301,7 @@ export async function retryShipment(id: string): Promise<void> {
     const legacySellerRegistrationFailure =
       shipment.submitted_at === null &&
       shipment.tracking_number === null &&
-      (shipment.error_code === 'seller_not_registered' ||
-        shipment.last_error === 'The seller is not registered with Paperfly yet.');
+      (shipment.error_code === LEGACY_SELLER_CODE || shipment.last_error === LEGACY_SELLER_ERROR);
     await update(id, {
       status: 'pending',
       attempts: 0,

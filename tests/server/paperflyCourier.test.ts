@@ -236,8 +236,12 @@ describe('settings and client', () => {
       Paperflykey: SECRETS.api_key,
       Authorization: `Basic ${Buffer.from(`${SECRETS.username}:${SECRETS.password}`).toString('base64')}`,
     });
-    paperfly.fail['/API-Order-Tracking'] = reject('Invalid merchantCode');
-    expect((await testCourierConnection()).success).toBe(false);
+    for (const message of ['Invalid merchantCode', 'Merchant code not found', 'merchantCode does not exist', 'Merchant is not valid']) {
+      paperfly.fail['/API-Order-Tracking'] = reject(message);
+      expect(await testCourierConnection()).toEqual({ success: false, message });
+    }
+    paperfly.fail['/API-Order-Tracking'] = reject('No order found for this merchant');
+    expect((await testCourierConnection()).success).toBe(true);
     paperfly.fail = {};
     for (const failure of [reject('Unauthorized', 401), connectionError('ECONNREFUSED'), new Response('<html>')]) {
       paperfly.fail['/API-Order-Tracking'] = failure;
@@ -437,21 +441,50 @@ describe('sending shipments', () => {
     expect(callsTo('/MerchantRegistration')).toHaveLength(0);
   });
 
-  it('automatically recovers legacy seller-registration failures under the central merchant', async () => {
+  it.each([
+    ['with its error code', 'seller_not_registered', 0],
+    ['with only its message, after earlier attempts', null, 5],
+  ])('automatically recovers a legacy seller-registration failure %s', async (_name, code, attempts) => {
     const id = await addOrder();
     await ready(id);
     await createOrderShipments(id);
     const [shipment] = await listOrderShipments(id);
     await database
-      .prepare("UPDATE courier_shipments SET status = 'failed', error_code = 'seller_not_registered', last_error = ?, merchant_code = NULL WHERE id = ?")
-      .run('The seller is not registered with Paperfly yet.', shipment.id);
+      .prepare(
+        `UPDATE courier_shipments SET status = 'failed', error_code = ?, last_error = ?, attempts = ?,
+         merchant_code = 'OLD-SELLER', pickup_type = 'seller', needs_check = 1 WHERE id = ?`
+      )
+      .run(code, 'The seller is not registered with Paperfly yet.', attempts, shipment.id);
 
     await processPendingShipments();
 
-    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'submitted', merchant_code: 'M-MAIN', error_code: null });
+    expect((await listOrderShipments(id))[0]).toMatchObject({
+      status: 'submitted',
+      merchant_code: 'M-MAIN',
+      pickup_type: 'warehouse',
+      attempts: 1,
+      error_code: null,
+      last_error: null,
+    });
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
     expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({ merchantCode: 'M-MAIN', pickMerchantAddress: '' });
     expect(callsTo('/MerchantRegistration')).toHaveLength(0);
+  });
+
+  it('does not send a legacy failure by itself when its order was finished or cancelled another way', async () => {
+    const ids = [await addOrder(), await addOrder(), await addOrder()];
+    for (const id of ids) await ready(id);
+    const fail = "UPDATE courier_shipments SET status = 'failed', error_code = 'seller_not_registered', cancel_state = ? WHERE order_id = ?";
+    await database.prepare(fail).run(null, ids[0]);
+    await database.prepare(fail).run(null, ids[1]);
+    await database.prepare(fail).run('failed', ids[2]);
+    await db.updateOrderStatus(ids[0], 'delivered');
+    await db.updateOrderStatus(ids[1], 'shipped');
+
+    await processPendingShipments();
+
+    expect(callsTo('/NewOrderUpload')).toHaveLength(0);
+    for (const id of ids) expect((await listOrderShipments(id))[0].status).toBe('failed');
   });
 
   it('retries a connection failure later, up to the limit', async () => {

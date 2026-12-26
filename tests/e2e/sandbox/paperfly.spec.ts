@@ -82,7 +82,7 @@ test('a ready order is sent, tracked and delivered, and the customer sees it', a
 
   await page.goto(`/track/${E2E.order.slice(1)}`);
   await expect(page.getByText(parcel.tracking)).toBeVisible();
-  await expect(page.getByText('Picked up from the seller')).toBeVisible();
+  await expect(page.getByText('Picked up by the courier')).toBeVisible();
 
   await progress('delivered');
   await row.getByRole('button', { name: 'Check now' }).click();

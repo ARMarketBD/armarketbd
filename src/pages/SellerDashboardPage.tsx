@@ -71,7 +71,7 @@ import { OptimizedImage } from '../components/OptimizedImage';
 import { InvoiceView } from '../components/InvoiceView';
 import { SellerReviewsView } from '../components/seller/SellerReviewsView';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { PickupReminder, SellerPickupView } from '../components/seller/SellerPickupView';
+import { SellerPickupView } from '../components/seller/SellerPickupView';
 import {
   SellerPaymentMethodsView,
   SellerPayoutMethod,
@@ -3214,7 +3214,6 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {/* 1. Dashboard View (Unlocked & Mockup Synchronized) */}
           {activeTab === 'dashboard' && isApproved && (
             <div className="space-y-4 sm:space-y-5">
-              <PickupReminder onOpen={() => setActiveTab('pickup')} />
               {/* ================= HERO WELCOME BANNER ================= */}
               <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand via-brand-accent to-brand-accent p-5 sm:p-7 text-brand-foreground shadow-lg shadow-primary/15">
                 {/* Date Badge Top Right */}
