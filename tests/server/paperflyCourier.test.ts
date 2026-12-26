@@ -368,15 +368,15 @@ describe('sending shipments', () => {
     expect(sent(sellerA)).toMatchObject({
       merchantCode: 'M-MAIN',
       packagePrice: '750',
-      pickMerchantName: 'AR Warehouse',
-      pickMerchantAddress: 'Central warehouse Road 1',
-      pickMerchantThana: thanas[0].toUpperCase(),
-      pickMerchantDistrict: 'Dhaka',
-      pickupMerchantPhone: '01712345678',
+      pickMerchantName: '',
+      pickMerchantAddress: '',
+      pickMerchantThana: '',
+      pickMerchantDistrict: '',
+      pickupMerchantPhone: '',
       custPhone: '01812345678',
       customerThana: thanas[1].toUpperCase(),
     });
-    expect(sent(sellerB)).toMatchObject({ merchantCode: 'M-MAIN', packagePrice: '250', pickMerchantAddress: 'Central warehouse Road 1' });
+    expect(sent(sellerB)).toMatchObject({ merchantCode: 'M-MAIN', packagePrice: '250', pickMerchantAddress: '' });
     expect(paperfly.registrations).toHaveLength(0);
     expect(shipments.every((s) => /^TRACK-/.test(s.tracking_number!))).toBe(true);
     expect(db.findOrderById(id)!.courier_dispatch).toMatchObject({ provider: 'paperfly' });
@@ -385,14 +385,21 @@ describe('sending shipments', () => {
     expect(orderStatus(id)).toBe('ready_for_shipment');
   });
 
-  it('always uses the configured central warehouse, ignoring seller pickup details', async () => {
+  it('uses the registered main-merchant pickup premises, never seller pickup details', async () => {
     await central();
     await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[2], pickup_address: 'Seller address must not be sent' });
     const id = await addOrder();
     await ready(id);
     await processPendingShipments();
-    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({ merchantCode: 'M-MAIN', pickMerchantAddress: 'Central warehouse Road 1', pickMerchantThana: thanas[0].toUpperCase() });
-    expect(callsTo('/NewOrderUpload')[0].body.pickMerchantAddress).not.toContain('Seller address');
+    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({
+      merchantCode: 'M-MAIN',
+      pickMerchantName: '',
+      pickMerchantAddress: '',
+      pickMerchantThana: '',
+      pickMerchantDistrict: '',
+      pickupMerchantPhone: '',
+    });
+    expect(JSON.stringify(callsTo('/NewOrderUpload')[0].body)).not.toContain('Seller address');
   });
 
   it('does nothing while the courier is off, and never blocks the order', async () => {
@@ -443,7 +450,7 @@ describe('sending shipments', () => {
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
     expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({
       merchantCode: 'M-MAIN',
-      pickMerchantAddress: 'Central warehouse Road 1',
+      pickMerchantAddress: '',
     });
     expect(callsTo('/MerchantRegistration')).toHaveLength(0);
   });
