@@ -9,7 +9,7 @@ import { CourierClient, CourierError } from './types';
 export const COURIER_PROVIDER = 'paperfly';
 export const PAYOUT_MODES = ['beftn', 'cash', 'bkash', 'rocket', 'nagad'] as const;
 
-/** Encrypted columns and the request fields that set them. */
+/** Encrypted columns and the request fields that set them.  */
 const SECRET_FIELDS = {
   username: 'username_enc',
   password: 'password_enc',
