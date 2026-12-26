@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { database } from '../../database/drizzle';
 import { OTP_EXPIRY_MINUTES, OTP_MAX_ATTEMPTS, OTP_MAX_RESEND, OTP_RESEND_COOLDOWN_SECONDS } from '../../config/app';
 import { emailService } from '../../app/Services/emailService';
-import { dispatchOrderEventEmail, dispatchOrderStatusNotifications } from '../../app/Services/notificationDispatchService';
+import { dispatchOrderEventEmail, dispatchOrderStatusNotifications, dispatchSellerStatusEmail, dispatchTicketStatusEmail } from '../../app/Services/notificationDispatchService';
 import { notificationQueueService } from '../../app/Services/notificationQueueService';
 import { otpService } from '../../app/Services/otpService';
 import { smsService } from '../../app/Services/smsService';
@@ -32,10 +32,21 @@ describe('OTP rules', () => {
   });
 
   it('accepts a correct code only once and stores no plain code', async () => {
+    const emailSend = vi.spyOn(emailService, 'sendEmail');
     await issue();
+    expect(emailSend).not.toHaveBeenCalled();
     expect(JSON.stringify(await database.prepare('SELECT * FROM otp_verifications').all())).not.toContain(`"${sent[0]}"`);
     expect((await verify(sent[0])).success).toBe(true);
     expect((await verify(sent[0])).success).toBe(false);
+  });
+
+  it('sends password reset OTP through SMS only', async () => {
+    const emailSend = vi.spyOn(emailService, 'sendEmail');
+    const smsSend = vi.mocked(smsService.sendSms);
+    const result = await otpService.issueOtp({ phone, purpose: 'password_reset' });
+    expect(result.success).toBe(true);
+    expect(smsSend).toHaveBeenCalledTimes(1);
+    expect(emailSend).not.toHaveBeenCalled();
   });
 
   it('rejects an expired code', async () => {
@@ -91,22 +102,84 @@ describe('order emails', () => {
   beforeEach(async () => await database.exec('DELETE FROM notification_jobs; DELETE FROM communication_logs;'));
   afterEach(() => vi.restoreAllMocks());
 
-  it.each([
-    ['placed', 'We received your order', 'order_placed'],
-    ['payment_approved', 'Your payment is approved', 'order_payment'],
-    ['payment_rejected', 'Your payment could not be approved', 'order_payment'],
-  ] as const)('sends the right email to the customer once when %s', async (event, subject, category) => {
-    expect((await dispatchOrderEventEmail(order, event)).queued).toBe(true);
-    expect((await dispatchOrderEventEmail(order, event)).queued).toBe(false);
-    expect(await jobs()).toHaveLength(1);
-    expect((await jobs())[0]).toMatchObject({ recipient_address: 'buyer@example.test', category });
-    expect((await jobs())[0].subject).toContain(`${subject}: #AR900002`);
-    expect(JSON.parse((await jobs())[0].payload_json).html).not.toContain('<b>Test</b>');
+  it.each(['placed', 'payment_approved', 'payment_rejected'] as const)(
+    'does not send an email for order event %s',
+    async (event) => {
+      expect((await dispatchOrderEventEmail(order, event)).queued).toBe(false);
+      expect(await jobs()).toHaveLength(0);
+    }
+  );
+
+  it('does not queue non-allowlisted email categories', async () => {
+    for (const category of ['email_verification', 'password_reset', 'order_placed', 'order_payment', 'otp_registration', 'otp_password_reset']) {
+      const result = await notificationQueueService.enqueueEmailNotification({
+        idempotencyKey: `blocked:${category}`,
+        category,
+        to: 'buyer@example.test',
+        subject: 'Should not send',
+        html: '<p>Blocked</p>',
+      });
+      expect(result.enqueued).toBe(false);
+    }
+    expect(await jobs()).toHaveLength(0);
   });
 
-  it('sends a new email when the customer pays again after a rejection', async () => {
-    await dispatchOrderEventEmail(order, 'payment_rejected');
-    expect((await dispatchOrderEventEmail({ ...order, transaction_id: 'TRX2' }, 'payment_rejected')).queued).toBe(true);
+  it('does not send email verification or password reset messages through the email service', async () => {
+    const verification = await emailService.sendEmail({
+      to: 'buyer@example.test',
+      subject: 'Verify account',
+      html: '<p>Verify</p>',
+      category: 'email_verification',
+    });
+    const reset = await emailService.sendEmail({
+      to: 'buyer@example.test',
+      subject: 'Reset password',
+      html: '<p>Reset</p>',
+      category: 'password_reset',
+    });
+    expect(verification).toMatchObject({ success: true, status: 'skipped', provider: 'policy' });
+    expect(reset).toMatchObject({ success: true, status: 'skipped', provider: 'policy' });
+  });
+
+  it('skips legacy disallowed email jobs already waiting in the queue', async () => {
+    const now = new Date().toISOString();
+    await database.prepare(
+      `INSERT INTO notification_jobs (
+        id, idempotency_key, channel, category, recipient_address, recipient_user_id,
+        subject, payload_json, status, attempts, max_attempts, next_run_at, last_error, created_at, updated_at
+      ) VALUES (?, ?, 'email', 'order_placed', ?, NULL, ?, ?, 'pending', 0, 3, ?, NULL, ?, ?)`
+    ).run('legacy-email-job', 'legacy-email-job-key', 'buyer@example.test', 'Old order email', JSON.stringify({ html: '<p>Old</p>' }), now, now, now);
+    const send = vi.spyOn(emailService, 'sendEmail');
+    await notificationQueueService.processPendingJobs(10, false);
+    expect((await jobs())[0].status).toBe('skipped');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('allows seller account verification status email', async () => {
+    const result = await dispatchSellerStatusEmail({
+      seller: { id: 'seller-1', name: 'Test Seller', email: 'seller@example.test', updated_at: '2026-12-26T10:01:00.000Z' },
+      previousStatus: 'pending',
+      newStatus: 'approved',
+    });
+    expect(result.queued).toBe(true);
+    expect(await jobs()).toHaveLength(1);
+    expect((await jobs())[0]).toMatchObject({ recipient_address: 'seller@example.test', category: 'seller_status' });
+  });
+
+  it('queues ticket status email and suppresses duplicate status events', async () => {
+    const ticket = {
+      id: 'TICKET-100',
+      user_id: 'buyer-1',
+      user_email: 'buyer@example.test',
+      user_name: 'Test Buyer',
+      subject: 'Delivery question',
+      updated_at: '2026-12-26T10:00:00.000Z',
+    };
+    expect((await dispatchTicketStatusEmail({ ticket, previousStatus: 'pending', newStatus: 'resolved' })).queued).toBe(true);
+    expect((await dispatchTicketStatusEmail({ ticket, previousStatus: 'pending', newStatus: 'resolved' })).queued).toBe(false);
+    expect(await jobs()).toHaveLength(1);
+    expect((await jobs())[0]).toMatchObject({ recipient_address: 'buyer@example.test', category: 'ticket_status' });
+    expect(JSON.parse((await jobs())[0].payload_json).html).toContain('Delivery question');
   });
 
   it('sends nothing without an email address', async () => {
@@ -122,7 +195,13 @@ describe('order emails', () => {
 
   it('retries a failed email, then records it as failed for admins', async () => {
     const send = vi.spyOn(emailService, 'sendEmail').mockResolvedValue({ success: false, provider: 'test', error: 'provider down' } as any);
-    await dispatchOrderEventEmail(order, 'placed');
+    await notificationQueueService.enqueueEmailNotification({
+      idempotencyKey: 'retry-order-status-email',
+      category: 'order_status',
+      to: 'buyer@example.test',
+      subject: 'Order status update',
+      html: '<p>Order status changed</p>',
+    });
     await notificationQueueService.processPendingJobs();
     expect((await jobs())[0].status).toBe('failed');
     await notificationQueueService.processPendingJobs(10, false);
