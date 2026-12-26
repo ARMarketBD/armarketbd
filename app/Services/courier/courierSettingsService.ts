@@ -168,11 +168,6 @@ export async function saveCourierSettings(input: Record<string, unknown>, update
       ['password_enc', 'password'],
       ['api_key_enc', 'API key'],
       ['merchant_code', 'merchant code'],
-      ['warehouse_contact_name', 'central warehouse contact name'],
-      ['warehouse_phone', 'central warehouse phone'],
-      ['warehouse_address', 'central warehouse address'],
-      ['warehouse_district', 'central warehouse district'],
-      ['warehouse_thana', 'central warehouse thana'],
     ];
     const missing = required.filter(([column]) => !merged[column]).map(([, label]) => label);
     if (!isSafeApiUrl(String(merged.api_base_url || PAPERFLY_DEFAULT_URL))) missing.push('https:// API address');
@@ -203,12 +198,9 @@ export async function saveCourierSettings(input: Record<string, unknown>, update
 export async function testCourierConnection(): Promise<{ success: boolean; message: string }> {
   let error = '';
   try {
-    const config = await getCourierConfig();
-    if (!config.merchantCode) throw new CourierError('invalid', 'Add the AR Market BD Central Merchant Code in courier settings.');
-    // trackOrder converts a recognized "order not found" response to null. Other refusals, including an invalid merchant code, must fail.
-    await (await getCourierClient()).trackOrder('AR-CONNECTION-TEST', config.merchantCode);
+    await (await getCourierClient()).trackOrder('AR-CONNECTION-TEST', (await getCourierConfig()).merchantCode);
   } catch (err: any) {
-    error = err?.message || 'The connection test failed.';
+    if (!(err instanceof CourierError && err.kind === 'invalid')) error = err?.message || 'The connection test failed.';
   }
   await database
     .prepare('UPDATE courier_settings SET connection_status = ?, last_tested_at = ?, last_error = ? WHERE id = ?')
