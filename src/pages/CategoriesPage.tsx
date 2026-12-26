@@ -76,7 +76,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({
 
   const handleCategoryClick = (categoryName: string) => {
     onSelectCategory(categoryName);
-    onNavigatePage('shop', '/shop');
+    onNavigatePage('shop', `/shop?category=${encodeURIComponent(categoryName)}`);
   };
 
   return (

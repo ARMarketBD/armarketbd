@@ -300,14 +300,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
       case 'admin-management':
         return { category: 'User & Admin Management', page: 'Staff Management' };
 
-      case 'website-seo':
-      case 'seo-general-identity':
-        return { category: 'Platform & System Settings', page: 'Website & SEO / General Identity' };
-      case 'seo-xml-sitemap':
-        return { category: 'Platform & System Settings', page: 'Website & SEO / XML Sitemap' };
-      case 'seo-robots-txt':
-        return { category: 'Platform & System Settings', page: 'Website & SEO / Robots.txt Protocol' };
-
       case 'payment-requests':
       case 'seller-withdrawals':
         return { category: 'Platform & System Settings', page: 'Payment Requests' };

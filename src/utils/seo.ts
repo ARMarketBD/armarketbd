@@ -18,6 +18,31 @@ function setMetaTag(attr: 'name' | 'property', key: string, content: string) {
   el.setAttribute('content', content);
 }
 
+export function getCanonicalSiteOrigin(): string {
+  if (typeof window === 'undefined') return '';
+  const configured = String((import.meta as any).env?.VITE_SITE_URL || '').trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.origin;
+    } catch { /* Use the same-origin host during local development. */ }
+  }
+  return window.location.origin;
+}
+
+function setRobotsMeta(noIndex = false) {
+  if (typeof document === 'undefined') return;
+  let meta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+  if (noIndex) {
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'robots';
+      document.head.appendChild(meta);
+    }
+    meta.content = 'noindex, nofollow';
+  } else if (meta) meta.remove();
+}
+
 function setCanonicalLink(href?: string) {
   if (typeof document === 'undefined') return;
   let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
@@ -38,7 +63,7 @@ let activeSiteIconUrl: string | null = null;
 function resolveAbsoluteAssetUrl(url?: string | null): string {
   if (!url) return '';
   if (typeof window === 'undefined') return url;
-  return url.startsWith('/') ? `${window.location.origin}${url}` : url;
+  return url.startsWith('/') ? `${getCanonicalSiteOrigin()}${url}` : url;
 }
 
 function setIconLink(rel: string, href: string | null) {
@@ -110,7 +135,7 @@ export function applyFaviconAndSiteIcon(faviconUrl: string | null | undefined): 
   }
 
   // Sync Schema.org Organization + WebSite JSON-LD
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://armarketbd.com';
+  const origin = getCanonicalSiteOrigin();
   const schemaScript = document.getElementById('ar-site-schema-jsonld');
   const payload: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -146,6 +171,8 @@ export function updatePageSeo(options: {
   ogImage?: string;
   ogType?: string;
   canonicalPath?: string;
+  noIndex?: boolean;
+  breadcrumbs?: Array<{ name: string; url: string }>;
   jsonLd?: Record<string, unknown> | null;
 }): void {
   if (typeof document === 'undefined') return;
@@ -157,6 +184,7 @@ export function updatePageSeo(options: {
   const ogType = options.ogType || 'website';
 
   document.title = title;
+  setRobotsMeta(Boolean(options.noIndex));
   setMetaTag('name', 'description', description);
   setMetaTag('property', 'og:title', ogTitle);
   setMetaTag('property', 'og:description', ogDescription);
@@ -180,17 +208,33 @@ export function updatePageSeo(options: {
   }
 
   if (options.canonicalPath && typeof window !== 'undefined') {
-    setCanonicalLink(`${window.location.origin}${options.canonicalPath}`);
+    setCanonicalLink(`${getCanonicalSiteOrigin()}${options.canonicalPath}`);
   } else {
     setCanonicalLink(undefined);
   }
 
   const existingScript = document.getElementById('ar-blog-jsonld');
-  if (options.jsonLd) {
+  if (options.jsonLd || (options.breadcrumbs && options.breadcrumbs.length > 0)) {
+    const graph: Record<string, unknown>[] = [];
+    if (options.jsonLd) {
+      const pageSchema: Record<string, unknown> = { ...options.jsonLd };
+      delete pageSchema['@context'];
+      graph.push(pageSchema);
+    }
+    if (options.breadcrumbs?.length) {
+      const origin = getCanonicalSiteOrigin();
+      graph.push({
+        '@type': 'BreadcrumbList',
+        itemListElement: options.breadcrumbs.map((item, index) => ({
+          '@type': 'ListItem', position: index + 1, name: item.name, item: new URL(item.url, origin).toString(),
+        })),
+      });
+    }
+    const payload = { '@context': 'https://schema.org', '@graph': graph };
     const scriptEl = existingScript || document.createElement('script');
     scriptEl.id = 'ar-blog-jsonld';
     scriptEl.setAttribute('type', 'application/ld+json');
-    scriptEl.textContent = JSON.stringify(options.jsonLd);
+    scriptEl.textContent = JSON.stringify(payload);
     if (!existingScript) {
       document.head.appendChild(scriptEl);
     }
@@ -204,6 +248,8 @@ export function resetDefaultSeo(): void {
     title: DEFAULT_SITE_SEO.title,
     description: DEFAULT_SITE_SEO.description,
     ogType: DEFAULT_SITE_SEO.ogType,
+    canonicalPath: '/',
+    noIndex: false,
     jsonLd: null,
   });
 }

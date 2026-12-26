@@ -34,7 +34,6 @@ export type SidebarModuleKey =
   | 'manage-customers'
   | 'role-permission'
   | 'admin-management'
-  | 'website-seo'
   | 'payment-requests'
   | 'ip-number-api'
   | 'live-chat'
@@ -385,14 +384,7 @@ export const RBAC_MODULES: RbacModuleDefinition[] = [
     actions: ['view', 'create', 'edit', 'delete'],
   },
 
-  // 4. Platform & System Settings (8)
-  {
-    key: 'website-seo',
-    label: 'Website & SEO',
-    category: 'platform-system-settings',
-    categoryLabel: 'Platform & System Settings',
-    actions: ['view', 'edit'],
-  },
+  // 4. Platform & System Settings (7)
   {
     key: 'payment-requests',
     label: 'Payment Requests',
@@ -601,10 +593,6 @@ const SIDEBAR_VIEW_TO_MODULE_MAP: Record<string, SidebarModuleKey> = {
   'manage-customers': 'manage-customers',
   'role-permission': 'role-permission',
   'admin-management': 'admin-management',
-  'website-seo': 'website-seo',
-  'seo-general-identity': 'website-seo',
-  'seo-xml-sitemap': 'website-seo',
-  'seo-robots-txt': 'website-seo',
   'payment-requests': 'payment-requests',
   'seller-withdrawals': 'payment-requests',
   'ip-number-api': 'ip-number-api',

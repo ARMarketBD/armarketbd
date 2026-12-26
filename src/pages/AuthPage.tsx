@@ -98,6 +98,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
   }, [onNavigateAdmin, onNavigatePage, onNavigateHome]);
 
+  // Keep the visible auth view in sync when navigation switches between /login and /register.
+  useEffect(() => {
+    setMode(initialMode === 'verify' ? 'verify' : initialMode === 'register' ? 'register' : initialMode === 'forgot' ? 'forgot' : 'login');
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  }, [initialMode]);
+
   // Redirect authenticated users away from auth forms
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -231,7 +238,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setLoading(true);
 
     try {
-      const fullPhoneNumber = `+880${phoneDigits.trim()}`;
+      const fullPhoneNumber = `880${phoneDigits.trim()}`;
       const res = await register({ name, email, password, role: 'buyer', phone: fullPhoneNumber });
       if (res.success && res.requiresOtp && res.phone) {
         setOtpPhone(res.phone);
@@ -308,7 +315,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
     setLoading(true);
     try {
-      const fullPhone = `+880${phoneDigits.trim()}`;
+      const fullPhone = `880${phoneDigits.trim()}`;
       const res = await authApi.sendForgotPasswordOtp(fullPhone);
       if (res.success && res.phone) {
         setOtpPhone(res.phone);
@@ -401,10 +408,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     setPhoneDigits(digits);
   };
 
+  const isRegistrationPage = mode === 'register' || mode === 'register_otp';
+
   return (
-    <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <div className={isRegistrationPage ? 'min-h-[calc(100vh-5rem)] flex items-center justify-center bg-teal-subtle px-3 py-6 sm:px-6 sm:py-10' : 'py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto'}>
+      <div className={isRegistrationPage ? 'grid w-full max-w-6xl grid-cols-1 items-stretch gap-0 overflow-hidden rounded-3xl bg-white shadow-[0_18px_55px_rgba(0,80,80,0.12)] lg:grid-cols-12' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'}>
+        {/* Desktop registration form is paired with the promotional panel on the right. */}
         {/* Left Col: Security Architecture & Trust Banner */}
+        {!isRegistrationPage && (
         <div className="lg:col-span-5 bg-gradient-to-br from-brand-accent to-brand rounded-3xl p-8 text-brand-foreground shadow-xl flex flex-col justify-between min-h-[460px]">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-foreground/10 backdrop-blur-xs rounded-full text-xs font-semibold text-brand-foreground/90 mb-6 border border-brand-foreground/20">
@@ -457,9 +468,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </div>
         </div>
 
-        {/* Right Col: Interactive Auth Form Card */}
-        <Card className="block lg:col-span-7 p-4 sm:p-8 md:p-10 shadow-xl gap-0 overflow-visible">
-          {/* Tabs header */}
+        )}
+
+        {/* Authentication Form Card */}
+        <Card className={isRegistrationPage ? 'w-full rounded-none border-0 bg-white p-5 shadow-none gap-0 sm:p-8 lg:col-span-7 lg:p-10' : 'block lg:col-span-7 p-4 sm:p-8 md:p-10 shadow-xl gap-0 overflow-visible'}>
+          {isRegistrationPage ? (
+            <div className="mb-6 flex flex-col items-center text-center sm:mb-7">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
+                <Store className="h-6 w-6" />
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Create Your Account</h1>
+              <p className="mt-2 max-w-md text-sm text-muted-foreground">Join AR Market BD and enjoy a smarter way to shop from trusted sellers.</p>
+              <div className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span>Already have an account?</span>
+                <Button type="button" variant="link" className="h-auto p-0 font-semibold text-primary" onClick={() => { if (onNavigatePage) onNavigatePage('login', '/login'); else setMode('login'); setErrorMessage(null); setSuccessMessage(null); }}>Login here</Button>
+              </div>
+            </div>
+          ) : (
+          /* Tabs header */
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 sm:pb-4 mb-6 gap-3">
             <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
               <Button
@@ -476,11 +502,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <Button
                 type="button"
                 onClick={() => {
-                  setMode('register');
+                  if (onNavigatePage) onNavigatePage('register', '/register');
+                  else setMode('register');
                   setErrorMessage(null);
                   setSuccessMessage(null);
                 }}
-                variant={mode === 'register' || mode === 'register_otp' ? 'outline' : 'ghost'} size="sm"
+                variant="ghost" size="sm"
               >
                 Create Account
               </Button>
@@ -505,6 +532,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               Back to Home
             </Button>
           </div>
+          )}
 
           {/* Feedback banners */}
           {errorMessage && (
@@ -684,7 +712,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
                     <Badge variant="soft" >
-                      BD +880
+                      BD 880
                     </Badge>
                   </div>
                   <Input id="auth-mobile-number"
@@ -697,7 +725,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     className="pl-28 font-mono"
                   />
                 </div>
-                <p className="text-2xs text-muted-foreground mt-1">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
+                <p className="text-2xs text-muted-foreground mt-1">Prefix 880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
               </div>
 
               <div>
@@ -865,7 +893,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
                     <Badge variant="soft" >
-                      BD +880
+                      BD 880
                     </Badge>
                   </div>
                   <Input id="auth-registered-mobile-number"
@@ -1006,6 +1034,49 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             </form>
           )}
         </Card>
+
+        {isRegistrationPage && (
+          <aside className="relative hidden min-h-[720px] flex-col justify-between overflow-hidden bg-primary p-8 text-white lg:col-span-5 lg:flex xl:p-10">
+            <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full border-[34px] border-white/10" />
+            <div className="pointer-events-none absolute -bottom-28 -left-24 h-80 w-80 rounded-full border-[34px] border-white/10" />
+            <div className="relative z-10">
+              <span className="inline-flex items-center rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-white/95">
+                WELCOME TO AR MARKET BD
+              </span>
+              <h2 className="mt-8 max-w-sm text-3xl font-bold leading-tight xl:text-4xl">Join AR Market BD Today!</h2>
+              <p className="mt-4 max-w-sm text-sm leading-6 text-white/85">
+                Discover quality products, trusted sellers and a marketplace built around your needs.
+              </p>
+            </div>
+
+            <div className="relative z-10 my-8 flex flex-1 items-center justify-center">
+              <div className="relative flex h-64 w-64 items-center justify-center rounded-full border border-white/20 bg-white/10 shadow-2xl xl:h-72 xl:w-72">
+                <div className="absolute inset-5 rounded-full border border-dashed border-white/30" />
+                <div className="flex h-40 w-40 items-center justify-center rounded-[2rem] bg-white text-primary shadow-xl xl:h-48 xl:w-48">
+                  <ShoppingBag className="h-24 w-24 stroke-[1.35]" />
+                </div>
+                <span className="absolute -right-2 top-10 rounded-2xl bg-white px-4 py-3 text-xs font-bold text-primary shadow-lg">Shop Smart</span>
+                <span className="absolute -bottom-1 -left-3 rounded-2xl bg-warning px-4 py-3 text-xs font-bold text-warning-foreground shadow-lg">Great Deals</span>
+              </div>
+            </div>
+
+            <div className="relative z-10 space-y-3">
+              <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary"><ShieldCheck className="h-5 w-5" /></span>
+                <div><p className="text-sm font-semibold">Trusted Sellers</p><p className="mt-0.5 text-xs text-white/75">Shop confidently from verified stores.</p></div>
+              </div>
+              <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary"><ShoppingBag className="h-5 w-5" /></span>
+                <div><p className="text-sm font-semibold">Everything in One Place</p><p className="mt-0.5 text-xs text-white/75">Explore retail, wholesale and import products.</p></div>
+              </div>
+              <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary"><Lock className="h-5 w-5" /></span>
+                <div><p className="text-sm font-semibold">Secure Shopping</p><p className="mt-0.5 text-xs text-white/75">Your account and information stay protected.</p></div>
+              </div>
+              <p className="pt-3 text-center text-xs text-white/70">AR Market BD · Shop with confidence</p>
+            </div>
+          </aside>
+        )}
       </div>
     </div>
   );

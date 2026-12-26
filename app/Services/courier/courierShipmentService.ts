@@ -292,7 +292,21 @@ export async function retryShipment(id: string): Promise<void> {
     const shipment = await getShipment(id);
     if (!shipment) throw new CourierSettingsError('Shipment not found.');
     if (shipment.status !== 'failed') throw new CourierSettingsError('Only a failed shipment can be sent again.');
-    await update(id, { status: 'pending', attempts: 0, last_error: null, error_code: null, next_run_at: new Date().toISOString() });
+    const legacySellerRegistrationFailure =
+      shipment.submitted_at === null &&
+      shipment.tracking_number === null &&
+      (shipment.error_code === 'seller_not_registered' ||
+        shipment.last_error === 'The seller is not registered with Paperfly yet.');
+    await update(id, {
+      status: 'pending',
+      attempts: 0,
+      last_error: null,
+      error_code: null,
+      next_run_at: new Date().toISOString(),
+      ...(legacySellerRegistrationFailure
+        ? { pickup_type: 'warehouse', merchant_code: null, needs_check: 0 }
+        : {}),
+    });
   });
 }
 

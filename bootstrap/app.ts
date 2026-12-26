@@ -34,6 +34,7 @@ import { imageDeliveryMiddleware } from '../app/Http/Middleware/imageDeliveryMid
 import { startImageQueueWorker } from '../app/Services/imageOptimizationService';
 import { startKycBackgroundService } from '../app/Services/kycImageService';
 import { getPublicSellerLevelMap } from '../app/Services/levelService';
+import { getRobotsTxt, getSitemapIndexXml, getSitemapXml, getSitemapSiteOrigin } from '../app/Services/seoSitemapService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
 import { handleCheckout, getServerDeliverySettings } from '../routes/checkoutRoutes';
 import { ensureLocationsSeeded, locationService } from '../app/Services/locationService';
@@ -72,6 +73,41 @@ async function startServer() {
 
   // Trust proxy for secure cookie handling in Cloud Run / reverse proxies
   app.set('trust proxy', 1);
+
+  // Private SPA routes must not appear in search results. Do not block them in
+  // robots.txt: crawlers need to read this response header. API authentication
+  // and ProtectedRoute remain the actual access controls.
+  app.use((req, res, next) => {
+    const pathname = String(req.path || '/');
+    const privateRoute = /^\/(?:admin|login|register|verify|account|customer-dashboard|seller-dashboard|checkout)(?:\/|$)/i.test(pathname)
+      || /^\/seller\//i.test(pathname)
+      || /^\/track(?:\/|$)/i.test(pathname)
+      || /^\/profile\/me(?:\/|$)/i.test(pathname)
+      || /^\/market-feed\/search(?:\/|$)/i.test(pathname);
+    if (privateRoute) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
+  // Return an HTTP 404 for missing or non-public product detail URLs.
+  // Public noindex products remain accessible; they are simply omitted from the sitemap.
+  app.use((req, res, next) => {
+    const match = String(req.path || '').match(/^\/(?:product|products)\/([^/]+)\/?$/i);
+    if (!match) return next();
+    let productId = '';
+    try { productId = decodeURIComponent(match[1]); } catch { productId = match[1]; }
+    const product = db.getAllProducts().find((item) => {
+      if (String(item.id) !== productId) return false;
+      const status = String(item.status || '').trim().toLowerCase();
+      return status === 'active' || status === 'out_of_stock' || (!status && Number(item.stock || 0) > 0);
+    });
+    if (!product) {
+      res.status(404);
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    } else if ((product as any).noindex === true || (product as any).is_indexable === false || /noindex/i.test(String((product as any).meta_robots || ''))) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+    next();
+  });
 
   // Credentialed CORS is restricted to explicitly configured first-party origins.
   const allowedOrigins = new Set(
@@ -202,6 +238,40 @@ async function startServer() {
   app.use('/api', marketplaceRouter);
   app.use('/api/upload', uploadRouter);
 
+  // Search-engine discovery endpoints are generated from current public marketplace data.
+  app.get('/robots.txt', (req, res) => {
+    res.type('text/plain').set('Cache-Control', 'public, max-age=60').send(getRobotsTxt(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`)));
+  });
+
+  app.get('/sitemap.xml', async (req, res) => {
+    try {
+      const xml = await getSitemapIndexXml(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`));
+      res.type('application/xml').set('Cache-Control', 'public, max-age=60').send(xml);
+    } catch (error) {
+      console.error('[SEO] Failed to generate sitemap index:', error);
+      res.status(500).type('text/plain').send('Sitemap generation failed.');
+    }
+  });
+
+  app.get(/^\/sitemap-(pages|products|categories|stores|blog)(?:-(\d+))?\.xml$/, async (req, res) => {
+    try {
+      const match = String(req.path || '').match(/^\/sitemap-(pages|products|categories|stores|blog)(?:-(\d+))?\.xml$/);
+      if (!match) {
+        res.status(404).type('text/plain').send('Sitemap not found.');
+        return;
+      }
+      const xml = await getSitemapXml(getSitemapSiteOrigin(`${req.protocol}://${req.get('host')}`), match[1], Number(match[2] || 1));
+      if (!xml) {
+        res.status(404).type('text/plain').send('Sitemap not found.');
+        return;
+      }
+      res.type('application/xml').set('Cache-Control', 'public, max-age=300').send(xml);
+    } catch (error) {
+      console.error('[SEO] Failed to generate sitemap:', error);
+      res.status(500).type('text/plain').send('Sitemap generation failed.');
+    }
+  });
+
   // Public endpoint for active coupons (for real-time dashboard & checkout sync)
   app.get('/api/coupons', (_req, res) => {
     try {
@@ -264,9 +334,11 @@ async function startServer() {
   app.get('/api/products/public', (_req, res) => {
     try {
       const allProducts = db.getAllProducts();
-      const publicProducts = allProducts.filter(
-        (p) => p.status === 'active' || (!p.status && Number(p.stock || 0) > 0)
-      );
+      const publicProducts = allProducts.filter((p) => {
+        const status = String(p.status || '').trim().toLowerCase();
+        if (['draft', 'archived', 'deleted', 'private'].includes(status)) return false;
+        return status === 'active' || status === 'out_of_stock' || (!status && Number(p.stock || 0) > 0);
+      });
       res.json({ success: true, products: publicProducts });
     } catch (err) {
       console.error('Error fetching public products:', err);

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Product } from '../types/marketplace';
+import { getCanonicalSiteOrigin, resetDefaultSeo, updatePageSeo } from '../utils/seo';
 import { resolveProductAttributes } from '../utils/productAttributes';
 import { OptimizedImage } from '../components/OptimizedImage';
 import { ProductCard } from '../components/ProductCard';
@@ -300,6 +301,32 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
   useEffect(() => {
     fetchProfileData();
   }, [fetchProfileData]);
+
+  useEffect(() => {
+    if (!profile) {
+      resetDefaultSeo();
+      return;
+    }
+    const isPublicStore = profile.role === 'seller' && profile.seller_status === 'approved' && !profile.is_locked;
+    const storeName = String(profile.store_name || profile.name || 'Seller Store').trim();
+    const description = String(profile.store_description || profile.bio || `Explore products from ${storeName} on AR Market BD.`)
+      .replace(/\s+/g, ' ').slice(0, 160);
+    const canonicalPath = `/profile/${encodeURIComponent(profile.id)}`;
+    updatePageSeo({
+      title: isPublicStore ? `${storeName} | AR Market BD` : 'Profile | AR Market BD',
+      description: isPublicStore ? description : 'Sign in to manage your AR Market BD profile.',
+      canonicalPath,
+      noIndex: !isPublicStore || isOwnProfile,
+      breadcrumbs: isPublicStore ? [
+        { name: 'Home', url: '/' }, { name: 'Stores', url: '/sellers' }, { name: storeName, url: canonicalPath },
+      ] : undefined,
+      jsonLd: isPublicStore ? {
+        '@context': 'https://schema.org', '@type': 'Store', name: storeName, description,
+        url: `${getCanonicalSiteOrigin()}${canonicalPath}`,
+      } : null,
+    });
+    return () => resetDefaultSeo();
+  }, [profile, isOwnProfile]);
 
   // Listen for profile saves so updates reflect immediately
   useEffect(() => {
