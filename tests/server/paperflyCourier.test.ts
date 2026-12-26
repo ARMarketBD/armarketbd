@@ -429,6 +429,23 @@ describe('sending shipments', () => {
     expect(callsTo('/MerchantRegistration')).toHaveLength(0);
   });
 
+  it('automatically recovers legacy seller-registration failures under the central merchant', async () => {
+    const id = await addOrder();
+    await ready(id);
+    await createOrderShipments(id);
+    const [shipment] = await listOrderShipments(id);
+    await database
+      .prepare("UPDATE courier_shipments SET status = 'failed', error_code = 'seller_not_registered', last_error = ?, merchant_code = NULL WHERE id = ?")
+      .run('The seller is not registered with Paperfly yet.', shipment.id);
+
+    await processPendingShipments();
+
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'submitted', merchant_code: 'M-MAIN', error_code: null });
+    expect(callsTo('/NewOrderUpload')).toHaveLength(1);
+    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({ merchantCode: 'M-MAIN', pickMerchantAddress: '' });
+    expect(callsTo('/MerchantRegistration')).toHaveLength(0);
+  });
+
   it('retries a connection failure later, up to the limit', async () => {
     await central();
     paperfly.fail['/NewOrderUpload'] = connectionError('ECONNREFUSED');
