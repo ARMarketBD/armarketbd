@@ -124,6 +124,37 @@ describe('order emails', () => {
     expect(await jobs()).toHaveLength(0);
   });
 
+  it('does not send email verification or password reset messages through the email service', async () => {
+    const verification = await emailService.sendEmail({
+      to: 'buyer@example.test',
+      subject: 'Verify account',
+      html: '<p>Verify</p>',
+      category: 'email_verification',
+    });
+    const reset = await emailService.sendEmail({
+      to: 'buyer@example.test',
+      subject: 'Reset password',
+      html: '<p>Reset</p>',
+      category: 'password_reset',
+    });
+    expect(verification).toMatchObject({ success: true, status: 'skipped', provider: 'policy' });
+    expect(reset).toMatchObject({ success: true, status: 'skipped', provider: 'policy' });
+  });
+
+  it('skips legacy disallowed email jobs already waiting in the queue', async () => {
+    const now = new Date().toISOString();
+    await database.prepare(
+      `INSERT INTO notification_jobs (
+        id, idempotency_key, channel, category, recipient_address, recipient_user_id,
+        subject, payload_json, status, attempts, max_attempts, next_run_at, last_error, created_at, updated_at
+      ) VALUES (?, ?, 'email', 'order_placed', ?, NULL, ?, ?, 'pending', 0, 3, ?, NULL, ?, ?)`
+    ).run('legacy-email-job', 'legacy-email-job-key', 'buyer@example.test', 'Old order email', JSON.stringify({ html: '<p>Old</p>' }), now, now, now);
+    const send = vi.spyOn(emailService, 'sendEmail');
+    await notificationQueueService.processPendingJobs(10, false);
+    expect((await jobs())[0].status).toBe('skipped');
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('allows seller account verification status email', async () => {
     const result = await dispatchSellerStatusEmail({
       seller: { id: 'seller-1', name: 'Test Seller', email: 'seller@example.test', updated_at: '2026-12-26T10:01:00.000Z' },
