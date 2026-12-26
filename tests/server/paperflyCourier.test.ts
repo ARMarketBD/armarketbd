@@ -427,7 +427,7 @@ describe('sending shipments', () => {
       `UPDATE courier_shipments
        SET status = 'failed', error_code = 'seller_not_registered',
            last_error = 'The seller is not registered with Paperfly yet.',
-           merchant_code = 'OLD-SELLER-CODE', pickup_type = 'seller', needs_check = 0
+           merchant_code = 'OLD-SELLER-CODE', pickup_type = 'seller', needs_check = 1
        WHERE id = ?`
     ).run(shipment.id);
 
