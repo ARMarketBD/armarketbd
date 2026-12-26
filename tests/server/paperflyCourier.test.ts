@@ -195,8 +195,9 @@ describe('settings and client', () => {
     expect(await getCourierSettingsMasked()).toMatchObject({ has_password: true, has_api_key: true });
   });
 
-  it('cannot be turned on without credentials, or without https', async () => {
+  it('cannot be turned on without credentials or a complete central warehouse, or without https', async () => {
     await expect(async () => await saveCourierSettings({ clear_password: true }, 'test')).rejects.toThrow(/password/);
+    await expect(async () => await saveCourierSettings({ warehouse_address: '' }, 'test')).rejects.toThrow(/central warehouse address/);
     await expect(async () => await saveCourierSettings({ api_base_url: 'http://api.example.com' }, 'test')).rejects.toThrow(/https/);
     await expect(async () => await saveCourierSettings({ api_base_url: 'https://169.254.169.254' }, 'test')).rejects.toThrow();
   });
@@ -235,6 +236,9 @@ describe('settings and client', () => {
       Paperflykey: SECRETS.api_key,
       Authorization: `Basic ${Buffer.from(`${SECRETS.username}:${SECRETS.password}`).toString('base64')}`,
     });
+    paperfly.fail['/API-Order-Tracking'] = reject('Invalid merchantCode');
+    expect((await testCourierConnection()).success).toBe(false);
+    paperfly.fail = {};
     for (const failure of [reject('Unauthorized', 401), connectionError('ECONNREFUSED'), new Response('<html>')]) {
       paperfly.fail['/API-Order-Tracking'] = failure;
       expect((await testCourierConnection()).success).toBe(false);
@@ -512,6 +516,7 @@ describe('tracking', () => {
   it('saves each event once, moves the order forward, and stops after delivery', async () => {
     const id = await send();
     await track(id, PICKED);
+    expect(callsTo('/API-Order-Tracking').at(-1)?.body).toMatchObject({ merchantCode: 'M-MAIN' });
     await track(id, PICKED);
     expect(orderStatus(id)).toBe('shipped');
     expect((await getCustomerShipments(id))[0].events).toHaveLength(1);
@@ -606,6 +611,7 @@ describe('cancellation', () => {
     await processShipmentCancellations();
     await processShipmentCancellations();
     expect(paperfly.cancelled).toHaveLength(1);
+    expect(callsTo('/api/v1/cancel-order')[0].body).toMatchObject({ merchantCode: 'M-MAIN' });
     for (const id of [sent, unsent]) expect((await listOrderShipments(id))[0].status).toBe('cancelled');
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
   });
