@@ -192,7 +192,7 @@ export const notificationQueueService = {
         } catch {}
 
         const attemptIndex = Number(job.attempts || 0);
-        let dispatchResult: { success: boolean; error?: string; provider?: string; maybeSent?: boolean } = {
+        let dispatchResult: { success: boolean; status?: string; message?: string; error?: string; provider?: string; maybeSent?: boolean } = {
           success: false,
           error: 'Unknown channel',
         };
