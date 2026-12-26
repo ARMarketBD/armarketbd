@@ -139,7 +139,6 @@ const register = async () => {
   for (const seller of [sellerA, sellerB]) await savePickupDetails(seller.id, { ...PICKUP, pickup_thana: thanas[0] });
   await processSellerRegistrations();
 };
-const central = async () => {}; // The central warehouse is configured in beforeEach; seller registration is not needed for shipments.
 const track = async (orderId: string, ...states: Array<Record<string, string>>) => {
   (await listOrderShipments(orderId)).forEach((shipment, index) => {
     if (states[index]) paperfly.tracking[shipment.merchant_order_ref] = states[index];
@@ -169,7 +168,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', fakePaperfly);
   await importCourierAreas(`District,Thana\n${thanas.map((thana) => `Dhaka,${thana.toUpperCase()}`).join('\n')}`);
   await saveCourierSettings(
-    { ...SECRETS, merchant_code: 'M-MAIN', warehouse_contact_name: 'AR Warehouse', warehouse_phone: '01712345678', warehouse_address: 'Central warehouse Road 1', warehouse_district: 'Dhaka', warehouse_thana: thanas[0], payout_mode: 'beftn', payout_bank_name: 'Bank', payout_bank_branch: 'Branch', is_enabled: true },
+    { ...SECRETS, merchant_code: 'M-MAIN', payout_mode: 'beftn', payout_bank_name: 'Bank', payout_bank_branch: 'Branch', is_enabled: true },
     'test'
   );
 });
@@ -355,7 +354,7 @@ describe('amount to collect', () => {
 
 describe('sending shipments', () => {
   it('sends one parcel for each seller, once, with the right pickup and amount', async () => {
-    await central();
+    await register();
     const id = await addOrder({ items: [item(sellerA, 750), item(sellerB, 250, { segment: 'import' })], due_amount: 1000, grand_total: 1000 });
     await ready(id);
     await createOrderShipments(id);
@@ -366,18 +365,13 @@ describe('sending shipments', () => {
     expect(callsTo('/NewOrderUpload')).toHaveLength(2);
     const sent = (seller: any) => paperfly.orders.get(shipments.find((s) => s.seller_id === seller.id)!.merchant_order_ref);
     expect(sent(sellerA)).toMatchObject({
-      merchantCode: 'M-MAIN',
+      merchantCode: (await getCourierMerchant(sellerA.id))!.merchant_code,
       packagePrice: '750',
-      pickMerchantName: '',
       pickMerchantAddress: '',
-      pickMerchantThana: '',
-      pickMerchantDistrict: '',
-      pickupMerchantPhone: '',
       custPhone: '01812345678',
       customerThana: thanas[1].toUpperCase(),
     });
-    expect(sent(sellerB)).toMatchObject({ merchantCode: 'M-MAIN', packagePrice: '250', pickMerchantAddress: '' });
-    expect(paperfly.registrations).toHaveLength(0);
+    expect(sent(sellerB)).toMatchObject({ merchantCode: 'M-MAIN', packagePrice: '250' });
     expect(shipments.every((s) => /^TRACK-/.test(s.tracking_number!))).toBe(true);
     expect(db.findOrderById(id)!.courier_dispatch).toMatchObject({ provider: 'paperfly' });
     // Also stored in the database, so it is still there after a restart.
@@ -385,21 +379,13 @@ describe('sending shipments', () => {
     expect(orderStatus(id)).toBe('ready_for_shipment');
   });
 
-  it('uses the registered main-merchant pickup premises, never seller pickup details', async () => {
-    await central();
-    await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[2], pickup_address: 'Seller address must not be sent' });
+  it('sends the new pickup address when the seller changed it after registration', async () => {
+    await register();
+    await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[2], pickup_address: 'New road' });
     const id = await addOrder();
     await ready(id);
     await processPendingShipments();
-    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({
-      merchantCode: 'M-MAIN',
-      pickMerchantName: '',
-      pickMerchantAddress: '',
-      pickMerchantThana: '',
-      pickMerchantDistrict: '',
-      pickupMerchantPhone: '',
-    });
-    expect(JSON.stringify(callsTo('/NewOrderUpload')[0].body)).not.toContain('Seller address');
+    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({ pickMerchantAddress: 'New road', pickMerchantThana: thanas[2].toUpperCase() });
   });
 
   it('does nothing while the courier is off, and never blocks the order', async () => {
@@ -417,46 +403,18 @@ describe('sending shipments', () => {
     expect(await listOrderShipments(id)).toHaveLength(0);
   });
 
-  it('submits orders without registering the seller with Paperfly', async () => {
+  it('waits for the seller to be registered, then continues by itself', async () => {
     const id = await addOrder();
     await ready(id);
     await processPendingShipments();
-    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'submitted', merchant_code: 'M-MAIN' });
-    expect(callsTo('/MerchantRegistration')).toHaveLength(0);
-  });
-
-  it('automatically releases legacy seller-registration failures through the central merchant', async () => {
-    await central();
-    const id = await addOrder();
-    await ready(id);
-    const shipment = (await listOrderShipments(id))[0];
-    await database.prepare(
-      `UPDATE courier_shipments
-       SET status = 'failed', error_code = 'seller_not_registered',
-           last_error = 'The seller is not registered with Paperfly yet.',
-           merchant_code = 'OLD-SELLER-CODE', pickup_type = 'seller', needs_check = 1
-       WHERE id = ?`
-    ).run(shipment.id);
-
+    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'failed', error_code: 'seller_not_registered' });
+    await register();
     await processPendingShipments();
-
-    expect((await listOrderShipments(id))[0]).toMatchObject({
-      status: 'submitted',
-      merchant_code: 'M-MAIN',
-      pickup_type: 'warehouse',
-      last_error: null,
-      error_code: null,
-    });
-    expect(callsTo('/NewOrderUpload')).toHaveLength(1);
-    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({
-      merchantCode: 'M-MAIN',
-      pickMerchantAddress: '',
-    });
-    expect(callsTo('/MerchantRegistration')).toHaveLength(0);
+    expect((await listOrderShipments(id))[0].status).toBe('submitted');
   });
 
   it('retries a connection failure later, up to the limit', async () => {
-    await central();
+    await register();
     paperfly.fail['/NewOrderUpload'] = connectionError('ECONNREFUSED');
     const id = await addOrder();
     await ready(id);
@@ -474,7 +432,7 @@ describe('sending shipments', () => {
   });
 
   it('does not retry refused data, and keeps private details out of the error', async () => {
-    await central();
+    await register();
     paperfly.fail['/NewOrderUpload'] = reject(`Bad phone 01812345678 for ${SECRETS.password}`);
     const id = await addOrder();
     await ready(id);
@@ -488,7 +446,7 @@ describe('sending shipments', () => {
   });
 
   it('never creates a second parcel after a lost answer', async () => {
-    await central();
+    await register();
     paperfly.fail['/NewOrderUpload'] = 'lost-answer';
     const id = await addOrder();
     await ready(id);
@@ -503,7 +461,7 @@ describe('sending shipments', () => {
   });
 
   it('keeps checking first when the check itself is refused', async () => {
-    await central();
+    await register();
     paperfly.fail['/NewOrderUpload'] = 'lost-answer';
     const id = await addOrder();
     await ready(id);
@@ -519,12 +477,12 @@ describe('sending shipments', () => {
   });
 
   it('checks an interrupted request after a server restart', async () => {
-    await central();
+    await register();
     const id = await addOrder();
     await ready(id);
     const [shipment] = await listOrderShipments(id);
     paperfly.orders.set(shipment.merchant_order_ref, {});
-    await database.prepare("UPDATE courier_shipments SET status = 'processing', merchant_code = 'M-MAIN', needs_check = 1 WHERE id = ?").run(shipment.id);
+    await database.prepare("UPDATE courier_shipments SET status = 'processing', merchant_code = 'M-1-1', needs_check = 1 WHERE id = ?").run(shipment.id);
     wait(11);
     await processPendingShipments();
     expect(callsTo('/NewOrderUpload')).toHaveLength(0);
@@ -534,7 +492,7 @@ describe('sending shipments', () => {
 
 describe('tracking', () => {
   const send = async (extra = {}) => {
-    await central();
+    await register();
     const id = await addOrder(extra);
     await ready(id);
     await processPendingShipments();
@@ -632,7 +590,7 @@ describe('tracking', () => {
 
 describe('cancellation', () => {
   it('cancels sent parcels at Paperfly once, and unsent parcels without a request', async () => {
-    await central();
+    await register();
     const sent = await addOrder();
     await ready(sent);
     await processPendingShipments();
@@ -648,7 +606,7 @@ describe('cancellation', () => {
   });
 
   it('cancels a parcel that Paperfly received although the answer was lost', async () => {
-    await central();
+    await register();
     paperfly.fail['/NewOrderUpload'] = 'lost-answer';
     const id = await addOrder();
     await ready(id);
@@ -662,7 +620,7 @@ describe('cancellation', () => {
   });
 
   it('shows a refused cancellation and lets an admin retry it', async () => {
-    await central();
+    await register();
     const id = await addOrder();
     await ready(id);
     await processPendingShipments();
