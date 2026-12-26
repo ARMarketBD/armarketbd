@@ -26,6 +26,7 @@ interface ViewProps {
 
 const TABS = [
   { key: 'shipments', label: 'Shipments' },
+  { key: 'sellers', label: 'Sellers' },
   { key: 'thanas', label: 'Thana matching' },
   { key: 'settings', label: 'Settings' },
 ] as const;
@@ -215,7 +216,7 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                 <TableCell className="font-mono font-bold text-foreground whitespace-normal">{row.order_id}</TableCell>
                 <TableCell className="whitespace-normal">
                   {row.seller_name}
-                  <div className="text-muted-foreground">Pickup: AR Market BD Central Warehouse</div>
+                  <div className="text-muted-foreground">Pickup: {row.pickup_type === 'warehouse' ? 'AR Market warehouse' : 'seller'}</div>
                 </TableCell>
                 <TableCell className="font-mono whitespace-normal">{row.tracking_number || '—'}</TableCell>
                 <TableCell className="tabular-nums whitespace-normal">৳{row.cod_amount.toLocaleString()}</TableCell>
@@ -702,8 +703,8 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           </div>
           <div className={cardClass}>
             <div>
-              <h2 className="text-sm font-bold text-foreground">Central warehouse pickup for all orders</h2>
-              <p className="text-xs text-muted-foreground mt-1">Every Paperfly parcel is collected from this single address. It must match the warehouse registered in your Paperfly Merchant Panel.</p>
+              <h2 className="text-sm font-bold text-foreground">Warehouse pickup for imports</h2>
+              <p className="text-xs text-muted-foreground mt-1">Leave the address empty to use the address registered with Paperfly.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {field('warehouse_contact_name', 'Contact name')}
@@ -734,7 +735,7 @@ export const ManageCourierView: React.FC<{ onShowToast: (message: string) => voi
     localStorage.removeItem('armarket_courier_settings_v1');
   }, []);
 
-  const Tab = { shipments: ShipmentsTab, thanas: ThanasTab, settings: SettingsTab }[tab];
+  const Tab = { shipments: ShipmentsTab, sellers: SellersTab, thanas: ThanasTab, settings: SettingsTab }[tab];
   return (
     <div className="space-y-5 pb-16">
       <div>
