@@ -364,7 +364,7 @@ export const notificationJobsTable = sqliteTable('notification_jobs', {
   id: text('id').primaryKey(),
   idempotency_key: text('idempotency_key').notNull().unique(),
   channel: text('channel').notNull(), // 'email' | 'sms'
-  category: text('category').notNull(), // 'order_status' | 'seller_status' | 'otp' | 'system'
+  category: text('category').notNull(), // 'order_status' | 'seller_status' | 'ticket_status' | 'otp' | 'system'
   recipient_address: text('recipient_address').notNull(),
   recipient_user_id: text('recipient_user_id'),
   subject: text('subject'),
@@ -383,7 +383,7 @@ export const notificationJobsTable = sqliteTable('notification_jobs', {
 export const communicationLogsTable = sqliteTable('communication_logs', {
   id: text('id').primaryKey(),
   channel: text('channel').notNull(), // 'sms' | 'email' | 'in_app'
-  category: text('category').notNull(), // 'otp_registration' | 'otp_password_reset' | 'order_status' | 'seller_status' | 'connection_test'
+  category: text('category').notNull(), // 'otp_registration' | 'otp_password_reset' | 'order_status' | 'seller_status' | 'ticket_status' | 'connection_test'
   provider: text('provider').notNull(),
   recipient_masked: text('recipient_masked').notNull(),
   status: text('status').notNull(), // 'sent' | 'queued' | 'retrying' | 'failed' | 'permanent_failure' | 'sandbox'
