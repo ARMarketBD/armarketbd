@@ -369,7 +369,7 @@ export const notificationJobsTable = sqliteTable('notification_jobs', {
   recipient_user_id: text('recipient_user_id'),
   subject: text('subject'),
   payload_json: text('payload_json').notNull(),
-  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'sent' | 'failed' | 'permanent_failure'
+  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'sent' | 'skipped' | 'failed' | 'permanent_failure'
   attempts: integer('attempts').notNull().default(0),
   max_attempts: integer('max_attempts').notNull().default(3),
   next_run_at: text('next_run_at').notNull(),
