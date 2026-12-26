@@ -28,7 +28,7 @@ test('an admin sets up Paperfly, matches thanas and turns it on', async ({ brows
   await page.getByLabel('API address').fill(PAPERFLY_URL);
   await page.getByLabel('Contact name').fill('AR Market Warehouse');
   await page.getByLabel('Phone number').fill('01712345678');
-  await page.getByLabel('Address').fill('Central warehouse Road 1');
+  await page.getByLabel('Address', { exact: true }).fill('Central warehouse Road 1');
   await page.getByLabel('District').fill('Dhaka');
   await page.getByLabel('Thana').fill('Banani');
   await page.getByLabel('Payout method').selectOption('beftn');
