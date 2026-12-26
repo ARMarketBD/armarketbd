@@ -365,12 +365,12 @@ export const notificationJobsTable = pgTable('notification_jobs', {
   id: text('id').primaryKey(),
   idempotency_key: text('idempotency_key').notNull().unique(),
   channel: text('channel').notNull(), // 'email' | 'sms'
-  category: text('category').notNull(), // 'order_status' | 'seller_status' | 'otp' | 'system'
+  category: text('category').notNull(), // 'order_status' | 'seller_status' | 'ticket_status' | 'otp' | 'system'
   recipient_address: text('recipient_address').notNull(),
   recipient_user_id: text('recipient_user_id'),
   subject: text('subject'),
   payload_json: text('payload_json').notNull(),
-  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'sent' | 'failed' | 'permanent_failure'
+  status: text('status').notNull().default('pending'), // 'pending' | 'processing' | 'sent' | 'skipped' | 'failed' | 'permanent_failure'
   attempts: integer('attempts').notNull().default(0),
   max_attempts: integer('max_attempts').notNull().default(3),
   next_run_at: text('next_run_at').notNull(),
@@ -384,7 +384,7 @@ export const notificationJobsTable = pgTable('notification_jobs', {
 export const communicationLogsTable = pgTable('communication_logs', {
   id: text('id').primaryKey(),
   channel: text('channel').notNull(), // 'sms' | 'email' | 'in_app'
-  category: text('category').notNull(), // 'otp_registration' | 'otp_password_reset' | 'order_status' | 'seller_status' | 'connection_test'
+  category: text('category').notNull(), // 'otp_registration' | 'otp_password_reset' | 'order_status' | 'seller_status' | 'ticket_status' | 'connection_test'
   provider: text('provider').notNull(),
   recipient_masked: text('recipient_masked').notNull(),
   status: text('status').notNull(), // 'sent' | 'queued' | 'retrying' | 'failed' | 'permanent_failure' | 'sandbox'
@@ -546,7 +546,7 @@ export const feedContentOverridesTable = pgTable('feed_content_overrides', {
   target_key: text('target_key').primaryKey(), // '<post|comment>:<id>'
   target_type: text('target_type').notNull(),
   target_id: text('target_id').notNull(),
-  status: text('status').notNull().default('published'), // 'published' | 'removed' | 'suspended' | 'deleted'
+  status: text('status').notNull().default('published'), /// 'published' | 'removed' | 'suspended' | 'deleted'
   moderated_by: text('moderated_by'),
   reason: text('reason'),
   updated_at: text('updated_at').notNull(),
