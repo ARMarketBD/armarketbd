@@ -117,7 +117,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
     let raw = e.target.value;
     // Strip out non-digits
     let digits = raw.replace(/\D/g, '');
-    // If user pasted something starting with 880 or +880, strip the 880 prefix
+    // If user pasted something starting with 880 or 880, strip the 880 prefix
     if (digits.startsWith('880') && digits.length > 3) {
       digits = digits.slice(3);
     }
@@ -162,7 +162,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
 
     setIsSubmitting(true);
     try {
-      const fullPhoneNumber = `+880${phoneDigits.trim()}`;
+      const fullPhoneNumber = `880${phoneDigits.trim()}`;
       const res = await register({
         name: ownerName.trim(),
         store_name: storeName.trim(),
@@ -438,7 +438,7 @@ export const SellerRegisterPage: React.FC<SellerRegisterPageProps> = ({
                         <Input id="seller-register-mobile-number" type="tel" required maxLength={10} value={phoneDigits} onChange={handlePhoneChange} placeholder="Enter Your Mobile Number" className="h-auto border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent w-full min-w-0 bg-transparent text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground" />
                       </div>
                     </div>
-                    <p className="mt-1.5 px-2 text-2xs text-muted-foreground">Country code +880 is fixed. Enter the remaining 10 digits.</p>
+                    <p className="mt-1.5 px-2 text-2xs text-muted-foreground">Country code 880 is fixed. Enter the remaining 10 digits.</p>
                   </div>
 
                   {/* PASSWORD */}

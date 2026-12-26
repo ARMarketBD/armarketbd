@@ -274,7 +274,6 @@ async function enforceGranularAdminRbac(req: Request, res: Response, next: NextF
     }
     const mods: SidebarModuleKey[] = [
       'advance-payment-settings',
-      'website-seo',
       'social-footer',
       'marketplace-settings',
       'special-offers',
@@ -1077,23 +1076,6 @@ const SETTINGS_FILE = PLATFORM_SETTINGS_FILE;
 
 // Platform Settings In-Memory Store
 let platformSettings: Record<string, any> = {
-  generalIdentity: {
-    siteTitle: 'AR Market BD - Wholesale, Retail & Import Marketplace',
-    siteTagline: 'Empowering Next-Gen E-commerce & Direct Factory Sourcing',
-    contactEmail: 'support@armarket.com',
-    supportHotline: '+880 1711-000000',
-    address: 'Gulshan-2, Dhaka 1212, Bangladesh',
-    copyright: '© 2026 AR Market BD. All rights reserved.',
-  },
-  seo: {
-    metaTitle: 'AR Market BD | Retail, Wholesale & Direct Imports',
-    metaDescription: 'Bangladesh premier multi-vendor marketplace connecting wholesale buyers, retail consumers, and international direct imports.',
-    keywords: 'wholesale bangladesh, import china, ecommerce bd, retail marketplace',
-    xmlSitemapEnabled: true,
-    lastSitemapGenerated: new Date().toISOString(),
-    sitemapUrlsCount: 142,
-    robotsTxt: `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: https://armarket.com/sitemap.xml`,
-  },
   paymentTax: {
     currency: 'BDT',
     currencySymbol: '৳',
@@ -1150,6 +1132,9 @@ try {
   if (fs.existsSync(SETTINGS_FILE)) {
     const raw = fs.readFileSync(SETTINGS_FILE, 'utf-8');
     const parsed = JSON.parse(raw);
+    // Drop legacy Website & SEO settings so they are no longer loaded or persisted.
+    delete parsed.generalIdentity;
+    delete parsed.seo;
     platformSettings = {
       ...platformSettings,
       ...parsed,

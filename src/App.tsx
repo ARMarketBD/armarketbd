@@ -65,7 +65,7 @@ import {
 } from './services/cartWishlistService';
 import { trackAnalyticsEvent } from './services/analyticsApi';
 import { useSiteBranding } from './hooks/useSiteBranding';
-import { applyFaviconAndSiteIcon } from './utils/seo';
+import { applyFaviconAndSiteIcon, updatePageSeo } from './utils/seo';
 import { SobaiAIDrawer } from './components/SobaiAIDrawer';
 import { CheckCircle2, X, Mail, Home, ShoppingBag, Heart, ShoppingCart, User, Lock, Store, PhoneCall, MessageCircle, LayoutGrid } from 'lucide-react';
 import { toast } from 'sonner';
@@ -142,6 +142,81 @@ export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
+ 
+  // Give every public top-level route a stable, page-specific title and description.
+  // Detail pages with database-backed metadata manage their own SEO below.
+  useEffect(() => {
+    const publicPageSeo: Record<string, { title: string; description: string }> = {
+      home: {
+        title: 'AR Market BD | Retail, Wholesale & Import Marketplace',
+        description: 'Shop retail products, compare wholesale offers, and source imported goods from sellers on AR Market BD.',
+      },
+      retail: {
+        title: 'Shop Retail Products Online | AR Market BD',
+        description: 'Discover everyday retail products from marketplace sellers across AR Market BD.',
+      },
+      wholesale: {
+        title: 'Wholesale Products & Bulk Deals | AR Market BD',
+        description: 'Find wholesale products, compare bulk prices, and connect with verified suppliers on AR Market BD.',
+      },
+      import: {
+        title: 'Import Products & Sourcing | AR Market BD',
+        description: 'Explore imported products and sourcing opportunities from AR Market BD marketplace sellers.',
+      },
+      sellers: {
+        title: 'Find Trusted Sellers & Stores | AR Market BD',
+        description: 'Discover approved retailers, wholesalers, and importers on the AR Market BD marketplace.',
+      },
+      about: {
+        title: 'About AR Market BD | Our Marketplace',
+        description: 'Learn about AR Market BD, a marketplace connecting retail buyers, wholesale suppliers, and importers.',
+      },
+      contact: {
+        title: 'Contact AR Market BD | Customer Support',
+        description: 'Contact AR Market BD for marketplace, order, seller, and customer support enquiries.',
+      },
+      brands: {
+        title: 'Shop Brands | AR Market BD',
+        description: 'Explore product brands and discover retail, wholesale, and import offers on AR Market BD.',
+      },
+      categories: {
+        title: 'Shop Product Categories | AR Market BD',
+        description: 'Browse AR Market BD product categories and find products from marketplace sellers.',
+      },
+      'trending-products': {
+        title: 'Trending Products | AR Market BD',
+        description: 'Explore trending products and discover popular marketplace offers on AR Market BD.',
+      },
+      'best-products': {
+        title: 'Best Products | AR Market BD',
+        description: 'Discover popular and top-rated products available from AR Market BD sellers.',
+      },
+      blog: {
+        title: 'Marketplace Guides & Business Insights | AR Market BD Blog',
+        description: 'Read marketplace guides, seller tips, business insights, and platform updates from AR Market BD.',
+      },
+    };
+    if (['shop', 'product-detail', 'user-profile', 'blog-detail'].includes(activePage)) return;
+    const seo = publicPageSeo[activePage];
+    if (seo) {
+      updatePageSeo({
+        ...seo,
+        canonicalPath: currentPath || '/',
+        breadcrumbs: [{ name: 'Home', url: '/' }, ...(activePage === 'home' ? [] : [{ name: seo.title.split('|')[0].trim(), url: currentPath || '/' }])],
+      });
+      return;
+    }
+    if (activePage === 'footer-page') {
+      const pageName = currentPath.toLowerCase().includes('privacy') ? 'Privacy Policy' : 'Terms & Conditions';
+      updatePageSeo({
+        title: `${pageName} | AR Market BD`,
+        description: `${pageName} for AR Market BD marketplace customers and sellers.`,
+        canonicalPath: currentPath || '/',
+        breadcrumbs: [{ name: 'Home', url: '/' }, { name: pageName, url: currentPath || '/' }],
+      });
+    }
+  }, [activePage, currentPath]);
+
 
   const [trackingOrderId, setTrackingOrderId] = useState<string>(() => {
     if (typeof window !== 'undefined') {
@@ -188,7 +263,10 @@ export default function App() {
 
   // Search, Category & Brand Filter State
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilterCategory, setSelectedFilterCategory] = useState<string | null>(null);
+  const [selectedFilterCategory, setSelectedFilterCategory] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('category');
+  });
   const [selectedFilterBrand, setSelectedFilterBrand] = useState<string>('');
 
   // 100% Real Database Products List State (Zero mock data fallback)
@@ -493,6 +571,10 @@ export default function App() {
         setSelectedBlogSlug(decodeURIComponent(blogMatch[1]));
       }
       const cleanUrlPath = urlPath.split('?')[0];
+      if (cleanUrlPath === '/shop') {
+        const category = new URL(urlPath, window.location.origin).searchParams.get('category');
+        setSelectedFilterCategory(category || null);
+      }
       const profileMatch = cleanUrlPath.match(/^\/profile\/([^/?#]+)/i);
       if (profileMatch) {
         setSelectedProfileId(decodeURIComponent(profileMatch[1]));
@@ -973,6 +1055,10 @@ export default function App() {
           onOpenCart={() => setIsCartOpen(true)}
           onOpenWishlist={() => setIsWishlistOpen(true)}
           onOpenAuth={(mode = 'signin') => {
+            if (mode === 'register') {
+              handleNavigatePage('register', '/register');
+              return;
+            }
             setAuthModalMode(mode);
             setIsAuthOpen(true);
           }}
@@ -1424,8 +1510,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       localStorage.setItem('ar_return_url', '/checkout');
-                      setAuthModalMode('register');
-                      setIsAuthOpen(true);
+                      handleNavigatePage('register', '/register');
                     }}
                     variant="secondary" size="lg" className="w-full"
                   >

@@ -234,23 +234,6 @@ export interface IpNumberApiSettings {
 }
 
 export interface PlatformSettings {
-  generalIdentity: {
-    siteTitle: string;
-    siteTagline: string;
-    contactEmail: string;
-    supportHotline: string;
-    address: string;
-    copyright: string;
-  };
-  seo: {
-    metaTitle: string;
-    metaDescription: string;
-    keywords: string;
-    xmlSitemapEnabled: boolean;
-    lastSitemapGenerated: string;
-    sitemapUrlsCount: number;
-    robotsTxt: string;
-  };
   paymentTax: {
     currency: string;
     currencySymbol: string;

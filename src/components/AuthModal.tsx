@@ -222,7 +222,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setLoading(true);
 
     try {
-      const fullPhoneNumber = `+880${phoneDigits.trim()}`;
+      const fullPhoneNumber = `880${phoneDigits.trim()}`;
       const res = await register({ name, email, password, role: 'buyer', phone: fullPhoneNumber });
       if (res.success && res.requiresOtp && res.phone) {
         setOtpPhone(res.phone);
@@ -298,7 +298,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setLoading(true);
     try {
-      const fullPhone = `+880${phoneDigits.trim()}`;
+      const fullPhone = `880${phoneDigits.trim()}`;
       const res = await authApi.sendForgotPasswordOtp(fullPhone);
       if (res.success && res.phone) {
         setOtpPhone(res.phone);
@@ -631,7 +631,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
                     <Badge variant="soft" >
-                      BD +880
+                      BD 880
                     </Badge>
                   </div>
                   <Input id="auth-mobile-number"
@@ -644,7 +644,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     className="pl-24 font-mono"
                   />
                 </div>
-                <p className="text-2xs text-muted-foreground mt-0.5">Prefix +880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
+                <p className="text-2xs text-muted-foreground mt-0.5">Prefix 880 is locked. Type remaining 10 digits (e.g. 1712345678).</p>
               </div>
 
               <div>
@@ -759,7 +759,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
                     <Phone className="w-4 h-4 text-muted-foreground" />
                     <Badge variant="soft" >
-                      BD +880
+                      BD 880
                     </Badge>
                   </div>
                   <Input id="auth-registered-mobile-number"
