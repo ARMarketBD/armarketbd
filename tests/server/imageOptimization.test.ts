@@ -32,15 +32,16 @@ async function waitForAssetCompleted(publicUrl: string, timeoutMs = 15000) {
   return await getImageAssetByPublicUrl(publicUrl);
 }
 
-async function waitForTemporaryUploadCleanup(assetId: string, timeoutMs = 5000) {
+async function waitForTemporaryUploadCleanup(assetId: string, timeoutMs = 5000): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const remaining = fs.existsSync(TEMP_UPLOADS_DIR)
       ? fs.readdirSync(TEMP_UPLOADS_DIR).filter((name) => name.includes(assetId))
       : [];
-    if (remaining.length === 0) return;
+    if (remaining.length === 0) return true;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+  return false;
 }
 
 describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settings', () => {
@@ -184,7 +185,7 @@ describe('Automatic Sharp Image Conversion, Content Negotiation & Quality Settin
 
     // The worker marks the asset completed just before its finally block removes the staging file.
     // Wait for that guaranteed cleanup to finish instead of racing the worker in CI.
-    await waitForTemporaryUploadCleanup(asset!.id);
+    expect(await waitForTemporaryUploadCleanup(asset!.id)).toBe(true);
 
     // Verify NO original file or staging file remains on disk or in job table
     const publicRel = String(json.url).replace(/^\/uploads\//, '');
