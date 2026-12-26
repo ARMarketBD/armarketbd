@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { database } from '../../database/drizzle';
 import { OTP_EXPIRY_MINUTES, OTP_MAX_ATTEMPTS, OTP_MAX_RESEND, OTP_RESEND_COOLDOWN_SECONDS } from '../../config/app';
 import { emailService } from '../../app/Services/emailService';
-import { dispatchOrderEventEmail, dispatchOrderStatusNotifications, dispatchTicketStatusEmail } from '../../app/Services/notificationDispatchService';
+import { dispatchOrderEventEmail, dispatchOrderStatusNotifications, dispatchSellerStatusEmail, dispatchTicketStatusEmail } from '../../app/Services/notificationDispatchService';
 import { notificationQueueService } from '../../app/Services/notificationQueueService';
 import { otpService } from '../../app/Services/otpService';
 import { smsService } from '../../app/Services/smsService';
@@ -13,7 +13,6 @@ const wait = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
 
 describe('OTP rules', () => {
   let sent: string[] = [];
-  let emailSend: ReturnType<typeof vi.spyOn>;
   const issue = (isResend = false) => otpService.issueOtp({ phone, purpose, isResend });
   const verify = async (otp: string) => await otpService.verifyOtp({ phone, otp, purpose });
   const wrong = (otp: string) => (otp === '111111' ? '222222' : '111111');
@@ -22,7 +21,6 @@ describe('OTP rules', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     await database.exec('DELETE FROM otp_verifications');
     sent = [];
-    emailSend = vi.spyOn(emailService, 'sendEmail');
     vi.spyOn(smsService, 'sendSms').mockImplementation(async ({ message }) => {
       sent.push(message.match(/\b\d{6}\b/)![0]);
       return { success: true, provider: 'test' };
@@ -34,11 +32,21 @@ describe('OTP rules', () => {
   });
 
   it('accepts a correct code only once and stores no plain code', async () => {
+    const emailSend = vi.spyOn(emailService, 'sendEmail');
     await issue();
     expect(emailSend).not.toHaveBeenCalled();
     expect(JSON.stringify(await database.prepare('SELECT * FROM otp_verifications').all())).not.toContain(`"${sent[0]}"`);
     expect((await verify(sent[0])).success).toBe(true);
     expect((await verify(sent[0])).success).toBe(false);
+  });
+
+  it('sends password reset OTP through SMS only', async () => {
+    const emailSend = vi.spyOn(emailService, 'sendEmail');
+    const smsSend = vi.mocked(smsService.sendSms);
+    const result = await otpService.issueOtp({ phone, purpose: 'password_reset' });
+    expect(result.success).toBe(true);
+    expect(smsSend).toHaveBeenCalledTimes(1);
+    expect(emailSend).not.toHaveBeenCalled();
   });
 
   it('rejects an expired code', async () => {
@@ -114,6 +122,17 @@ describe('order emails', () => {
       expect(result.enqueued).toBe(false);
     }
     expect(await jobs()).toHaveLength(0);
+  });
+
+  it('allows seller account verification status email', async () => {
+    const result = await dispatchSellerStatusEmail({
+      seller: { id: 'seller-1', name: 'Test Seller', email: 'seller@example.test', updated_at: '2026-12-26T10:01:00.000Z' },
+      previousStatus: 'pending',
+      newStatus: 'approved',
+    });
+    expect(result.queued).toBe(true);
+    expect(await jobs()).toHaveLength(1);
+    expect((await jobs())[0]).toMatchObject({ recipient_address: 'seller@example.test', category: 'seller_status' });
   });
 
   it('queues ticket status email and suppresses duplicate status events', async () => {
