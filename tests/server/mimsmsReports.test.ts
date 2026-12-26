@@ -159,70 +159,20 @@ describe('SMS balance', () => {
   });
 });
 
-describe('order status SMS', () => {
+describe('order status notifications', () => {
   const order = { id: '#AR900001', buyer_name: 'Test', buyer_phone: '01700000001', items: [], updated_at: '1' };
   const change = async (from: string, to: string) =>
     await dispatchOrderStatusNotifications({ order, previousStatus: from, newStatus: to, skipInApp: true });
 
-  it('is off until an admin turns it on', async () => {
-    await change('pending', 'confirmed');
-    expect(await smsJobs()).toHaveLength(0);
-  });
-
-  it('queues one SMS for each key update, and nothing for other or repeated updates', async () => {
+  it('never queues order-status SMS, even when the legacy setting is enabled', async () => {
     await saveSmsGatewaySettings({ sms_order_updates_enabled: true });
     await change('pending', 'confirmed');
-    await change('confirmed', 'confirmed');
-    await change('confirmed', 'packing');
-    await change('packing', 'confirmed');
     await change('ready_for_shipment', 'shipped');
     await change('shipped', 'delivered');
     await change('delivered', 'cancelled');
-    // The clock is frozen, so the jobs have no order of their own.
-    const messages = (await smsJobs()).map((job) => JSON.parse(job.payload_json).message).sort();
-    expect(messages).toEqual([
-      'AR Market BD: Your order #AR900001 has been cancelled.',
-      'AR Market BD: Your order #AR900001 has been delivered.',
-      'AR Market BD: Your order #AR900001 has been shipped.',
-      'AR Market BD: Your order #AR900001 is confirmed.',
-    ]);
-  });
-
-  it('adds real tracking numbers and still fits in one SMS', async () => {
-    await saveSmsGatewaySettings({ sms_order_updates_enabled: true });
-    const add = database.prepare(
-      `INSERT INTO courier_shipments (id, order_id, seller_id, merchant_order_ref, tracking_number, status, created_at, updated_at)
-       VALUES (?, '#AR900001', ?, ?, ?, ?, ?, '')`
-    );
-    await add.run('s1', 'a', 'r1', '070719-1714-A3-A7', 'submitted', '1');
-    await add.run('s2', 'b', 'r2', '070719-1714-A3-A8', 'submitted', '2');
-    await add.run('s3', 'c', 'r3', '070719-1714-A3-A9', 'cancelled', '3');
-    await change('ready_for_shipment', 'shipped');
-    const { message } = JSON.parse((await smsJobs())[0].payload_json);
-    expect(message).toContain('Tracking: 070719-1714-A3-A7, 070719-1714-A3-A8.');
-    expect(message.length).toBeLessThanOrEqual(160);
-  });
-
-  it('does not repeat an SMS after a timeout, but retries a clear failure', async () => {
-    await saveSmsGatewaySettings({ sms_order_updates_enabled: true });
-    answers.SMS = new DOMException('timed out', 'TimeoutError');
-    await change('pending', 'confirmed');
+    expect(await smsJobs()).toHaveLength(0);
     await notificationQueueService.processPendingJobs();
-    expect((await smsJobs())[0].status).toBe('permanent_failure');
-
-    answers.SMS = { statusCode: '500' };
-    await change('ready_for_shipment', 'shipped');
-    await notificationQueueService.processPendingJobs();
-    expect((await smsJobs()).find((job) => job.idempotency_key.endsWith('shipped')).status).toBe('failed');
-  });
-
-  it('never blocks the order update', async () => {
-    await saveSmsGatewaySettings({ sms_order_updates_enabled: true });
-    const queue = vi.spyOn(notificationQueueService, 'enqueueSmsNotification').mockImplementation(async () => {
-      throw new Error('database busy');
-    });
-    await expect(change('pending', 'confirmed')).resolves.toBeDefined();
-    queue.mockRestore();
+    expect(callsTo('SMS')).toHaveLength(0);
   });
 });
 
