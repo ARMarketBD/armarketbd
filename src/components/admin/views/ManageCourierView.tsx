@@ -26,7 +26,6 @@ interface ViewProps {
 
 const TABS = [
   { key: 'shipments', label: 'Shipments' },
-  { key: 'sellers', label: 'Sellers' },
   { key: 'thanas', label: 'Thana matching' },
   { key: 'settings', label: 'Settings' },
 ] as const;
@@ -704,7 +703,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           <div className={cardClass}>
             <div>
               <h2 className="text-sm font-bold text-foreground">Central warehouse pickup for all orders</h2>
-              <p className="text-xs text-muted-foreground mt-1">Leave the address empty to use the address registered with Paperfly.</p>
+              <p className="text-xs text-muted-foreground mt-1">Every Paperfly parcel is collected from this single address. It must match the warehouse registered in your Paperfly Merchant Panel.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {field('warehouse_contact_name', 'Contact name')}
@@ -735,7 +734,7 @@ export const ManageCourierView: React.FC<{ onShowToast: (message: string) => voi
     localStorage.removeItem('armarket_courier_settings_v1');
   }, []);
 
-  const Tab = { shipments: ShipmentsTab, sellers: SellersTab, thanas: ThanasTab, settings: SettingsTab }[tab];
+  const Tab = { shipments: ShipmentsTab, thanas: ThanasTab, settings: SettingsTab }[tab];
   return (
     <div className="space-y-5 pb-16">
       <div>
