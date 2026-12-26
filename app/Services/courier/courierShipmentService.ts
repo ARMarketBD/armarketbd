@@ -6,7 +6,7 @@ import { invalidateAnalyticsCache } from '../analyticsService';
 import { evaluateUserLevel } from '../levelService';
 import { dispatchOrderStatusNotifications } from '../notificationDispatchService';
 import { splitCollectionAmount } from './collectionAmount';
-import { RETRY_DELAYS_MS } from './courierMerchantService';
+import { getCourierMerchant, processSellerRegistrations, RETRY_DELAYS_MS } from './courierMerchantService';
 import { COURIER_PROVIDER, CourierSettingsError, getCourierClient, getCourierConfig } from './courierSettingsService';
 import { findCourierArea } from './thanaMapService';
 import { CourierError, CourierEvent } from './types';
@@ -93,6 +93,8 @@ function groupItemsBySeller(order: Order): Map<string, OrderItem[]> {
   return groups;
 }
 
+const isImportItem = (item: OrderItem) => String(item.segment || item.vendor_type || '').toLowerCase().startsWith('import');
+
 /** Creates one shipment for each seller in the order. Running it again adds nothing. */
 export async function createOrderShipments(orderId: string): Promise<CourierShipment[]> {
   return database.transaction(async () => {
@@ -121,7 +123,7 @@ export async function createOrderShipments(orderId: string): Promise<CourierShip
         order.id,
         sellerId,
         `${order.id.replace(/[^A-Za-z0-9]/g, '')}-${number}`,
-        'warehouse',
+        items.some(isImportItem) ? 'warehouse' : 'seller',
         amounts.get(sellerId)!,
         MAX_ATTEMPTS,
         now,
@@ -151,11 +153,28 @@ async function buildSubmission(shipment: CourierShipment, order: Order) {
     return area;
   };
 
-  const { merchantCode, warehouse } = config;
-  if (!merchantCode) throw new BlockedError('central_merchant_missing', 'Add the AR Market BD Central Merchant Code in Manage Courier settings.');
-  const missingWarehouse = ['name', 'phone', 'address', 'district', 'thana'].filter((field) => !String((warehouse as any)[field] || '').trim());
-  if (missingWarehouse.length) throw new BlockedError('central_warehouse_missing', `Complete the Central Warehouse ${missingWarehouse.join(', ')} in Manage Courier settings.`);
-  const pickup = { ...warehouse, ...await requireArea(warehouse.district, warehouse.thana, 'pickup_thana_unmatched') };
+  let merchantCode = config.merchantCode;
+  let pickup = null;
+  if (shipment.pickup_type === 'warehouse') {
+    const { warehouse } = config;
+    if (warehouse.address) {
+      pickup = { ...warehouse, ...await requireArea(warehouse.district, warehouse.thana, 'pickup_thana_unmatched') };
+    }
+  } else {
+    const merchant = await getCourierMerchant(shipment.seller_id);
+    if (merchant?.status !== 'registered' || !merchant.merchant_code) {
+      throw new BlockedError('seller_not_registered', 'The seller is not registered with Paperfly yet.');
+    }
+    merchantCode = merchant.merchant_code;
+    if (merchant.pickup_changed) {
+      pickup = {
+        name: merchant.contact_name || '',
+        phone: merchant.contact_phone || '',
+        address: merchant.pickup_address || '',
+        ...await requireArea(merchant.pickup_district || '', merchant.pickup_thana || '', 'pickup_thana_unmatched'),
+      };
+    }
+  }
 
   const customer = {
     name: String(order.buyer_name || '').trim(),
@@ -213,9 +232,8 @@ export async function submitShipment(id: string): Promise<void> {
   const shipment = await getShipment(id);
   if (!claimed.changes || !shipment) return;
 
-  let merchantCode = (await getCourierConfig()).merchantCode;
+  let merchantCode = shipment.merchant_code || '';
   try {
-    if (!merchantCode) throw new CourierError('invalid', 'Add the AR Market BD Central Merchant Code in Manage Courier settings.');
     const order = db.findOrderById(shipment.order_id);
     if (!order) throw new CourierError('invalid', 'The order no longer exists.');
     const client = await getCourierClient();
@@ -258,22 +276,6 @@ export async function submitShipment(id: string): Promise<void> {
 
 export async function processPendingShipments(limit = 10): Promise<void> {
   if (!(await getCourierConfig()).enabled) return;
-  // Legacy seller-registration failures happened before a parcel was submitted.
-  // Paperfly explicitly rejects these with "seller not registered"; this is a
-  // definite refusal, not an uncertain submission. The old code can leave needs_check=1
-  // because it saves the merchant code before calling Paperfly, so do not gate on it.
-  await database
-    .prepare(
-      `UPDATE courier_shipments
-       SET status = 'pending', pickup_type = 'warehouse', merchant_code = NULL,
-           attempts = 0, needs_check = 0, last_error = NULL, error_code = NULL,
-           next_run_at = ?, updated_at = ?
-       WHERE provider = ? AND status = 'failed'
-         AND submitted_at IS NULL AND tracking_number IS NULL
-         AND (error_code = 'seller_not_registered'
-              OR last_error = 'The seller is not registered with Paperfly yet.')`
-    )
-    .run(new Date().toISOString(), new Date().toISOString(), COURIER_PROVIDER);
   // Left over from a server stop. The request may have reached Paperfly, so it is checked first.
   await database
     .prepare(
@@ -295,21 +297,7 @@ export async function retryShipment(id: string): Promise<void> {
     const shipment = await getShipment(id);
     if (!shipment) throw new CourierSettingsError('Shipment not found.');
     if (shipment.status !== 'failed') throw new CourierSettingsError('Only a failed shipment can be sent again.');
-    const legacySellerRegistrationFailure =
-      shipment.submitted_at === null &&
-      shipment.tracking_number === null &&
-      (shipment.error_code === 'seller_not_registered' ||
-        shipment.last_error === 'The seller is not registered with Paperfly yet.');
-    await update(id, {
-      status: 'pending',
-      attempts: 0,
-      last_error: null,
-      error_code: null,
-      next_run_at: new Date().toISOString(),
-      ...(legacySellerRegistrationFailure
-        ? { pickup_type: 'warehouse', merchant_code: null, needs_check: 0 }
-        : {}),
-    });
+    await update(id, { status: 'pending', attempts: 0, last_error: null, error_code: null, next_run_at: new Date().toISOString() });
   });
 }
 
@@ -376,9 +364,7 @@ export async function syncShipment(id: string): Promise<void> {
   if (!shipment || !ACTIVE_STATUSES.includes(shipment.status)) return;
   // Recorded first, so an outage does not cause a request every minute.
   await update(id, { last_synced_at: new Date().toISOString() });
-  const config = await getCourierConfig();
-  if (!config.merchantCode) throw new CourierError('invalid', 'Add the AR Market BD Central Merchant Code in Manage Courier settings.');
-  const events = await (await getCourierClient()).trackOrder(shipment.merchant_order_ref, config.merchantCode);
+  const events = await (await getCourierClient()).trackOrder(shipment.merchant_order_ref, shipment.merchant_code || '');
   if (!events) return;
   await saveEvents(id, events);
 
@@ -575,14 +561,12 @@ export async function processShipmentCancellations(limit = 10): Promise<void> {
       continue;
     }
     try {
-      const config = await getCourierConfig();
-      if (!config.merchantCode) throw new CourierError('invalid', 'Add the AR Market BD Central Merchant Code in Manage Courier settings.');
       const client = await getCourierClient();
-      if (!shipment.submitted_at && !(await client.trackOrder(shipment.merchant_order_ref, config.merchantCode))) {
+      if (!shipment.submitted_at && !(await client.trackOrder(shipment.merchant_order_ref, shipment.merchant_code || ''))) {
         await update(shipment.id, cancelled);
         continue;
       }
-      await client.cancelOrder(shipment.merchant_order_ref, config.merchantCode);
+      await client.cancelOrder(shipment.merchant_order_ref, shipment.merchant_code || '');
       await update(shipment.id, cancelled);
     } catch (err: any) {
       const message = err instanceof CourierError ? err.message : 'The cancellation failed.';
@@ -639,7 +623,7 @@ export async function runCourierWork(): Promise<void> {
   if (working) return;
   working = true;
   try {
-    for (const step of [processPendingShipments, processShipmentCancellations, syncActiveShipments]) {
+    for (const step of [processSellerRegistrations, processPendingShipments, processShipmentCancellations, syncActiveShipments]) {
       try {
         await step();
       } catch (err: any) {
