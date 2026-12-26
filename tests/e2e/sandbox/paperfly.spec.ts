@@ -68,7 +68,6 @@ test('a ready order is sent, tracked and delivered, and the customer sees it', a
     pickMerchantDistrict: '',
     pickMerchantThana: '',
     pickupMerchantPhone: '',
-    pickupMerchantPhone: '01712345678',
   });
 
   const progress = (step: string) =>
