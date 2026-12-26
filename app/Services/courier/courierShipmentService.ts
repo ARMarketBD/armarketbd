@@ -258,6 +258,21 @@ export async function submitShipment(id: string): Promise<void> {
 
 export async function processPendingShipments(limit = 10): Promise<void> {
   if (!(await getCourierConfig()).enabled) return;
+  // Legacy seller-registration failures happened before a parcel was submitted.
+  // Release only records with no tracking/submission and no uncertain request,
+  // so the central merchant can safely submit them from the configured warehouse.
+  await database
+    .prepare(
+      `UPDATE courier_shipments
+       SET status = 'pending', pickup_type = 'warehouse', merchant_code = NULL,
+           attempts = 0, needs_check = 0, last_error = NULL, error_code = NULL,
+           next_run_at = ?, updated_at = ?
+       WHERE provider = ? AND status = 'failed'
+         AND submitted_at IS NULL AND tracking_number IS NULL AND needs_check = 0
+         AND (error_code = 'seller_not_registered'
+              OR last_error = 'The seller is not registered with Paperfly yet.')`
+    )
+    .run(new Date().toISOString(), new Date().toISOString(), COURIER_PROVIDER);
   // Left over from a server stop. The request may have reached Paperfly, so it is checked first.
   await database
     .prepare(
