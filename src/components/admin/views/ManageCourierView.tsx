@@ -708,7 +708,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {field('warehouse_contact_name', 'Contact name')}
               {field('warehouse_phone', 'Phone number', '01712345678')}
-              {field('warehouse_address', 'Address')}
+              {field('warehouse_address', 'Central warehouse address')}
               {field('warehouse_district', 'District', 'Dhaka')}
               {field('warehouse_thana', 'Thana')}
             </div>
