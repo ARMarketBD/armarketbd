@@ -15,7 +15,6 @@ import { initializeDatabase, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { invalidateCommunicationSettingsCache } from '../../app/Services/communicationSettingsService';
 import { runCourierWork, getCustomerShipments, listOrderShipments } from '../../app/Services/courier/courierShipmentService';
-import { getCourierMerchant } from '../../app/Services/courier/courierMerchantService';
 import { processSmsDeliveryReports } from '../../app/Services/mimsmsService';
 import { notificationQueueService } from '../../app/Services/notificationQueueService';
 import { tokenService } from '../../app/Services/tokenService';
@@ -206,6 +205,11 @@ describe('Paperfly sandbox (issue #50)', () => {
     asAdmin('PUT', '/courier/settings', {
       ...PAPERFLY_SANDBOX_LOGIN,
       merchant_code: PAPERFLY_SANDBOX_MERCHANT,
+      warehouse_contact_name: 'AR Market Warehouse',
+      warehouse_phone: '01712345678',
+      warehouse_address: 'Central warehouse Road 1',
+      warehouse_district: 'Dhaka',
+      warehouse_thana: 'Banani',
       api_base_url: paperfly.url,
       payout_mode: 'beftn',
       payout_account_name: 'AR Market',
@@ -215,20 +219,6 @@ describe('Paperfly sandbox (issue #50)', () => {
       is_enabled: true,
       ...extra,
     });
-  const addPickup = () =>
-    api(
-      'PUT',
-      '/seller/courier/pickup',
-      {
-        contact_name: 'Seller',
-        contact_phone: '01712345678',
-        pickup_address: 'Road 1',
-        pickup_district: 'Dhaka',
-        pickup_thana: 'Banani',
-        product_nature: 'Clothes',
-      },
-      seller
-    );
   const readyOrder = async () => {
     const order = await db.createOrder({
       id: `#AR${50000000 + ++count}`,
@@ -267,17 +257,23 @@ describe('Paperfly sandbox (issue #50)', () => {
     expect((await asAdmin('POST', '/courier/settings/test')).body.result).toMatchObject({ success: false });
   });
 
-  it('registers a seller, then sends, tracks and delivers an order', async () => {
-    expect((await addPickup()).status).toBe(200);
-    await runCourierWork();
-    const code = (await getCourierMerchant(seller.id))!.merchant_code!;
-    expect(paperfly.merchants.has(code)).toBe(true);
-
+  it('sends, tracks and delivers every seller parcel with the central merchant', async () => {
     const id = await readyOrder();
     const sent = await shipment(id);
     const order = paperfly.orders.get(sent.merchant_order_ref)!;
     expect(sent).toMatchObject({ status: 'submitted', tracking_number: order.tracking });
-    expect(order.request).toMatchObject({ merchantCode: code, packagePrice: '1000', customerThana: 'Dhanmondi', custPhone: '01812345678' });
+    expect(order.request).toMatchObject({
+      merchantCode: PAPERFLY_SANDBOX_MERCHANT,
+      packagePrice: '1000',
+      customerThana: 'Dhanmondi',
+      custPhone: '01812345678',
+      pickMerchantName: '',
+      pickMerchantAddress: '',
+      pickMerchantDistrict: '',
+      pickMerchantThana: '',
+      pickupMerchantPhone: '',
+    });
+    expect(paperfly.merchants.size).toBe(0);
 
     paperfly.progress(sent.merchant_order_ref, 'picked');
     expect((await asAdmin('POST', `/courier/shipments/${sent.id}/check`)).status).toBe(200);
@@ -292,8 +288,6 @@ describe('Paperfly sandbox (issue #50)', () => {
   });
 
   it('cancels an order at the courier', async () => {
-    await addPickup();
-    await runCourierWork();
     const id = await readyOrder();
     await asAdmin('PATCH', `/orders/${encodeURIComponent(id)}/status`, { status: 'cancelled' });
     await runCourierWork();
@@ -301,22 +295,12 @@ describe('Paperfly sandbox (issue #50)', () => {
     expect(paperfly.orders.get((await shipment(id)).merchant_order_ref)!.cancelled).toBe(true);
   });
 
-  it('continues after an admin enters a merchant code that was not returned', async () => {
-    paperfly.returnsMerchantCode = false;
-    await addPickup();
-    await runCourierWork();
-    expect((await getCourierMerchant(seller.id))!.status).toBe('needs_code');
-    const id = await readyOrder();
-    expect((await shipment(id)).status).toBe('failed');
-    const [code] = [...paperfly.merchants.keys()];
-    expect((await asAdmin('PUT', `/courier/sellers/${seller.id}/merchant-code`, { merchant_code: code })).status).toBe(200);
-    await runCourierWork();
-    expect((await shipment(id)).status).toBe('submitted');
+  it('requires the central warehouse details before Paperfly can be enabled', async () => {
+    const response = await settings({ warehouse_address: '' });
+    expect(response.status).toBe(400);
   });
 
   it('creates one parcel when the connection drops after Paperfly accepted it', async () => {
-    await addPickup();
-    await runCourierWork();
     paperfly.failNext('/NewOrderUpload', 'drop');
     const id = await readyOrder();
     expect(await shipment(id)).toMatchObject({ status: 'pending', needs_check: 1 });
@@ -328,8 +312,6 @@ describe('Paperfly sandbox (issue #50)', () => {
   });
 
   it('retries after an outage', async () => {
-    await addPickup();
-    await runCourierWork();
     paperfly.failNext('/NewOrderUpload', { status: 503, body: 'maintenance' });
     const id = await readyOrder();
     wait(2);
