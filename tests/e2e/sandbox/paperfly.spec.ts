@@ -26,6 +26,11 @@ test('an admin sets up Paperfly, matches thanas and turns it on', async ({ brows
   await page.getByLabel('API key (Paperflykey)').fill(PAPERFLY_SANDBOX_LOGIN.api_key);
   await page.getByLabel('AR Market merchant code').fill(PAPERFLY_SANDBOX_MERCHANT);
   await page.getByLabel('API address').fill(PAPERFLY_URL);
+  await page.getByLabel('Contact name').fill('AR Market Warehouse');
+  await page.getByLabel('Phone number').fill('01712345678');
+  await page.getByLabel('Address').fill('Central warehouse Road 1');
+  await page.getByLabel('District').fill('Dhaka');
+  await page.getByLabel('Thana').fill('Banani');
   await page.getByLabel('Payout method').selectOption('beftn');
   await page.getByLabel('Account number').fill('1234567890');
   await page.getByLabel('Bank name').fill('Test Bank');
@@ -43,27 +48,27 @@ test('an admin sets up Paperfly, matches thanas and turns it on', async ({ brows
   await expect(page.getByText(`Imported ${PAPERFLY_SANDBOX_AREAS.length} thanas.`)).toBeVisible();
 });
 
-test('a seller adds pickup details and is registered', async ({ browser }) => {
-  const page = await openAs(browser, E2E.seller, '/seller-dashboard');
-  await page.getByRole('button', { name: 'Add pickup details' }).click();
-  await page.getByLabel('Contact name').fill('E2E Seller');
-  await page.getByLabel('Phone number').fill('01712345678');
-  await page.locator('form select').nth(0).selectOption('Dhaka');
-  await page.locator('form select').nth(1).selectOption('Banani');
-  await page.getByLabel('Pickup address').fill('Road 1');
-  await page.getByLabel('Product type').fill('Clothes');
-  await page.getByRole('button', { name: 'Save pickup details' }).click();
-  await expect(page.getByText('Pickup details saved.')).toBeVisible();
-  await expect.poll(async () => (await sandboxState(PAPERFLY_URL)).merchants.length).toBe(1);
-  const admin = await openCourier(browser, 'Sellers');
-  await expect(admin.getByRole('row').filter({ hasText: 'E2E Shop' }).getByText('Registered')).toBeVisible();
+test('seller registration is not required for the central merchant model', async ({ browser }) => {
+  const admin = await openAs(browser, E2E.admin, '/admin');
+  await admin.getByText('Manage Courier').first().click();
+  await expect(admin.getByRole('tab', { name: 'Sellers' })).toHaveCount(0);
+  expect((await sandboxState(PAPERFLY_URL)).merchants).toHaveLength(0);
 });
 
 test('a ready order is sent, tracked and delivered, and the customer sees it', async ({ browser, page }) => {
   await setOrderStatus(browser, E2E.order, 'ready_for_shipment');
   await expect.poll(async () => (await sandboxState(PAPERFLY_URL)).orders.length).toBe(1);
   const [parcel] = (await sandboxState(PAPERFLY_URL)).orders;
-  expect(parcel.request).toMatchObject({ packagePrice: '1000', custPhone: '01812345678' });
+  expect(parcel.request).toMatchObject({
+    merchantCode: PAPERFLY_SANDBOX_MERCHANT,
+    packagePrice: '1000',
+    custPhone: '01812345678',
+    pickMerchantName: 'AR Market Warehouse',
+    pickMerchantAddress: 'Central warehouse Road 1',
+    pickMerchantDistrict: 'Dhaka',
+    pickMerchantThana: 'Banani',
+    pickupMerchantPhone: '01712345678',
+  });
 
   const progress = (step: string) =>
     fetch(`${PAPERFLY_URL}/_sandbox/progress`, { method: 'POST', body: JSON.stringify({ order: parcel.ref, step }) });
