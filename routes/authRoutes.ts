@@ -172,9 +172,6 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
 
     const salt = await bcrypt.genSalt(12);
     const password_hash = await bcrypt.hash(password, salt);
-    const verification_token = tokenService.generateRandomString(32);
-    const verification_token_expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
     let pendingUser: User;
     let createdFreshly = false;
     const reusablePending = existingEmailRole || existingPhoneRole;
@@ -188,8 +185,8 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
           phone: normalizedPhone,
           business_type: targetRole === 'seller' ? business_type : undefined,
           store_name: targetRole === 'seller' ? store_name || name : undefined,
-          verification_token,
-          verification_token_expires,
+          verification_token: null,
+          verification_token_expires: null,
           mobile_verified: false,
           account_active: false,
           mobile_verified_at: null,
@@ -208,8 +205,8 @@ const handleRegister = async (req: Request, res: Response): Promise<void> => {
         mobile_verified: false,
         account_active: false,
         mobile_verified_at: null,
-        verification_token,
-        verification_token_expires,
+        verification_token: null,
+        verification_token_expires: null,
         reset_token_hash: null,
         reset_token_expires: null,
         refresh_token_hash: null,
@@ -327,12 +324,6 @@ const handleVerifyRegistrationOtp = async (req: Request, res: Response): Promise
         'alert',
         'manage-customers'
       );
-    }
-
-    if (activatedUser.verification_token) {
-      emailService
-        .sendVerificationEmail(activatedUser.email, activatedUser.verification_token, activatedUser.name)
-        .catch(() => {});
     }
 
     const tokenPayload = {
@@ -1033,106 +1024,16 @@ authRouter.post(
 );
 
 /**
- * POST /api/auth/forgot-password
- * Legacy email reset link initiation (retained for backwards compatibility)
+ * Legacy email password-reset endpoints are disabled.
+ * Use the mobile SMS OTP flow for password recovery.
  */
-authRouter.post(
-  '/forgot-password',
-  passwordResetRateLimiter,
-  csrfProtection,
-  validateForgotPassword,
-  checkValidation,
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { email } = req.body;
-      const user = await db.findUserByEmail(email);
+authRouter.post('/forgot-password', passwordResetRateLimiter, csrfProtection, (_req: Request, res: Response): void => {
+  res.status(410).json({ success: false, error: 'Email password reset is disabled. Please use mobile SMS OTP recovery.' });
+});
 
-      // Always return a positive message to prevent user enumeration
-      if (!user) {
-        res.json({
-          success: true,
-          message: 'If an account exists with that email, a password reset link has been dispatched.',
-        });
-        return;
-      }
-
-      // Generate cryptographically secure reset token (1 hour expiration)
-      const rawResetToken = tokenService.generateRandomString(32);
-      const resetTokenHash = tokenService.hashToken(rawResetToken);
-      const resetExpires = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-
-      await db.updateUser(user.id, {
-        reset_token_hash: resetTokenHash,
-        reset_token_expires: resetExpires,
-      });
-
-      // Send email via Nodemailer
-      await emailService.sendPasswordResetEmail(user.email, rawResetToken, user.name);
-
-      res.json({
-        success: true,
-        message: 'If an account exists with that email, a password reset link has been dispatched.',
-      });
-    } catch (err: any) {
-      console.error('Forgot password error:', err);
-      res.status(500).json({ error: 'Failed to process password reset request.' });
-    }
-  }
-);
-
-/**
- * POST /api/auth/reset-password
- * Completes password reset using verified token
- */
-authRouter.post(
-  '/reset-password',
-  passwordResetRateLimiter,
-  csrfProtection,
-  validateResetPassword,
-  checkValidation,
-  async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { token, newPassword } = req.body;
-      const tokenHash = tokenService.hashToken(token.trim());
-
-      const user = await db.findUserByResetTokenHash(tokenHash);
-      if (!user) {
-        res.status(400).json({ error: 'Invalid or expired password reset link.' });
-        return;
-      }
-
-      if (user.reset_token_expires && new Date() > new Date(user.reset_token_expires)) {
-        res.status(400).json({ error: 'Password reset link has expired. Please request a new one.' });
-        return;
-      }
-
-      // Hash new password with bcrypt (cost 12)
-      const salt = await bcrypt.genSalt(12);
-      const newPasswordHash = await bcrypt.hash(newPassword, salt);
-
-      // Update password and invalidate reset token & active refresh sessions
-      await db.updateUser(user.id, {
-        password_hash: newPasswordHash,
-        reset_token_hash: null,
-        reset_token_expires: null,
-        refresh_token_hash: null, // Forces relogin across all devices
-        session_version: Number(user.session_version || 1) + 1,
-      });
-
-      // Clear cookies if logged in
-      res.clearCookie('access_token', { path: '/' });
-      res.clearCookie('refresh_token', { path: '/' });
-
-      res.json({
-        success: true,
-        message: 'Password reset successful. You may now sign in with your new password.',
-      });
-    } catch (err: any) {
-      console.error('Reset password error:', err);
-      res.status(500).json({ error: 'Failed to reset password.' });
-    }
-  }
-);
+authRouter.post('/reset-password', passwordResetRateLimiter, csrfProtection, (_req: Request, res: Response): void => {
+  res.status(410).json({ success: false, error: 'Email password reset is disabled. Please use mobile SMS OTP recovery.' });
+});
 
 /**
  * GET /api/auth/me
