@@ -15,6 +15,7 @@ import {
   setSellerMerchantCode,
 } from '../../app/Services/courier/courierMerchantService';
 import {
+  getCourierConfig,
   getCourierSettingsMasked,
   saveCourierSettings,
   testCourierConnection,
@@ -763,6 +764,17 @@ describe('courier API permissions', () => {
     expect(fs.readFileSync(PLATFORM_SETTINGS_FILE, 'utf-8')).not.toContain(key);
     await save({ ...shown, supportTransferExt: '202' });
     expect(getIvrSettings()).toMatchObject({ apiAuthKey: key, supportTransferExt: '202' });
+  });
+
+  it('shows the central warehouse address, and nothing else, to approved sellers only', async () => {
+    await central();
+    const path = '/api/seller/courier/warehouse';
+    const { warehouse } = await getCourierConfig();
+    expect((await call('GET', path, sellerA)).body).toEqual({ success: true, warehouse });
+    expect((await call('GET', path, await addUser('seller', { seller_status: 'pending' }))).body.warehouse).toBeNull();
+    expect((await call('GET', path, buyer)).status).toBe(403);
+    await saveCourierSettings({ is_enabled: false, warehouse_address: '' }, 'test');
+    expect((await call('GET', path, sellerA)).body.warehouse).toBeNull();
   });
 
   it('lets a seller change only their own pickup details', async () => {

@@ -55,6 +55,13 @@ test('seller registration is not required for the central merchant model', async
   expect((await sandboxState(PAPERFLY_URL)).merchants).toHaveLength(0);
 });
 
+test('a seller sees where to send parcels', async ({ browser }) => {
+  const page = await openAs(browser, E2E.seller, '/seller-dashboard');
+  await page.getByText('Central Warehouse', { exact: true }).first().click();
+  await expect(page.getByText('Central warehouse Road 1')).toBeVisible();
+  await expect(page.getByText('Banani, Dhaka')).toBeVisible();
+});
+
 test('a ready order is sent, tracked and delivered, and the customer sees it', async ({ browser, page }) => {
   await setOrderStatus(browser, E2E.order, 'ready_for_shipment');
   await expect.poll(async () => (await sandboxState(PAPERFLY_URL)).orders.length).toBe(1);
