@@ -1024,25 +1024,15 @@ authRouter.post(
 );
 
 /**
- * Legacy email-based password reset is disabled.
- * Password recovery must use the SMS OTP flow at /forgot-password/send-otp.
+ * Legacy email password-reset endpoints are disabled.
+ * Use the mobile SMS OTP flow for password recovery.
  */
 authRouter.post('/forgot-password', passwordResetRateLimiter, csrfProtection, (_req: Request, res: Response): void => {
-  res.status(410).json({
-    success: false,
-    error: 'Email password reset is disabled. Please use mobile SMS OTP recovery.',
-  });
+  res.status(410).json({ success: false, error: 'Email password reset is disabled. Please use mobile SMS OTP recovery.' });
 });
 
-/**
- * Legacy email-token password reset is disabled.
- * Password recovery must be completed through the SMS OTP flow.
- */
 authRouter.post('/reset-password', passwordResetRateLimiter, csrfProtection, (_req: Request, res: Response): void => {
-  res.status(410).json({
-    success: false,
-    error: 'Email password reset is disabled. Please use mobile SMS OTP recovery.',
-  });
+  res.status(410).json({ success: false, error: 'Email password reset is disabled. Please use mobile SMS OTP recovery.' });
 });
 
 /**
