@@ -411,7 +411,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const isRegistrationPage = mode === 'register' || mode === 'register_otp';
 
   return (
-    <div className={isRegistrationPage ? 'min-h-[calc(100vh-5rem)] flex items-center justify-center bg-[#f3f8f7] px-3 py-6 sm:px-6 sm:py-10' : 'py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto'}>
+    <div className={isRegistrationPage ? 'min-h-[calc(100vh-5rem)] flex items-center justify-center bg-teal-subtle px-3 py-6 sm:px-6 sm:py-10' : 'py-12 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto'}>
       <div className={isRegistrationPage ? 'grid w-full max-w-6xl grid-cols-1 items-stretch gap-0 overflow-hidden rounded-3xl bg-white shadow-[0_18px_55px_rgba(0,80,80,0.12)] lg:grid-cols-12' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-start'}>
         {/* Desktop registration form is paired with the promotional panel on the right. */}
         {/* Left Col: Security Architecture & Trust Banner */}
