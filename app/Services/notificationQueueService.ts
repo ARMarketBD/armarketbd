@@ -292,7 +292,7 @@ export const notificationQueueService = {
       .all(limit) as unknown as NotificationJobRecord[];
   },
 
-  async getJobStats(): Promise<{ pending: number; failed: number; permanent_failure: number; sent: number }> {
+  async getJobStats(): Promise<{ pending: number; failed: number; permanent_failure: number; sent: number; skipped: number }> {
     const rows = await database
       .prepare('SELECT status, COUNT(*) AS cnt FROM notification_jobs GROUP BY status')
       .all() as Array<{ status: string; cnt: number }>;
