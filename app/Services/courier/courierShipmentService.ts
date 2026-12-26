@@ -213,8 +213,9 @@ export async function submitShipment(id: string): Promise<void> {
   const shipment = await getShipment(id);
   if (!claimed.changes || !shipment) return;
 
-  let merchantCode = (await getCourierConfig()).merchantCode;
+  let merchantCode = '';
   try {
+    merchantCode = (await getCourierConfig()).merchantCode;
     if (!merchantCode) throw new CourierError('invalid', 'Add the AR Market BD Central Merchant Code in Manage Courier settings.');
     const order = db.findOrderById(shipment.order_id);
     if (!order) throw new CourierError('invalid', 'The order no longer exists.');
@@ -258,13 +259,25 @@ export async function submitShipment(id: string): Promise<void> {
 
 export async function processPendingShipments(limit = 10): Promise<void> {
   if (!(await getCourierConfig()).enabled) return;
+  const now = new Date().toISOString();
+  // This legacy error was raised before any Paperfly request was sent. Requeue it safely
+  // under the central merchant instead of requiring an admin to retry every old shipment.
+  await database
+    .prepare(
+      `UPDATE courier_shipments
+       SET status = 'pending', merchant_code = NULL, needs_check = 0, error_code = NULL,
+           last_error = NULL, next_run_at = ?, updated_at = ?
+       WHERE provider = ? AND status = 'failed' AND error_code = 'seller_not_registered'
+         AND cancel_state IS NULL`
+    )
+    .run(now, now, COURIER_PROVIDER);
   // Left over from a server stop. The request may have reached Paperfly, so it is checked first.
   await database
     .prepare(
       `UPDATE courier_shipments SET status = 'pending', needs_check = CASE WHEN merchant_code IS NULL THEN 0 ELSE 1 END, next_run_at = ?
        WHERE status = 'processing' AND updated_at < ?`
     )
-    .run(new Date().toISOString(), isoIn(-INTERRUPTED_AFTER_MS));
+    .run(now, isoIn(-INTERRUPTED_AFTER_MS));
   const due = await database
     .prepare(
       `SELECT id FROM courier_shipments
