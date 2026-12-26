@@ -474,14 +474,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         <Card className={isRegistrationPage ? 'w-full rounded-none border-0 bg-white p-5 shadow-none gap-0 sm:p-8 lg:col-span-7 lg:p-10' : 'block lg:col-span-7 p-4 sm:p-8 md:p-10 shadow-xl gap-0 overflow-visible'}>
           {isRegistrationPage ? (
             <div className="mb-6 flex flex-col items-center text-center sm:mb-7">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[#008080] text-white shadow-sm">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
                 <Store className="h-6 w-6" />
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#173f3f] sm:text-3xl">Create Your Account</h1>
-              <p className="mt-2 max-w-md text-sm text-slate-500">Join AR Market BD and enjoy a smarter way to shop from trusted sellers.</p>
-              <div className="mt-3 flex items-center gap-1.5 text-sm text-slate-600">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Create Your Account</h1>
+              <p className="mt-2 max-w-md text-sm text-muted-foreground">Join AR Market BD and enjoy a smarter way to shop from trusted sellers.</p>
+              <div className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <span>Already have an account?</span>
-                <Button type="button" variant="link" className="h-auto p-0 font-semibold text-[#008080]" onClick={() => { if (onNavigatePage) onNavigatePage('login', '/login'); else setMode('login'); setErrorMessage(null); setSuccessMessage(null); }}>Login here</Button>
+                <Button type="button" variant="link" className="h-auto p-0 font-semibold text-primary" onClick={() => { if (onNavigatePage) onNavigatePage('login', '/login'); else setMode('login'); setErrorMessage(null); setSuccessMessage(null); }}>Login here</Button>
               </div>
             </div>
           ) : (
@@ -1036,7 +1036,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         </Card>
 
         {isRegistrationPage && (
-          <aside className="relative hidden min-h-[720px] flex-col justify-between overflow-hidden bg-[#008080] p-8 text-white lg:col-span-5 lg:flex xl:p-10">
+          <aside className="relative hidden min-h-[720px] flex-col justify-between overflow-hidden bg-primary p-8 text-white lg:col-span-5 lg:flex xl:p-10">
             <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full border-[34px] border-white/10" />
             <div className="pointer-events-none absolute -bottom-28 -left-24 h-80 w-80 rounded-full border-[34px] border-white/10" />
             <div className="relative z-10">
@@ -1052,25 +1052,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <div className="relative z-10 my-8 flex flex-1 items-center justify-center">
               <div className="relative flex h-64 w-64 items-center justify-center rounded-full border border-white/20 bg-white/10 shadow-2xl xl:h-72 xl:w-72">
                 <div className="absolute inset-5 rounded-full border border-dashed border-white/30" />
-                <div className="flex h-40 w-40 items-center justify-center rounded-[2rem] bg-white text-[#008080] shadow-xl xl:h-48 xl:w-48">
+                <div className="flex h-40 w-40 items-center justify-center rounded-[2rem] bg-white text-primary shadow-xl xl:h-48 xl:w-48">
                   <ShoppingBag className="h-24 w-24 stroke-[1.35]" />
                 </div>
-                <span className="absolute -right-2 top-10 rounded-2xl bg-white px-4 py-3 text-xs font-bold text-[#008080] shadow-lg">Shop Smart</span>
-                <span className="absolute -bottom-1 -left-3 rounded-2xl bg-[#f5c96a] px-4 py-3 text-xs font-bold text-[#174b4b] shadow-lg">Great Deals</span>
+                <span className="absolute -right-2 top-10 rounded-2xl bg-white px-4 py-3 text-xs font-bold text-primary shadow-lg">Shop Smart</span>
+                <span className="absolute -bottom-1 -left-3 rounded-2xl bg-warning px-4 py-3 text-xs font-bold text-warning-foreground shadow-lg">Great Deals</span>
               </div>
             </div>
 
             <div className="relative z-10 space-y-3">
               <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#008080]"><ShieldCheck className="h-5 w-5" /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary"><ShieldCheck className="h-5 w-5" /></span>
                 <div><p className="text-sm font-semibold">Trusted Sellers</p><p className="mt-0.5 text-xs text-white/75">Shop confidently from verified stores.</p></div>
               </div>
               <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#008080]"><ShoppingBag className="h-5 w-5" /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary"><ShoppingBag className="h-5 w-5" /></span>
                 <div><p className="text-sm font-semibold">Everything in One Place</p><p className="mt-0.5 text-xs text-white/75">Explore retail, wholesale and import products.</p></div>
               </div>
               <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#008080]"><Lock className="h-5 w-5" /></span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary"><Lock className="h-5 w-5" /></span>
                 <div><p className="text-sm font-semibold">Secure Shopping</p><p className="mt-0.5 text-xs text-white/75">Your account and information stay protected.</p></div>
               </div>
               <p className="pt-3 text-center text-xs text-white/70">AR Market BD · Shop with confidence</p>
