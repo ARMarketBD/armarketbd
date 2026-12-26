@@ -41,7 +41,9 @@ test('an admin sets up MiMSMS, sends a test SMS and sees the balance', async ({ 
 });
 
 test('a customer registers with the OTP they receive', async ({ page }) => {
-  await page.goto('/register');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign Up', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/register/);
   await page.getByPlaceholder('e.g. Alex Henderson').fill('E2E Customer');
   await page.getByPlaceholder('name@company.com').fill(customer.email);
   await page.getByPlaceholder('1712345678').fill(customer.phone);

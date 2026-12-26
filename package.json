@@ -16,7 +16,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "prepare": "git config core.hooksPath .githooks",
-    "test:e2e": "npx playwright install chromium && npx playwright test",
+    "test:e2e": "playwright install chromium && playwright test --config playwright.sandbox.config.ts",
     "test": "vitest run tests/frontend tests/server tests/database",
     "test:e2e:sandbox": "playwright test --config playwright.sandbox.config.ts",
     "sandbox": "tsx tests/sandbox/start.ts",
