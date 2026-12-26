@@ -63,11 +63,11 @@ test('a ready order is sent, tracked and delivered, and the customer sees it', a
     merchantCode: PAPERFLY_SANDBOX_MERCHANT,
     packagePrice: '1000',
     custPhone: '01812345678',
-    pickMerchantName: 'AR Market Warehouse',
-    pickMerchantAddress: 'Central warehouse Road 1',
-    pickMerchantDistrict: 'Dhaka',
-    pickMerchantThana: 'Banani',
-    pickupMerchantPhone: '01712345678',
+    pickMerchantName: '',
+    pickMerchantAddress: '',
+    pickMerchantDistrict: '',
+    pickMerchantThana: '',
+    pickupMerchantPhone: '',
   });
 
   const progress = (step: string) =>
