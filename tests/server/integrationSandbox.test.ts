@@ -181,7 +181,7 @@ describe('MiMSMS sandbox (issue #56)', () => {
     expect(await alerts()).toBe(before + 1);
   });
 
-  it('texts the customer about an order', async () => {
+  it('does not text the customer about order status changes', async () => {
     await settings({ sms_order_updates_enabled: true });
     const buyer = await addUser('buyer');
     const order = await db.createOrder({
@@ -195,7 +195,8 @@ describe('MiMSMS sandbox (issue #56)', () => {
     } as any);
     await asAdmin('PATCH', `/orders/${encodeURIComponent(order.id)}/status`, { status: 'confirmed' });
     await notificationQueueService.processPendingJobs(20);
-    expect(mimsms.messages.map((message) => message.text)).toEqual([`AR Market BD: Your order ${order.id} is confirmed.`]);
+    expect(mimsms.messages).toHaveLength(0);
+    expect(await database.prepare("SELECT * FROM notification_jobs WHERE channel = 'sms'").all()).toHaveLength(0);
   });
 });
 
