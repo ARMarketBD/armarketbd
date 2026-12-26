@@ -365,12 +365,12 @@ export const notificationJobsTable = mysqlTable('notification_jobs', {
   id: varchar('id', { length: 255 }).primaryKey(),
   idempotency_key: varchar('idempotency_key', { length: 255 }).notNull().unique(),
   channel: longtext('channel').notNull(), // 'email' | 'sms'
-  category: longtext('category').notNull(), // 'order_status' | 'seller_status' | 'otp' | 'system'
+  category: longtext('category').notNull(), // 'order_status' | 'seller_status' | 'ticket_status' | 'otp' | 'system'
   recipient_address: longtext('recipient_address').notNull(),
   recipient_user_id: longtext('recipient_user_id'),
   subject: longtext('subject'),
   payload_json: longtext('payload_json').notNull(),
-  status: varchar('status', { length: 255 }).notNull().default('pending'), // 'pending' | 'processing' | 'sent' | 'failed' | 'permanent_failure'
+  status: varchar('status', { length: 255 }).notNull().default('pending'), // 'pending' | 'processing' | 'sent' | 'skipped' | 'failed' | 'permanent_failure'
   attempts: int('attempts').notNull().default(0),
   max_attempts: int('max_attempts').notNull().default(3),
   next_run_at: varchar('next_run_at', { length: 255 }).notNull(),
@@ -384,7 +384,7 @@ export const notificationJobsTable = mysqlTable('notification_jobs', {
 export const communicationLogsTable = mysqlTable('communication_logs', {
   id: varchar('id', { length: 255 }).primaryKey(),
   channel: varchar('channel', { length: 255 }).notNull(), // 'sms' | 'email' | 'in_app'
-  category: varchar('category', { length: 255 }).notNull(), // 'otp_registration' | 'otp_password_reset' | 'order_status' | 'seller_status' | 'connection_test'
+  category: varchar('category', { length: 255 }).notNull(), // 'otp_registration' | 'otp_password_reset' | 'order_status' | 'seller_status' | 'ticket_status' | 'connection_test'
   provider: longtext('provider').notNull(),
   recipient_masked: longtext('recipient_masked').notNull(),
   status: longtext('status').notNull(), // 'sent' | 'queued' | 'retrying' | 'failed' | 'permanent_failure' | 'sandbox'
@@ -546,7 +546,7 @@ export const feedContentOverridesTable = mysqlTable('feed_content_overrides', {
   target_key: varchar('target_key', { length: 255 }).primaryKey(), // '<post|comment>:<id>'
   target_type: longtext('target_type').notNull(),
   target_id: longtext('target_id').notNull(),
-  status: longtext('status').notNull().default(sql`('published')`), // 'published' | 'removed' | 'suspended' | 'deleted'
+  status: longtext('status').notNull().default(sql`('published')`), /// 'published' | 'removed' | 'suspended' | 'deleted'
   moderated_by: longtext('moderated_by'),
   reason: longtext('reason'),
   updated_at: longtext('updated_at').notNull(),
