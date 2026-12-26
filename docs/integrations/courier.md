@@ -35,7 +35,7 @@ No Paperfly-specific environment variables are documented in this guide. Configu
 
 ##### Interface Setup
 
-Use **Manage Courier > Settings** for the central merchant code, provider credentials, central warehouse pickup details and AR Market BD payout details; use **Thana matching** to map both the central warehouse and customer delivery areas; use **Manage Courier > Shipments** to review shipment status and issues. Every seller's parcel is submitted under the same AR Market BD merchant code and collected from the same central warehouse. Seller-specific pickup details and Paperfly merchant registrations are not used.
+Use **Manage Courier > Settings** for the central merchant code, provider credentials, central warehouse pickup details and AR Market BD payout details; use **Thana matching** to map both the central warehouse and customer delivery areas; use **Manage Courier > Shipments** to review shipment status and issues. Every seller's parcel is submitted under the same AR Market BD merchant code and collected from the same central warehouse. Seller-specific pickup details and Paperfly merchant registrations are not used. Because this is pickup from the main registered merchant premises, the Paperfly order request must leave `pickMerchantName`, `pickMerchantAddress`, `pickMerchantThana`, `pickMerchantDistrict` and `pickupMerchantPhone` blank; Paperfly then uses the address registered in the merchant panel.
 
 #### Testing
 
