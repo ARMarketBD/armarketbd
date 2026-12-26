@@ -545,7 +545,7 @@ export const feedContentOverridesTable = sqliteTable('feed_content_overrides', {
   target_key: text('target_key').primaryKey(), // '<post|comment>:<id>'
   target_type: text('target_type').notNull(),
   target_id: text('target_id').notNull(),
-  status: text('status').notNull().default('published'), // 'published' | 'removed' | 'suspended' | 'deleted'
+  status: text('status').notNull().default('published'), /// 'published' | 'removed' | 'suspended' | 'deleted'
   moderated_by: text('moderated_by'),
   reason: text('reason'),
   updated_at: text('updated_at').notNull(),
