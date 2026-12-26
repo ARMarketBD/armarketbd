@@ -216,7 +216,7 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
                 <TableCell className="font-mono font-bold text-foreground whitespace-normal">{row.order_id}</TableCell>
                 <TableCell className="whitespace-normal">
                   {row.seller_name}
-                  <div className="text-muted-foreground">Pickup: {row.pickup_type === 'warehouse' ? 'AR Market warehouse' : 'seller'}</div>
+                  <div className="text-muted-foreground">Pickup: AR Market BD Central Warehouse</div>
                 </TableCell>
                 <TableCell className="font-mono whitespace-normal">{row.tracking_number || '—'}</TableCell>
                 <TableCell className="tabular-nums whitespace-normal">৳{row.cod_amount.toLocaleString()}</TableCell>
@@ -703,7 +703,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           </div>
           <div className={cardClass}>
             <div>
-              <h2 className="text-sm font-bold text-foreground">Warehouse pickup for imports</h2>
+              <h2 className="text-sm font-bold text-foreground">Central warehouse pickup for all orders</h2>
               <p className="text-xs text-muted-foreground mt-1">Leave the address empty to use the address registered with Paperfly.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
