@@ -2,6 +2,7 @@ import { NextFunction, Request, RequestHandler, Response, Router } from 'express
 import { db } from '../app/Repositories/db';
 import {
   CourierSettingsError,
+  getCentralWarehouse,
   getCourierSettingsMasked,
   saveCourierSettings,
   testCourierConnection,
@@ -187,6 +188,14 @@ shipmentAction('review', 'Reviewed courier parcel', async (req) =>
 
 /** Mounted at /api/seller/courier. A seller can only read and change their own details. */
 export const sellerCourierRouter = Router();
+
+sellerCourierRouter.get(
+  '/warehouse',
+  respond(async (req) => {
+    const isApproved = (await db.findUserById(req.user!.id))?.seller_status === 'approved';
+    return { warehouse: isApproved ? await getCentralWarehouse() : null };
+  })
+);
 
 sellerCourierRouter.get('/pickup', respond(async (req) => ({ pickup: await getPickupDetails(req.user!.id) })));
 sellerCourierRouter.put('/pickup', (req: Request, res: Response, next: NextFunction) =>

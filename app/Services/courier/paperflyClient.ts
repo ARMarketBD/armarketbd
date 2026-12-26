@@ -50,6 +50,12 @@ function readErrorText(data: any): string {
   return '';
 }
 
+/** True when Paperfly does not know the order. A refused merchant code says nothing about the order. */
+function isOrderNotFound(message: string): boolean {
+  if (/merchant/i.test(message) && !/order|reference|data|record/i.test(message)) return false;
+  return /not? .*(found|exist|valid)|no (order|data|record)|invalid (order|reference)/i.test(message);
+}
+
 function localPhone(phone: string): string {
   return String(phone || '').replace(/\D/g, '').replace(/^880/, '0');
 }
@@ -169,7 +175,7 @@ export function createPaperflyClient(credentials: PaperflyCredentials): CourierC
       try {
         data = await post('/API-Order-Tracking', { ReferenceNumber: orderRef, merchantCode });
       } catch (err) {
-        if (err instanceof CourierError && err.kind === 'invalid' && /not? .*(found|exist|valid)|no (order|data|record)|invalid (order|reference)/i.test(err.message)) {
+        if (err instanceof CourierError && err.kind === 'invalid' && isOrderNotFound(err.message)) {
           return null;
         }
         throw err;

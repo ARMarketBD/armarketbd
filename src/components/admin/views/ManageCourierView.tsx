@@ -675,7 +675,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           <div className={cardClass}>
             <div>
               <h2 className="text-sm font-bold text-foreground">Payout account</h2>
-              <p className="text-xs text-muted-foreground mt-1">Paperfly pays the collected cash here. Every seller is registered with this account.</p>
+              <p className="text-xs text-muted-foreground mt-1">Paperfly pays the collected cash for every order here. AR Market BD then settles each seller's share.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block text-xs font-bold text-foreground space-y-1.5">
@@ -708,7 +708,7 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {field('warehouse_contact_name', 'Contact name')}
               {field('warehouse_phone', 'Phone number', '01712345678')}
-              {field('warehouse_address', 'Address')}
+              {field('warehouse_address', 'Central warehouse address')}
               {field('warehouse_district', 'District', 'Dhaka')}
               {field('warehouse_thana', 'Thana')}
             </div>

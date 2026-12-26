@@ -10,7 +10,7 @@ export interface CustomerParcel {
 }
 
 const EVENT_LABELS: Record<string, string> = {
-  picked: 'Picked up from the seller',
+  picked: 'Picked up by the courier',
   in_transit: 'On the way',
   received_at_point: 'Arrived at the local delivery point',
   out_for_delivery: 'Out for delivery',

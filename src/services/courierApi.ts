@@ -37,6 +37,14 @@ export interface PickupDetails {
   is_complete?: boolean;
 }
 
+export interface CentralWarehouse {
+  name: string;
+  phone: string;
+  address: string;
+  district: string;
+  thana: string;
+}
+
 export interface CourierSeller extends PickupDetails {
   seller_id: string;
   seller_name: string;
@@ -119,6 +127,5 @@ export const courierApi = {
   reviewShipment: (shipmentId: string, outcome: string, note: string) =>
     request<object>(`${admin}/shipments/${id(shipmentId)}/review`, 'POST', { outcome, note }),
 
-  getOwnPickup: () => request<{ pickup: PickupDetails }>('/api/seller/courier/pickup'),
-  saveOwnPickup: (details: PickupDetails) => request<{ pickup: PickupDetails }>('/api/seller/courier/pickup', 'PUT', details),
+  getCentralWarehouse: () => request<{ warehouse: CentralWarehouse | null }>('/api/seller/courier/warehouse'),
 };

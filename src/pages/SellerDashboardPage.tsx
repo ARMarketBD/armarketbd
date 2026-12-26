@@ -71,7 +71,7 @@ import { OptimizedImage } from '../components/OptimizedImage';
 import { InvoiceView } from '../components/InvoiceView';
 import { SellerReviewsView } from '../components/seller/SellerReviewsView';
 import { ThemeToggle } from '../components/ThemeToggle';
-import { PickupReminder, SellerPickupView } from '../components/seller/SellerPickupView';
+import { SellerWarehouseView } from '../components/seller/SellerWarehouseView';
 import {
   SellerPaymentMethodsView,
   SellerPayoutMethod,
@@ -1670,11 +1670,11 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       locked: !isApproved,
     },
     {
-      key: 'pickup',
-      label: 'Pickup Details',
+      key: 'warehouse',
+      label: 'Central Warehouse',
       icon: Truck,
-      subItems: ['Contact', 'Pickup Address'],
-      locked: false,
+      subItems: ['Contact', 'Delivery Address'],
+      locked: !isApproved,
     },
     {
       key: 'payment_methods',
@@ -3214,7 +3214,6 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           {/* 1. Dashboard View (Unlocked & Mockup Synchronized) */}
           {activeTab === 'dashboard' && isApproved && (
             <div className="space-y-4 sm:space-y-5">
-              <PickupReminder onOpen={() => setActiveTab('pickup')} />
               {/* ================= HERO WELCOME BANNER ================= */}
               <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand via-brand-accent to-brand-accent p-5 sm:p-7 text-brand-foreground shadow-lg shadow-primary/15">
                 {/* Date Badge Top Right */}
@@ -5075,7 +5074,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
           )}
 
-          {activeTab === 'pickup' && <SellerPickupView onShowToast={onShowToast} />}
+          {activeTab === 'warehouse' && <SellerWarehouseView />}
 
           {/* 4.5 Payment Methods View */}
           {activeTab === 'payment_methods' && (
@@ -5591,7 +5590,7 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           )}
 
           {/* Fallback view for other unlocked tabs */}
-          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'payment_methods' && activeTab !== 'pickup' && activeTab !== 'earnings' && activeTab !== 'deductions' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
+          {activeTab !== 'kyc' && activeTab !== 'security' && activeTab !== 'profile' && activeTab !== 'my_profile' && activeTab !== 'dashboard' && activeTab !== 'products' && activeTab !== 'orders' && activeTab !== 'notifications_tab' && activeTab !== 'payment_methods' && activeTab !== 'warehouse' && activeTab !== 'earnings' && activeTab !== 'deductions' && activeTab !== 'reviews' && activeTab !== 'groups' && activeTab !== 'support' && isApproved && (
             <Empty className="">
 <EmptyHeader>
 <EmptyMedia variant="icon">

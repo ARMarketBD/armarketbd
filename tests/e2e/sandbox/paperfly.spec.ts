@@ -28,7 +28,7 @@ test('an admin sets up Paperfly, matches thanas and turns it on', async ({ brows
   await page.getByLabel('API address').fill(PAPERFLY_URL);
   await page.getByLabel('Contact name').fill('AR Market Warehouse');
   await page.getByLabel('Phone number').fill('01712345678');
-  await page.getByLabel('Address', { exact: true }).fill('Central warehouse Road 1');
+  await page.getByLabel('Central warehouse address').fill('Central warehouse Road 1');
   await page.getByLabel('District').fill('Dhaka');
   await page.getByLabel('Thana').fill('Banani');
   await page.getByLabel('Payout method').selectOption('beftn');
@@ -53,6 +53,13 @@ test('seller registration is not required for the central merchant model', async
   await admin.getByText('Manage Courier').first().click();
   await expect(admin.getByRole('tab', { name: 'Sellers' })).toHaveCount(0);
   expect((await sandboxState(PAPERFLY_URL)).merchants).toHaveLength(0);
+});
+
+test('a seller sees where to send parcels', async ({ browser }) => {
+  const page = await openAs(browser, E2E.seller, '/seller-dashboard');
+  await page.getByText('Central Warehouse', { exact: true }).first().click();
+  await expect(page.getByText('Central warehouse Road 1')).toBeVisible();
+  await expect(page.getByText('Banani, Dhaka')).toBeVisible();
 });
 
 test('a ready order is sent, tracked and delivered, and the customer sees it', async ({ browser, page }) => {
@@ -82,7 +89,7 @@ test('a ready order is sent, tracked and delivered, and the customer sees it', a
 
   await page.goto(`/track/${E2E.order.slice(1)}`);
   await expect(page.getByText(parcel.tracking)).toBeVisible();
-  await expect(page.getByText('Picked up from the seller')).toBeVisible();
+  await expect(page.getByText('Picked up by the courier')).toBeVisible();
 
   await progress('delivered');
   await row.getByRole('button', { name: 'Check now' }).click();

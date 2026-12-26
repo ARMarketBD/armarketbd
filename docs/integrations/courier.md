@@ -31,7 +31,7 @@ No Paperfly-specific environment variables are documented in this guide. Configu
 1. Open **Manage Courier > Settings**, enter the Paperfly credentials and merchant code, and add the payout account.
 2. Open **Thana matching**, paste Paperfly's thana list and match any names that remain unmatched.
 3. Use **Test connection**, then enable Paperfly.
-4. Enter the AR Market BD Central Warehouse contact and address in **Manage Courier > Settings**. The address must match the single pickup address registered in the AR Market BD Paperfly Merchant Panel. Sellers do not need Paperfly accounts or Paperfly registration.
+4. Enter the AR Market BD Central Warehouse contact and address in **Manage Courier > Settings**. The address must match the single pickup address registered in the AR Market BD Paperfly Merchant Panel. Sellers do not need Paperfly accounts or Paperfly registration. Approved sellers see this contact and address under **Central Warehouse** in their dashboard, so they know where to send their parcels.
 
 ##### Interface Setup
 

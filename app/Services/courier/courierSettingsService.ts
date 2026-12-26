@@ -82,6 +82,12 @@ export async function getCourierConfig(): Promise<CourierConfig> {
   };
 }
 
+/** Where sellers send their parcels. Null until every part of the address is saved. */
+export async function getCentralWarehouse(): Promise<CourierConfig['warehouse'] | null> {
+  const { warehouse } = await getCourierConfig();
+  return Object.values(warehouse).every((value) => value.trim()) ? warehouse : null;
+}
+
 export async function getCourierClient(): Promise<CourierClient> {
   const row = await getRow();
   const credentials = {

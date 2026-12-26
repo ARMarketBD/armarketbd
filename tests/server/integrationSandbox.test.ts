@@ -258,11 +258,11 @@ describe('Paperfly sandbox (issue #50)', () => {
     expect((await asAdmin('POST', '/courier/settings/test')).body.result).toMatchObject({ success: false });
   });
 
-  it('sends, tracks and delivers every seller parcel with the central merchant', async () => {
+  it('submits under the central merchant and tracks delivery without seller registration', async () => {
     const id = await readyOrder();
     const sent = await shipment(id);
     const order = paperfly.orders.get(sent.merchant_order_ref)!;
-    expect(sent).toMatchObject({ status: 'submitted', tracking_number: order.tracking });
+    expect(sent).toMatchObject({ status: 'submitted', tracking_number: order.tracking, merchant_code: PAPERFLY_SANDBOX_MERCHANT });
     expect(order.request).toMatchObject({
       merchantCode: PAPERFLY_SANDBOX_MERCHANT,
       packagePrice: '1000',
@@ -296,9 +296,11 @@ describe('Paperfly sandbox (issue #50)', () => {
     expect(paperfly.orders.get((await shipment(id)).merchant_order_ref)!.cancelled).toBe(true);
   });
 
-  it('requires the central warehouse details before Paperfly can be enabled', async () => {
-    const response = await settings({ warehouse_address: '' });
-    expect(response.status).toBe(400);
+  it('does not create seller merchant registrations for central-account shipments', async () => {
+    const id = await readyOrder();
+    expect((await shipment(id)).status).toBe('submitted');
+    expect(paperfly.merchants.size).toBe(0);
+    expect((await database.prepare('SELECT COUNT(*) AS count FROM courier_merchants').get() as any).count).toBe(0);
   });
 
   it('creates one parcel when the connection drops after Paperfly accepted it', async () => {

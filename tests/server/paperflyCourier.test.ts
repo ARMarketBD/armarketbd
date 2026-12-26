@@ -15,6 +15,7 @@ import {
   setSellerMerchantCode,
 } from '../../app/Services/courier/courierMerchantService';
 import {
+  getCourierConfig,
   getCourierSettingsMasked,
   saveCourierSettings,
   testCourierConnection,
@@ -195,8 +196,9 @@ describe('settings and client', () => {
     expect(await getCourierSettingsMasked()).toMatchObject({ has_password: true, has_api_key: true });
   });
 
-  it('cannot be turned on without credentials, or without https', async () => {
+  it('cannot be turned on without credentials or a complete central warehouse, or without https', async () => {
     await expect(async () => await saveCourierSettings({ clear_password: true }, 'test')).rejects.toThrow(/password/);
+    await expect(async () => await saveCourierSettings({ warehouse_address: '' }, 'test')).rejects.toThrow(/central warehouse address/);
     await expect(async () => await saveCourierSettings({ api_base_url: 'http://api.example.com' }, 'test')).rejects.toThrow(/https/);
     await expect(async () => await saveCourierSettings({ api_base_url: 'https://169.254.169.254' }, 'test')).rejects.toThrow();
   });
@@ -235,6 +237,13 @@ describe('settings and client', () => {
       Paperflykey: SECRETS.api_key,
       Authorization: `Basic ${Buffer.from(`${SECRETS.username}:${SECRETS.password}`).toString('base64')}`,
     });
+    for (const message of ['Invalid merchantCode', 'Merchant code not found', 'merchantCode does not exist', 'Merchant is not valid']) {
+      paperfly.fail['/API-Order-Tracking'] = reject(message);
+      expect(await testCourierConnection()).toEqual({ success: false, message });
+    }
+    paperfly.fail['/API-Order-Tracking'] = reject('No order found for this merchant');
+    expect((await testCourierConnection()).success).toBe(true);
+    paperfly.fail = {};
     for (const failure of [reject('Unauthorized', 401), connectionError('ECONNREFUSED'), new Response('<html>')]) {
       paperfly.fail['/API-Order-Tracking'] = failure;
       expect((await testCourierConnection()).success).toBe(false);
@@ -356,7 +365,7 @@ describe('amount to collect', () => {
 describe('sending shipments', () => {
   it('sends one parcel for each seller, once, with the right pickup and amount', async () => {
     await central();
-    const id = await addOrder({ items: [item(sellerA, 750), item(sellerB, 250, { segment: 'import' })], due_amount: 1000, grand_total: 1000 });
+    const id = await addOrder({ items: [item(sellerA, 500), item(sellerA, 250, { segment: 'wholesale' }), item(sellerB, 250, { segment: 'import' })], due_amount: 1000, grand_total: 1000 });
     await ready(id);
     await createOrderShipments(id);
     await processPendingShipments();
@@ -376,7 +385,15 @@ describe('sending shipments', () => {
       custPhone: '01812345678',
       customerThana: thanas[1].toUpperCase(),
     });
-    expect(sent(sellerB)).toMatchObject({ merchantCode: 'M-MAIN', packagePrice: '250', pickMerchantAddress: '' });
+    expect(sent(sellerB)).toMatchObject({
+      merchantCode: 'M-MAIN',
+      packagePrice: '250',
+      pickMerchantName: '',
+      pickMerchantAddress: '',
+      pickMerchantThana: '',
+      pickMerchantDistrict: '',
+      pickupMerchantPhone: '',
+    });
     expect(paperfly.registrations).toHaveLength(0);
     expect(shipments.every((s) => /^TRACK-/.test(s.tracking_number!))).toBe(true);
     expect(db.findOrderById(id)!.courier_dispatch).toMatchObject({ provider: 'paperfly' });
@@ -425,18 +442,20 @@ describe('sending shipments', () => {
     expect(callsTo('/MerchantRegistration')).toHaveLength(0);
   });
 
-  it('automatically releases legacy seller-registration failures through the central merchant', async () => {
-    await central();
+  it.each([
+    ['with its error code', 'seller_not_registered', 0],
+    ['with only its message, after earlier attempts', null, 5],
+  ])('automatically recovers a legacy seller-registration failure %s', async (_name, code, attempts) => {
     const id = await addOrder();
     await ready(id);
-    const shipment = (await listOrderShipments(id))[0];
-    await database.prepare(
-      `UPDATE courier_shipments
-       SET status = 'failed', error_code = 'seller_not_registered',
-           last_error = 'The seller is not registered with Paperfly yet.',
-           merchant_code = 'OLD-SELLER-CODE', pickup_type = 'seller', needs_check = 1
-       WHERE id = ?`
-    ).run(shipment.id);
+    await createOrderShipments(id);
+    const [shipment] = await listOrderShipments(id);
+    await database
+      .prepare(
+        `UPDATE courier_shipments SET status = 'failed', error_code = ?, last_error = ?, attempts = ?,
+         merchant_code = 'OLD-SELLER', pickup_type = 'seller', needs_check = 1 WHERE id = ?`
+      )
+      .run(code, 'The seller is not registered with Paperfly yet.', attempts, shipment.id);
 
     await processPendingShipments();
 
@@ -444,15 +463,29 @@ describe('sending shipments', () => {
       status: 'submitted',
       merchant_code: 'M-MAIN',
       pickup_type: 'warehouse',
-      last_error: null,
+      attempts: 1,
       error_code: null,
+      last_error: null,
     });
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
-    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({
-      merchantCode: 'M-MAIN',
-      pickMerchantAddress: '',
-    });
+    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({ merchantCode: 'M-MAIN', pickMerchantAddress: '' });
     expect(callsTo('/MerchantRegistration')).toHaveLength(0);
+  });
+
+  it('does not send a legacy failure by itself when its order was finished or cancelled another way', async () => {
+    const ids = [await addOrder(), await addOrder(), await addOrder()];
+    for (const id of ids) await ready(id);
+    const fail = "UPDATE courier_shipments SET status = 'failed', error_code = 'seller_not_registered', cancel_state = ? WHERE order_id = ?";
+    await database.prepare(fail).run(null, ids[0]);
+    await database.prepare(fail).run(null, ids[1]);
+    await database.prepare(fail).run('failed', ids[2]);
+    await db.updateOrderStatus(ids[0], 'delivered');
+    await db.updateOrderStatus(ids[1], 'shipped');
+
+    await processPendingShipments();
+
+    expect(callsTo('/NewOrderUpload')).toHaveLength(0);
+    for (const id of ids) expect((await listOrderShipments(id))[0].status).toBe('failed');
   });
 
   it('retries a connection failure later, up to the limit', async () => {
@@ -549,6 +582,7 @@ describe('tracking', () => {
   it('saves each event once, moves the order forward, and stops after delivery', async () => {
     const id = await send();
     await track(id, PICKED);
+    expect(callsTo('/API-Order-Tracking').at(-1)?.body).toMatchObject({ merchantCode: 'M-MAIN' });
     await track(id, PICKED);
     expect(orderStatus(id)).toBe('shipped');
     expect((await getCustomerShipments(id))[0].events).toHaveLength(1);
@@ -643,6 +677,7 @@ describe('cancellation', () => {
     await processShipmentCancellations();
     await processShipmentCancellations();
     expect(paperfly.cancelled).toHaveLength(1);
+    expect(callsTo('/api/v1/cancel-order')[0].body).toMatchObject({ merchantCode: 'M-MAIN' });
     for (const id of [sent, unsent]) expect((await listOrderShipments(id))[0].status).toBe('cancelled');
     expect(callsTo('/NewOrderUpload')).toHaveLength(1);
   });
@@ -729,6 +764,17 @@ describe('courier API permissions', () => {
     expect(fs.readFileSync(PLATFORM_SETTINGS_FILE, 'utf-8')).not.toContain(key);
     await save({ ...shown, supportTransferExt: '202' });
     expect(getIvrSettings()).toMatchObject({ apiAuthKey: key, supportTransferExt: '202' });
+  });
+
+  it('shows the central warehouse address, and nothing else, to approved sellers only', async () => {
+    await central();
+    const path = '/api/seller/courier/warehouse';
+    const { warehouse } = await getCourierConfig();
+    expect((await call('GET', path, sellerA)).body).toEqual({ success: true, warehouse });
+    expect((await call('GET', path, await addUser('seller', { seller_status: 'pending' }))).body.warehouse).toBeNull();
+    expect((await call('GET', path, buyer)).status).toBe(403);
+    await saveCourierSettings({ is_enabled: false, warehouse_address: '' }, 'test');
+    expect((await call('GET', path, sellerA)).body.warehouse).toBeNull();
   });
 
   it('lets a seller change only their own pickup details', async () => {
