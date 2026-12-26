@@ -31,6 +31,18 @@ export interface EmailDispatchResult {
   error?: string;
 }
 
+// Notification emails are restricted to lifecycle status updates. OTPs and account
+// verification/password-reset links must use their dedicated SMS/authentication flows.
+export const ALLOWED_NOTIFICATION_EMAIL_CATEGORIES = new Set([
+  'order_status',
+  'seller_status',
+  'ticket_status',
+]);
+
+export function isAllowedNotificationEmailCategory(category: string): boolean {
+  return ALLOWED_NOTIFICATION_EMAIL_CATEGORIES.has(String(category || '').trim().toLowerCase());
+}
+
 const devEmails: DevEmail[] = [];
 
 async function dispatchViaEmailProvider(
@@ -194,6 +206,16 @@ export const emailService = {
     retryCount?: number;
     skipEnabledCheck?: boolean;
   }): Promise<EmailDispatchResult> {
+    // The only non-notification exception is the explicit Super Admin connection test.
+    if (params.category !== 'connection_test' && !isAllowedNotificationEmailCategory(params.category)) {
+      return {
+        success: true,
+        status: 'skipped',
+        provider: 'policy',
+        message: `Email category '${params.category}' is not enabled for notification delivery.`,
+      };
+    }
+
     const cfg = await getCommunicationRuntimeConfig();
     const to = String(params.to || '').trim().toLowerCase();
     const maskedRecipient = maskEmailAddress(to);
