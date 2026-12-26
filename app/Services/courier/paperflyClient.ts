@@ -141,13 +141,11 @@ export function createPaperflyClient(credentials: PaperflyCredentials): CourierC
       const data = await post('/NewOrderUpload', {
         merchantCode: input.merchantCode,
         merOrderRef: input.orderRef,
-        // This marketplace uses the main merchant's registered Paperfly premises.
-        // Paperfly's main-merchant example requires all child-merchant pickup fields blank.
-        pickMerchantName: '',
-        pickMerchantAddress: '',
-        pickMerchantThana: '',
-        pickMerchantDistrict: '',
-        pickupMerchantPhone: '',
+        pickMerchantName: input.pickup?.name || '',
+        pickMerchantAddress: input.pickup?.address || '',
+        pickMerchantThana: input.pickup?.thana || '',
+        pickMerchantDistrict: input.pickup?.district || '',
+        pickupMerchantPhone: input.pickup ? localPhone(input.pickup.phone) : '',
         productSizeWeight: input.productSize,
         productBrief: input.productBrief,
         packagePrice: String(input.collectAmount),
