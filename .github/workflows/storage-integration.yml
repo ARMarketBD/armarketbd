@@ -1,12 +1,17 @@
 name: Storage Integration
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'app/Services/storageService.ts'
+      - 'config/filesystems.ts'
+      - 'tests/server/storage.providers.integration.test.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/storage-integration.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,7 +24,10 @@ concurrency:
 jobs:
   s3-compatible:
     name: S3-compatible storage tests
+    # Drafts only run CI. Marking the pull request ready starts this job.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       STORAGE_S3_TEST_ENDPOINT: http://127.0.0.1:9000
       STORAGE_S3_TEST_BUCKET: armarket-storage-tests
