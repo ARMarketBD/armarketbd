@@ -93,8 +93,6 @@ function groupItemsBySeller(order: Order): Map<string, OrderItem[]> {
   return groups;
 }
 
-const isImportItem = (item: OrderItem) => String(item.segment || item.vendor_type || '').toLowerCase().startsWith('import');
-
 /** Creates one shipment for each seller in the order. Running it again adds nothing. */
 export async function createOrderShipments(orderId: string): Promise<CourierShipment[]> {
   return database.transaction(async () => {
