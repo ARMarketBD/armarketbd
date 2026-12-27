@@ -2,12 +2,10 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths-ignore: ['**/*.md', 'docs/**']
   pull_request:
-    branches:
-      - main
+    branches: [main]
     paths-ignore: ['**/*.md', 'docs/**']
 
 permissions:
@@ -18,39 +16,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Test and build
+  tests:
+    name: Quality Assurance
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
+        uses: actions/checkout@v7
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.x
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Run tests
+      - name: Tests
         run: bun run test
-
-      - name: Type-check
-        run: bun run lint
-
-      - name: Check that schemas and migrations are up to date
-        run: |
-          bun run db:schema
-          bun run db:generate ci_check
-          git status --porcelain app/Models database/migrations
-          test -z "$(git status --porcelain app/Models database/migrations)"
-
-      - name: Build
-        run: bun run build

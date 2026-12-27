@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
-import { MIMSMS_SANDBOX_LOGIN } from '../../sandbox/mimsmsSandbox';
-import { E2E, MIMSMS_URL, openAs, sandboxState } from './accounts';
+import { MIMSMS_SANDBOX_LOGIN } from '../sandbox/mimsmsSandbox';
+import { E2E, MIMSMS_URL, openAs, sandboxState } from '../e2e/sandbox/accounts';
 
 // Issue #56: the MiMSMS live test, against the sandbox.
 test.describe.configure({ mode: 'serial' });

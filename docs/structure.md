@@ -48,10 +48,10 @@ The following is the proposed application structure. It separates business logic
 | `app/Support/` | Shared helpers (pagination, product media) |
 | `config/` | `app.ts` (env/app settings), `filesystems.ts` (FlyDrive disks), `paths.ts` (runtime storage paths) |
 | `database/drizzle.ts` | Opens the configured engine, initialization, row parsers |
-| `database/client.ts`, `database/dialect.ts` | Awaited queries and transactions, and SQL differences between engines (see `docs/database.md`) |
+| `database/client.ts`, `database/dialect.ts` | Awaited queries and transactions, and SQL differences between engines (see `database.md`) |
 | `database/seeders/` | Seed data; `database/migrations/` has the PostgreSQL and MySQL migrations |
 | `routes/` | Express routers (`*Routes.ts`) |
-| `docs/integrations.md` | Setup, sandbox tests and troubleshooting for SMS, courier and calling |
+| `integrations.md` | Setup, sandbox tests and troubleshooting for SMS, courier and calling |
 | `tests/sandbox` | Local stand-ins for the Paperfly and MiMSMS APIs |
 | `src/` | React + Vite frontend (unchanged location) |
 | `src/components/ui/`, `src/lib/utils.ts` | shadcn/ui components (`bunx shadcn@latest add <name>`) and the `cn()` helper; config in `components.json` |

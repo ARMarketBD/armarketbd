@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { E2E } from './accounts';
+import { E2E } from '../e2e/sandbox/accounts';
 
 // Registration needs an SMS code, so it is tested in mimsms.spec.ts.
 async function signIn(page: Page, email: string, password: string) {
