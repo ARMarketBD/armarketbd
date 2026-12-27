@@ -14,15 +14,15 @@
     "db:generate": "tsx scripts/generate-migrations.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit",
+    "lint": "npx --yes @biomejs/biome@2.3.10 lint .",
     "prepare": "git config core.hooksPath .githooks",
-    "test:e2e": "playwright install chromium && playwright test",
     "test:browser": "playwright test",
-    "test": "vitest run tests/frontend tests/server tests/database",
+    "test": "npm run test:lint && npm run test:unit && npm run test:feature && npm run test:browser",
     "sandbox": "tsx tests/sandbox/start.ts",
-    "test:unit": "vitest run tests/frontend",
-    "test:server": "vitest run tests/server",
-    "test:database": "vitest run tests/database"
+    "test:unit": "vitest run tests/frontend tests/database",
+    "test:lint": "npm run lint",
+    "test:types": "tsc --noEmit",
+    "test:feature": "vitest run tests/server"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
