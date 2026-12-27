@@ -47,7 +47,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'bunx tsx tests/sandbox/start.ts',
+      command: 'bunx tsx tests/browser/start.ts',
       url: 'http://127.0.0.1:4901/_sandbox/state',
       reuseExistingServer: false,
       timeout: 60_000,
