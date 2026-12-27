@@ -335,63 +335,10 @@ const ORDER_EVENT_EMAILS: Record<OrderEventKey, { subject: string; badge: string
 };
 
 /** Queues one customer email for an order event. Never throws, so it cannot block checkout or payment checks. */
-export async function dispatchOrderEventEmail(order: any, event: OrderEventKey): Promise<{ queued: boolean }> {
-  // Order placement/payment emails are intentionally disabled; only order status transitions email.
-  if (event === 'placed' || event === 'payment_approved' || event === 'payment_rejected') {
-    return { queued: false };
-  }
-  try {
-    const buyer = order?.buyer_id ? await db.findUserById(String(order.buyer_id)) : undefined;
-    const to = String(buyer?.email || order?.buyer_email || '').trim().toLowerCase();
-    if (!order?.id || !to) return { queued: false };
-
-    const email = ORDER_EVENT_EMAILS[event];
-    const orderId = `#${String(order.id).replace(/^#/, '')}`;
-    const name = String(buyer?.name || order.buyer_name || 'Customer');
-    const money = (value: unknown) => `৳${Number(value || 0).toLocaleString('en-US')}`;
-    const rows: Array<[string, string]> = [
-      ['Order ID', orderId],
-      ['Total', money(order.grand_total ?? order.total_amount)],
-    ];
-    if (event !== 'payment_rejected' && Number(order.paid_amount) > 0) {
-      rows.push([event === 'placed' ? 'Payment being checked' : 'Paid', money(order.paid_amount)]);
-      rows.push(['Due on delivery', money(order.due_amount)]);
-    }
-
-    const bodyHtml = `
-      <p>Hello <strong>${escapeHtml(name)}</strong>,</p>
-      <p>${escapeHtml(email.message)}</p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:16px 0;font-size:13px;">
-        ${rows
-          .map(([label, value]) => `<tr><td style="color:#64748b;width:170px;">${label}</td><td style="font-weight:700;">${escapeHtml(value)}</td></tr>`)
-          .join('')}
-      </table>
-    `;
-    // A customer can pay again after a rejection, so a payment event is unique for each transaction.
-    const reference = event === 'placed' ? '' : `:${order.transaction_id || order.payment_status || ''}`;
-    const result = await notificationQueueService.enqueueEmailNotification({
-      idempotencyKey: `order-event:${orderId}:${event}${reference}`,
-      category: event === 'placed' ? 'order_placed' : 'order_payment',
-      to,
-      userId: buyer?.id || null,
-      subject: `[${PLATFORM_NAME}] ${email.subject}: ${orderId}`,
-      html: wrapBrandedEmailHtml({
-        title: `${email.subject}: ${orderId}`,
-        badgeText: email.badge,
-        badgeColor: email.badgeColor,
-        bodyHtml,
-        platformName: PLATFORM_NAME,
-        supportEmail: SUPPORT_EMAIL,
-      }),
-      text: `Hello ${name},\n\n${email.message}\n\n${rows.map(([label, value]) => `${label}: ${value}`).join('\n')}\n\nSupport: ${SUPPORT_EMAIL}`,
-    });
-    return { queued: result.enqueued };
-  } catch (err) {
-    console.error('Could not queue an order email:', scrubSensitiveText(err));
-    return { queued: false };
-  }
+export async function dispatchOrderEventEmail(_order: any, _event: OrderEventKey): Promise<{ queued: boolean }> {
+  // Order placement and payment emails are intentionally disabled by notification policy.
+  return { queued: false };
 }
-
 
 /**
  * Queues a customer email when an existing support ticket changes status.
