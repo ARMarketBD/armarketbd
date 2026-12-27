@@ -17,7 +17,7 @@
     "lint": "bunx @biomejs/biome@2.3.10 format --write .",
     "prepare": "git config core.hooksPath .githooks",
     "test": "bun run test:types && bun run test:lint && bun run test:unit && bun run test:feature",
-    "sandbox": "tsx tests/sandbox/start.ts",
+    "sandbox": "tsx tests/browser/start.ts",
     "test:unit": "vitest run tests/frontend tests/database",
     "test:lint": "bunx @biomejs/biome@2.3.10 check .",
     "test:types": "tsc --noEmit",
