@@ -1,10 +1,9 @@
 name: Sandbox end-to-end tests
 
 on:
-  pull_request:
+  push:
     branches:
       - main
-    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
 
@@ -18,8 +17,6 @@ concurrency:
 jobs:
   e2e:
     name: Sandbox end-to-end tests
-    # Drafts only run CI. Marking the pull request ready starts this job.
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
