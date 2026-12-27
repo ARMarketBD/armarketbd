@@ -52,7 +52,7 @@ jobs:
         run: bunx playwright install --with-deps chromium
 
       - name: Run browser journeys against the production server
-        run: bunx playwright test
+        run: bun run test:browser
 
       - name: Upload browser journey screenshots and report
         if: always()
