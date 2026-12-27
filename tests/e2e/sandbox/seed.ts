@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { db } from '../../../app/Repositories/db';
 import { E2E } from './accounts';
 
-if (!process.env.DATA_DIR || process.env.INTEGRATION_SANDBOX !== 'true') throw new Error('Run this only through playwright.sandbox.config.ts.');
+if (!process.env.DATA_DIR || process.env.INTEGRATION_SANDBOX !== 'true') throw new Error('Run this only through the unified Playwright configuration.');
 
 const password_hash = bcrypt.hashSync(E2E.password, 10);
 const add = (name: string, email: string, role: string, extra = {}) =>

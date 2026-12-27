@@ -1,4 +1,4 @@
-name: Production-like build and journeys
+name: Production build and browser journeys
 
 on:
   push:
@@ -18,9 +18,9 @@ concurrency:
 
 jobs:
   production:
-    name: Production build and PostgreSQL user journeys
+    name: Production-mode browser journeys on PostgreSQL
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:16
@@ -51,16 +51,16 @@ jobs:
       - name: Install Chromium
         run: bunx playwright install --with-deps chromium
 
-      - name: Run production-mode browser journeys against PostgreSQL
-        run: bunx playwright test --config playwright.production.config.ts
+      - name: Run browser journeys against the production server
+        run: bunx playwright test
 
-      - name: Upload production journey screenshots and report
+      - name: Upload browser journey screenshots and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: production-journey-results
+          name: browser-journey-results
           path: |
-            test-results/production/
+            test-results/
             playwright-report/
           if-no-files-found: ignore
           retention-days: 14

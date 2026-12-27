@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { PAPERFLY_SANDBOX_AREAS, PAPERFLY_SANDBOX_LOGIN, PAPERFLY_SANDBOX_MERCHANT } from '../../sandbox/paperflySandbox';
-import { E2E, openAs, PAPERFLY_URL, sandboxState } from './accounts';
+import { PAPERFLY_SANDBOX_AREAS, PAPERFLY_SANDBOX_LOGIN, PAPERFLY_SANDBOX_MERCHANT } from '../sandbox/paperflySandbox';
+import { E2E, openAs, PAPERFLY_URL, sandboxState } from '../e2e/sandbox/accounts';
 
 // Issue #50: the Paperfly live test, against the sandbox.
 test.describe.configure({ mode: 'serial' });
