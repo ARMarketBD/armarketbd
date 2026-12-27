@@ -4,10 +4,11 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4910;
 const dataDir = path.join(os.tmpdir(), 'armarket-production-e2e');
+const productionRun = process.env.PLAYWRIGHT_PRODUCTION === 'true';
 
 const env = {
-  APP_ENV: 'production',
-  NODE_ENV: 'production',
+  APP_ENV: productionRun ? 'production' : 'local',
+  NODE_ENV: productionRun ? 'production' : 'development',
   APP_DEBUG: 'false',
   APP_PORT: String(PORT),
   PORT: String(PORT),
@@ -27,6 +28,7 @@ const env = {
   BOOTSTRAP_ADMIN_EMAIL: 'admin@example.test',
   BOOTSTRAP_ADMIN_PASSWORD: 'E2e-only@2026#Pass',
   INTEGRATION_SANDBOX: 'true',
+  E2E_ALLOW_LOCAL_SANDBOX: 'true',
 };
 
 export default defineConfig({
