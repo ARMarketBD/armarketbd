@@ -19,11 +19,17 @@
       "!**/*.md",
       "!**/*.mdx",
       "!**/*.markdown",
-      "!dist/**",
-      "!coverage/**",
-      "!playwright-report/**",
-      "!test-results/**",
-      "!node_modules/**"
+      "!.agents",
+      "!dist",
+      "!coverage",
+      "!playwright-report",
+      "!test-results",
+      "!node_modules"
     ]
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
   }
 }
