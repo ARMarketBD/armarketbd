@@ -45,8 +45,10 @@ export const PLATFORM_NAME = process.env.APP_NAME || process.env.PLATFORM_NAME |
 // Centralized Communication & OTP Configuration
 export const SMS_ENABLED_DEFAULT = String(process.env.SMS_ENABLED || 'false').toLowerCase() === 'true';
 export const SMS_DEFAULT_PROVIDER = process.env.SMS_DEFAULT_PROVIDER || 'ssl_wireless';
-/** Lets Paperfly settings point at the local test sandbox. Never active in production. */
-export const INTEGRATION_SANDBOX = process.env.INTEGRATION_SANDBOX === 'true' && NODE_ENV !== 'production';
+/** Lets isolated tests point Paperfly at localhost; production requires an explicit CI-only E2E opt-in. */
+export const INTEGRATION_SANDBOX = process.env.INTEGRATION_SANDBOX === 'true' && (
+  NODE_ENV !== 'production' || (process.env.CI === 'true' && process.env.E2E_ALLOW_LOCAL_SANDBOX === 'true')
+);
 
 // Admins are alerted when the MiMSMS balance falls below this amount.
 export const SMS_LOW_BALANCE_ALERT = Math.max(0, Number(process.env.SMS_LOW_BALANCE_ALERT ?? 200) || 0);
