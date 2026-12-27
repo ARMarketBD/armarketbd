@@ -2,31 +2,6 @@
 name: Database services
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'app/**'
-      - 'bootstrap/**'
-      - 'config/**'
-      - 'database/**'
-      - 'routes/**'
-      - 'scripts/**'
-      # Shared with the server.
-      - 'src/data/**'
-      - 'src/services/**'
-      - 'src/types/**'
-      - 'src/utils/**'
-      - 'tests/*.ts'
-      - 'tests/database/**'
-      - 'tests/sandbox/**'
-      - 'tests/server/**'
-      - 'package.json'
-      - 'bun.lock'
-      - 'tsconfig.json'
-      - 'vite.config.ts'
-      - 'vitest.config.ts'
-      - '.github/workflows/databases.yml'
   push:
     branches: [main]
     paths-ignore: ['**/*.md', 'docs/**']
@@ -42,8 +17,6 @@ concurrency:
 jobs:
   suite:
     name: Full suite on ${{ matrix.engine }}
-    # Drafts only run CI. Marking the pull request ready starts this job.
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
