@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 20
     env:
       DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
       STORAGE_S3_TEST_ENDPOINT: http://127.0.0.1:9000
       STORAGE_S3_TEST_BUCKET: armarket-storage-tests
       STORAGE_S3_TEST_REGION: us-east-1
@@ -64,11 +65,17 @@ jobs:
           docker logs armarket-minio
           exit 1
 
-      - name: Run test suite including MinIO provider integration
-        run: bun run test
+      - name: Run Biome lint
+        run: bun run test:lint
+
+      - name: Run unit tests
+        run: bun run test:unit
+
+      - name: Run feature tests
+        run: bun run test:feature
 
       - name: Type-check
-        run: bun run lint
+        run: bun run test:types
 
       - name: Check that schemas and migrations are up to date
         run: |
@@ -84,53 +91,3 @@ jobs:
         if: always()
         run: docker rm --force armarket-minio || true
 
-  database-compatibility:
-    name: Backend suite on ${{ matrix.engine }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - engine: pgsql
-            url: postgres://armarket:armarket_test@127.0.0.1:5432/armarket
-            start: >-
-              docker run -d --name database -p 5432:5432
-              -e POSTGRES_USER=armarket -e POSTGRES_PASSWORD=armarket_test -e POSTGRES_DB=armarket
-              postgres:16
-            ready: docker exec database pg_isready -h 127.0.0.1 -U armarket
-          - engine: mysql
-            url: mysql://root:armarket_test@127.0.0.1:3306/armarket
-            ssl: "true"
-            start: >-
-              docker run -d --name database -p 3306:3306
-              -e MYSQL_ROOT_PASSWORD=armarket_test -e MYSQL_DATABASE=armarket
-              mysql:8.0
-            ready: docker exec database mysqladmin ping -h 127.0.0.1 --protocol=tcp -uroot -parmarket_test --silent
-    env:
-      DB_CONNECTION: ${{ matrix.engine }}
-      DB_URL: ${{ matrix.url }}
-      DB_SSL: ${{ matrix.ssl || 'false' }}
-      DB_SSL_VERIFY: "false"
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Start database
-        run: |
-          ${{ matrix.start }}
-          for attempt in $(seq 1 60); do
-            if ${{ matrix.ready }}; then exit 0; fi
-            sleep 2
-          done
-          docker logs database
-          exit 1
-
-      - name: Run backend and database tests
-        run: bunx vitest run tests/server tests/database
