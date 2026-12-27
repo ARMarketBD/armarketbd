@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: SQLite tests
+  tests:
+    name: Quality Assurance
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
