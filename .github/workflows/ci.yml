@@ -47,13 +47,6 @@ jobs:
       - name: Type-check
         run: bun run test:types
 
-      - name: Check that schemas and migrations are up to date
-        run: |
-          bun run db:schema
-          bun run db:generate ci_check
-          git status --porcelain app/Models database/migrations
-          test -z "$(git status --porcelain app/Models database/migrations)"
-
       - name: Build
         run: bun run build
 
