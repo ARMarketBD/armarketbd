@@ -16,6 +16,9 @@
     "ignoreUnknown": true,
     "includes": [
       "**",
+      "!**/*.md",
+      "!**/*.mdx",
+      "!**/*.markdown",
       "!dist/**",
       "!coverage/**",
       "!playwright-report/**",
