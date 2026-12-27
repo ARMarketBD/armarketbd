@@ -64,7 +64,7 @@ No reproducible load-test benchmark results are currently published; figures are
 
 ## Documentation
 
-- [Architecture](structure.md) — Current project structure and application responsibilities.
+- [Architecture](docs/structure.md) — Current project structure and application responsibilities.
 - **Performance** — Benchmark documentation is not yet published.
 - [.env.example](.env.example) — Environment variables and configuration defaults.
 
