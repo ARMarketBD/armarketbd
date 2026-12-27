@@ -10,6 +10,7 @@ import {
   ALLOWED_IMAGE_MIME_TYPES,
 } from '../app/Services/imageOptimizationService';
 import { parsePaginationQuery, paginateArray } from '../app/Support/pagination';
+import { dispatchTicketStatusEmail } from '../app/Services/notificationDispatchService';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 
@@ -137,6 +138,8 @@ ticketRouter.patch('/admin/:id/status', requirePermission('support-tickets', 'ed
     const { id } = req.params;
     const { status } = req.body;
     const normalizedStatus = String(status || 'pending').toLowerCase();
+    const previousTicket = db.getAllTickets().find((ticket: any) => String(ticket.id) === String(id));
+    const previousStatus = String(previousTicket?.status || '').toLowerCase();
     const updated = await db.updateTicketStatus(id, normalizedStatus);
     if (!updated) {
       res.status(404).json({ error: 'Ticket not found.' });
@@ -168,7 +171,12 @@ ticketRouter.patch('/admin/:id/status', requirePermission('support-tickets', 'ed
         notifType = 'info';
       }
 
-      await db.addUserNotification(updated.user_id, notifMsg, notifType, notifTitle);
+      if (previousStatus !== normalizedStatus) {
+        await db.addUserNotification(updated.user_id, notifMsg, notifType, notifTitle);
+      }
+    }
+    if (previousTicket && previousStatus !== normalizedStatus) {
+      await dispatchTicketStatusEmail({ ticket: updated, previousStatus, newStatus: normalizedStatus });
     }
     res.json({ success: true, ticket: updated });
   } catch (error) {

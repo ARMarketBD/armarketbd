@@ -335,55 +335,68 @@ const ORDER_EVENT_EMAILS: Record<OrderEventKey, { subject: string; badge: string
 };
 
 /** Queues one customer email for an order event. Never throws, so it cannot block checkout or payment checks. */
-export async function dispatchOrderEventEmail(order: any, event: OrderEventKey): Promise<{ queued: boolean }> {
+export async function dispatchOrderEventEmail(_order: any, _event: OrderEventKey): Promise<{ queued: boolean }> {
+  // Order placement and payment emails are intentionally disabled by notification policy.
+  return { queued: false };
+}
+
+/**
+ * Queues a customer email when an existing support ticket changes status.
+ * The in-app notification remains the route's responsibility.
+ */
+export async function dispatchTicketStatusEmail(params: {
+  ticket: any;
+  previousStatus: string;
+  newStatus: string;
+}): Promise<{ queued: boolean }> {
   try {
-    const buyer = order?.buyer_id ? await db.findUserById(String(order.buyer_id)) : undefined;
-    const to = String(buyer?.email || order?.buyer_email || '').trim().toLowerCase();
-    if (!order?.id || !to) return { queued: false };
+    const { ticket, previousStatus, newStatus } = params;
+    const previous = normalizeStatusKey(previousStatus);
+    const next = normalizeStatusKey(newStatus);
+    if (!ticket?.id || !next || previous === next) return { queued: false };
 
-    const email = ORDER_EVENT_EMAILS[event];
-    const orderId = `#${String(order.id).replace(/^#/, '')}`;
-    const name = String(buyer?.name || order.buyer_name || 'Customer');
-    const money = (value: unknown) => `৳${Number(value || 0).toLocaleString('en-US')}`;
-    const rows: Array<[string, string]> = [
-      ['Order ID', orderId],
-      ['Total', money(order.grand_total ?? order.total_amount)],
-    ];
-    if (event !== 'payment_rejected' && Number(order.paid_amount) > 0) {
-      rows.push([event === 'placed' ? 'Payment being checked' : 'Paid', money(order.paid_amount)]);
-      rows.push(['Due on delivery', money(order.due_amount)]);
-    }
+    const user = ticket.user_id ? await db.findUserById(String(ticket.user_id)) : undefined;
+    const to = String(ticket.user_email || user?.email || '').trim().toLowerCase();
+    if (!to) return { queued: false };
 
+    const name = String(ticket.user_name || user?.name || 'Customer');
+    const title = String(ticket.subject || ticket.title || 'Support Request');
+    const ticketId = String(ticket.id);
+    const previousLabel = formatStatusLabel(previous || 'pending');
+    const nextLabel = formatStatusLabel(next);
+    const subject = `[${PLATFORM_NAME}] Support Ticket #${ticketId} Status: ${nextLabel}`;
     const bodyHtml = `
       <p>Hello <strong>${escapeHtml(name)}</strong>,</p>
-      <p>${escapeHtml(email.message)}</p>
+      <p>The status of your support ticket has been updated.</p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:16px 0;font-size:13px;">
-        ${rows
-          .map(([label, value]) => `<tr><td style="color:#64748b;width:170px;">${label}</td><td style="font-weight:700;">${escapeHtml(value)}</td></tr>`)
-          .join('')}
+        <tr><td style="color:#64748b;width:150px;">Ticket ID</td><td style="font-weight:700;">#${escapeHtml(ticketId)}</td></tr>
+        <tr><td style="color:#64748b;">Subject</td><td>${escapeHtml(title)}</td></tr>
+        <tr><td style="color:#64748b;">Previous Status</td><td>${escapeHtml(previousLabel)}</td></tr>
+        <tr><td style="color:#64748b;">New Status</td><td style="font-weight:700;color:#008080;">${escapeHtml(nextLabel)}</td></tr>
       </table>
+      <p>You can view the latest update from your AR Market BD account.</p>
     `;
-    // A customer can pay again after a rejection, so a payment event is unique for each transaction.
-    const reference = event === 'placed' ? '' : `:${order.transaction_id || order.payment_status || ''}`;
+    const html = wrapBrandedEmailHtml({
+      title: `Support Ticket #${ticketId} — ${nextLabel}`,
+      badgeText: `Ticket Status: ${nextLabel}`,
+      bodyHtml,
+      platformName: PLATFORM_NAME,
+      supportEmail: SUPPORT_EMAIL,
+    });
+    const stamp = String(ticket.updated_at || `${previous}->${next}`);
     const result = await notificationQueueService.enqueueEmailNotification({
-      idempotencyKey: `order-event:${orderId}:${event}${reference}`,
-      category: event === 'placed' ? 'order_placed' : 'order_payment',
+      idempotencyKey: `ticket-status:${ticketId}:${stamp}:${previous}->${next}`,
+      category: 'ticket_status',
       to,
-      userId: buyer?.id || null,
-      subject: `[${PLATFORM_NAME}] ${email.subject}: ${orderId}`,
-      html: wrapBrandedEmailHtml({
-        title: `${email.subject}: ${orderId}`,
-        badgeText: email.badge,
-        badgeColor: email.badgeColor,
-        bodyHtml,
-        platformName: PLATFORM_NAME,
-        supportEmail: SUPPORT_EMAIL,
-      }),
-      text: `Hello ${name},\n\n${email.message}\n\n${rows.map(([label, value]) => `${label}: ${value}`).join('\n')}\n\nSupport: ${SUPPORT_EMAIL}`,
+      userId: ticket.user_id || user?.id || null,
+      subject,
+      html,
+      text: `Hello ${name},\n\nYour support ticket #${ticketId} (${title}) status changed from ${previousLabel} to ${nextLabel}.\n\nAR Market BD Support: ${SUPPORT_EMAIL}`,
+      metadata: { ticketId, previousStatus: previous, newStatus: next },
     });
     return { queued: result.enqueued };
   } catch (err) {
-    console.error('Could not queue an order email:', scrubSensitiveText(err));
+    console.error('Could not queue a ticket status email:', scrubSensitiveText(err));
     return { queued: false };
   }
 }
