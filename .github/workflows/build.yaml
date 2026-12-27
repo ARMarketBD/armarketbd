@@ -1,4 +1,4 @@
-name: Production build and browser journeys
+name: Build
 
 on:
   push:
@@ -13,12 +13,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: production-build-${{ github.workflow }}-${{ github.ref }}
+  group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  production:
-    name: Production-mode browser journeys on PostgreSQL
+  build:
+    name: Production check
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
