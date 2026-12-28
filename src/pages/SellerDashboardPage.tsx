@@ -5120,7 +5120,15 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
             </div>
           )}
 
-          {activeTab === 'pickup_information' && <PickupInformationView onShowToast={onShowToast} />}
+          {activeTab === 'pickup_information' && (
+            <PickupInformationView
+              onShowToast={onShowToast}
+              onSaved={(pickup) => {
+                setPickupAddress(pickup.pickup_address);
+                setPickupPhone(pickup.pickup_phone);
+              }}
+            />
+          )}
 
           {activeTab === 'warehouse' && <SellerWarehouseView />}
 
