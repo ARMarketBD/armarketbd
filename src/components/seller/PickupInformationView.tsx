@@ -9,9 +9,10 @@ import { Textarea } from '../ui/textarea';
 
 interface PickupInformationViewProps {
   onShowToast: (message: string) => void;
+  onSaved?: (pickup: { pickup_address: string; pickup_phone: string }) => void;
 }
 
-export const PickupInformationView: React.FC<PickupInformationViewProps> = ({ onShowToast }) => {
+export const PickupInformationView: React.FC<PickupInformationViewProps> = ({ onShowToast, onSaved }) => {
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(true);
@@ -52,6 +53,7 @@ export const PickupInformationView: React.FC<PickupInformationViewProps> = ({ on
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not save Pickup Information.');
       setAddress(data.pickup.pickup_address);
       setPhone(data.pickup.pickup_phone);
+      onSaved?.(data.pickup);
       onShowToast('Pickup Information updated successfully.');
     } catch (err: any) {
       onShowToast(err?.message || 'Could not save Pickup Information.');
