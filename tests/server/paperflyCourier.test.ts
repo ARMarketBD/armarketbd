@@ -693,6 +693,21 @@ describe('courier API permissions', () => {
     expect((workbook.match(/<Cell>/g) || []).length).toBe(6);
   });
 
+  it('blocks export when a sent seller shipment has missing pickup information', async () => {
+    const id = await addOrder({ items: [item(sellerB, 1000)] });
+    await createOrderShipments(id);
+    const shipment = (await listOrderShipments(id))[0];
+    await database.prepare('UPDATE courier_shipments SET submitted_at = ? WHERE id = ?')
+      .run('2026-06-01T01:00:00.000Z', shipment.id);
+
+    const admin = await addUser('admin', { admin_type: 'super_admin' });
+    const response = await realFetch(`${base}/api/admin/courier/shipments/export?format=csv`, {
+      headers: { Authorization: `Bearer ${token(admin)}` },
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ success: false, order_ids: [id] });
+  });
+
   it('does not let an admin mark an order delivered before the review', async () => {
     const admin = await addUser('admin', { admin_type: 'super_admin' });
     await central();
