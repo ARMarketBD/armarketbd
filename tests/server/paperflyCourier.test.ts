@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { initializeDatabase, parseOrderRow, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { getOrderAmountDue, splitCollectionAmount } from '../../app/Services/courier/collectionAmount';
-import { getCourierMerchant, savePickupDetails } from '../../app/Services/courier/courierMerchantService';
+
 import {
   getCourierConfig,
   getCourierSettingsMasked,
@@ -90,14 +90,6 @@ const addUser = async (role: string, extra = {}) => {
   } as any);
   users.push(user.id);
   return user;
-};
-const PICKUP = {
-  contact_name: 'Contact',
-  contact_phone: '01712345678',
-  pickup_address: 'Road 1',
-  pickup_district: 'Dhaka',
-  pickup_thana: '',
-  product_nature: 'Clothes',
 };
 const thanas = ['Mirpur', 'Dhanmondi', 'Gulshan'];
 let buyer: any;
@@ -654,13 +646,6 @@ describe('courier API permissions', () => {
     expect((await call('GET', path, buyer)).status).toBe(403);
     await saveCourierSettings({ is_enabled: false, warehouse_address: '' }, 'test');
     expect((await call('GET', path, sellerA)).body.warehouse).toBeNull();
-  });
-
-  it('lets a seller change only their own pickup details', async () => {
-    const res = await call('PUT', '/api/seller/courier/pickup', sellerA, { ...PICKUP, pickup_thana: thanas[0], seller_id: sellerB.id });
-    expect(res.body.pickup.is_complete).toBe(true);
-    expect(await getCourierMerchant(sellerB.id)).toBeUndefined();
-    expect((await call('PUT', '/api/seller/courier/pickup', sellerA, { ...PICKUP, contact_phone: '1' })).status).toBe(400);
   });
 
   it('saves seller pickup information and exports only the three fields for sent shipments', async () => {

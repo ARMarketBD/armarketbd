@@ -10,10 +10,6 @@ import {
 import { EncryptionKeyError } from '../app/Services/cryptoService';
 import { getSentShipmentPickupRows } from '../app/Services/sellerPickupExportService';
 import {
-  getPickupDetails,
-  savePickupDetails,
-} from '../app/Services/courier/courierMerchantService';
-import {
   checkShipmentNow,
   createOrderShipments,
   listShipments,
@@ -168,11 +164,3 @@ sellerCourierRouter.get(
   })
 );
 
-sellerCourierRouter.get('/pickup', respond(async (req) => ({ pickup: await getPickupDetails(req.user!.id) })));
-sellerCourierRouter.put('/pickup', (req: Request, res: Response, next: NextFunction) =>
-  respond(async () => {
-    const pickup = await savePickupDetails(req.user!.id, req.body || {});
-    startWork();
-    return { pickup };
-  })(req, res, next)
-);

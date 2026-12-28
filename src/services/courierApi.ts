@@ -25,16 +25,6 @@ export interface CourierSettingsView {
   last_error: string | null;
 }
 
-export interface PickupDetails {
-  contact_name: string;
-  contact_phone: string;
-  pickup_address: string;
-  pickup_district: string;
-  pickup_thana: string;
-  product_nature: string;
-  is_complete?: boolean;
-}
-
 export interface CentralWarehouse {
   name: string;
   phone: string;
@@ -79,8 +69,6 @@ export const courierApi = {
   testConnection: () =>
     request<{ result: { success: boolean; message: string }; settings: CourierSettingsView }>(`${admin}/settings/test`, 'POST'),
 
-  saveSellerPickup: (sellerId: string, details: PickupDetails) =>
-    request<object>(`${admin}/sellers/${id(sellerId)}/pickup`, 'PUT', details),
   exportPickupInformation: async (format: 'csv' | 'xls') => {
     const response = await secureFetch(`${admin}/shipments/export?format=${format}`);
     if (!response.ok) {
