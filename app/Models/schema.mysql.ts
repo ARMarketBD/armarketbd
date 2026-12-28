@@ -1083,7 +1083,6 @@ export const smsDeliveryChecksTable = mysqlTable('sms_delivery_checks', {
   index('idx_sms_delivery_checks_due').on(table.next_check_at),
 ]);
 
-/** The courier's own list of places, imported by an admin. */
 /** Phone calls. Only a masked number is kept, and call audio is never stored. */
 export const callLogsTable = mysqlTable('call_logs', {
   id: varchar('id', { length: 255 }).primaryKey(),

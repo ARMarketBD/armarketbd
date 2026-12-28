@@ -1084,7 +1084,6 @@ export const smsDeliveryChecksTable = pgTable('sms_delivery_checks', {
   index('idx_sms_delivery_checks_due').on(table.next_check_at),
 ]);
 
-/** The courier's own list of places, imported by an admin. */
 /** Phone calls. Only a masked number is kept, and call audio is never stored. */
 export const callLogsTable = pgTable('call_logs', {
   id: text('id').primaryKey(),
