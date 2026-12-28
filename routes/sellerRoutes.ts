@@ -23,6 +23,7 @@ import { validateImporterProductConfig } from '../src/utils/importShipping';
 import { isProductLowStock } from '../src/utils/inventory';
 import { MAX_PRODUCT_IMAGES, normalizeProductMediaInput } from '../app/Support/productMedia';
 import { dispatchOrderStatusNotifications } from '../app/Services/notificationDispatchService';
+import { isValidBangladeshMobile, normalizeMobileNumber } from '../app/Services/smsService';
 import { sellerCourierRouter } from './courierRoutes';
 import { sellerDeductionRouter } from './deductionRoutes';
 
@@ -174,6 +175,61 @@ sellerRouter.get('/kyc', async (req: Request, res: Response): Promise<void> => {
 });
 
 /**
+ * Seller pickup information is marketplace data only. It is never forwarded to a courier API.
+ */
+sellerRouter.get('/pickup-information', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const seller = await db.findUserById(req.user!.id);
+    if (!seller || seller.role !== 'seller') {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+    res.json({
+      success: true,
+      pickup: {
+        pickup_address: seller.kyc_data?.pickup_address || '',
+        pickup_phone: seller.kyc_data?.pickup_phone || '',
+      },
+    });
+  } catch {
+    res.status(500).json({ success: false, error: 'Could not load Pickup Information.' });
+  }
+});
+
+sellerRouter.put('/pickup-information', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const seller = await db.findUserById(req.user!.id);
+    if (!seller || seller.role !== 'seller') {
+      res.status(404).json({ success: false, error: 'Seller account not found.' });
+      return;
+    }
+    const pickupAddress = String(req.body?.pickup_address || '').trim();
+    const pickupPhone = normalizeMobileNumber(String(req.body?.pickup_phone || '').trim());
+    if (!pickupAddress || pickupAddress.length > 300) {
+      res.status(400).json({ success: false, error: 'Pickup Address is required and must be 300 characters or fewer.' });
+      return;
+    }
+    if (!isValidBangladeshMobile(pickupPhone)) {
+      res.status(400).json({ success: false, error: 'Enter a valid Bangladesh Pickup Phone Number.' });
+      return;
+    }
+    const updated = await db.updateUserKycPaths(seller.id, {
+      pickup_address: pickupAddress,
+      pickup_phone: pickupPhone,
+    });
+    res.json({
+      success: true,
+      pickup: {
+        pickup_address: updated?.kyc_data?.pickup_address || pickupAddress,
+        pickup_phone: updated?.kyc_data?.pickup_phone || pickupPhone,
+      },
+    });
+  } catch {
+    res.status(500).json({ success: false, error: 'Could not save Pickup Information.' });
+  }
+});
+
+/**
  * POST /api/seller/kyc
  * Submits or updates KYC verification details for the authenticated seller
  */
@@ -187,6 +243,8 @@ sellerRouter.post('/kyc', async (req: Request, res: Response): Promise<void> => 
       photo_url,
       present_address,
       permanent_address,
+      pickup_address,
+      pickup_phone,
     } = req.body;
 
     if (!nid_front_url || !nid_back_url) {
@@ -204,6 +262,17 @@ sellerRouter.post('/kyc', async (req: Request, res: Response): Promise<void> => 
       return;
     }
 
+    const cleanPickupAddress = String(pickup_address || '').trim();
+    const cleanPickupPhone = normalizeMobileNumber(String(pickup_phone || '').trim());
+    if (!cleanPickupAddress || cleanPickupAddress.length > 300) {
+      res.status(400).json({ error: 'Pickup Address is required and must be 300 characters or fewer.' });
+      return;
+    }
+    if (!isValidBangladeshMobile(cleanPickupPhone)) {
+      res.status(400).json({ error: 'Enter a valid Bangladesh Pickup Phone Number.' });
+      return;
+    }
+
     const [normalizedNidFront, normalizedNidBack, normalizedTradeLicense, normalizedPhoto] = await Promise.all([
       resolveSubmittedKycFieldValue({ value: nid_front_url, sellerId, fieldType: 'nid_front' }),
       resolveSubmittedKycFieldValue({ value: nid_back_url, sellerId, fieldType: 'nid_back' }),
@@ -218,6 +287,8 @@ sellerRouter.post('/kyc', async (req: Request, res: Response): Promise<void> => 
       photo_url: normalizedPhoto || photo_url,
       present_address,
       permanent_address,
+      pickup_address: cleanPickupAddress,
+      pickup_phone: cleanPickupPhone,
       submitted_at: new Date().toISOString(),
     });
 

@@ -70,6 +70,8 @@ export interface KycData {
   photo_url?: string;
   present_address?: string;
   permanent_address?: string;
+  pickup_address?: string;
+  pickup_phone?: string;
   submitted_at?: string;
   updated_at?: string;
 }
