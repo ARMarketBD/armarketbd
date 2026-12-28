@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Truck } from 'lucide-react';
+import { Download, FileSpreadsheet, RefreshCw, Truck } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import {
   courierApi,
@@ -29,7 +29,7 @@ const cardClass = 'bg-card rounded-2xl border border-border p-5 space-y-4';
 const STATUS_LABELS: Record<string, string> = {
   pending: 'Waiting',
   processing: 'Sending',
-  submitted: 'Waiting for pickup',
+  submitted: 'Sent',
   picked: 'Picked up',
   in_transit: 'On the way',
   out_for_delivery: 'Out for delivery',
@@ -177,9 +177,21 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
             )
           )}
         </NativeSelect>
-        <Button variant="outline" size="sm" type="button" onClick={() => void load()} >
+        <Button variant="outline" size="sm" type="button" onClick={() => void load()}>
           <RefreshCw className="w-3.5 h-3.5" /> Refresh
         </Button>
+        {canEdit && (
+          <>
+            <Button variant="outline" size="sm" type="button" disabled={busy}
+              onClick={() => void run(() => courierApi.exportPickupInformation('xls'), 'Excel export downloaded.')}>
+              <FileSpreadsheet className="w-3.5 h-3.5" /> Export Excel
+            </Button>
+            <Button variant="outline" size="sm" type="button" disabled={busy}
+              onClick={() => void run(() => courierApi.exportPickupInformation('csv'), 'CSV export downloaded.')}>
+              <Download className="w-3.5 h-3.5" /> Export CSV
+            </Button>
+          </>
+        )}
       </div>
       {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
       <div className="overflow-x-auto border border-border rounded-xl">

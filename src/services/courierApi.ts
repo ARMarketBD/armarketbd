@@ -81,6 +81,22 @@ export const courierApi = {
 
   saveSellerPickup: (sellerId: string, details: PickupDetails) =>
     request<object>(`${admin}/sellers/${id(sellerId)}/pickup`, 'PUT', details),
+  exportPickupInformation: async (format: 'csv' | 'xls') => {
+    const response = await secureFetch(`${admin}/shipments/export?format=${format}`);
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'Could not export seller pickup information.');
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = format === 'xls' ? 'courier-pickup-information.xls' : 'courier-pickup-information.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
   getShipments: (filter: { status: string; search: string; page: number; pageSize: number }) =>
     request<{ shipments: CourierShipmentView[]; total: number }>(
       `${admin}/shipments?status=${id(filter.status)}&search=${id(filter.search)}&page=${filter.page}&page_size=${filter.pageSize}`
