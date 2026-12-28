@@ -72,14 +72,6 @@ export async function savePickupDetails(sellerId: string, input: Record<string, 
       throw new CourierSettingsError('Enter a valid Bangladesh mobile number, such as 01712345678.');
     }
     details.contact_phone = normalizeMobileNumber(details.contact_phone);
-    const place = await database
-      .prepare(
-        `SELECT 1 FROM thanas t JOIN districts d ON d.id = t.district_id
-       WHERE t.is_active = 1 AND LOWER(d.name) = LOWER(?) AND LOWER(t.name) = LOWER(?)`
-      )
-      .get(details.pickup_district, details.pickup_thana);
-    if (!place) throw new CourierSettingsError('Choose a district and thana from the list.');
-
     const existing = await getCourierMerchant(sellerId);
     const now = new Date().toISOString();
     if (!existing) {
