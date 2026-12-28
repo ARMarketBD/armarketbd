@@ -689,7 +689,7 @@ describe('courier API permissions', () => {
     });
     expect(response.status).toBe(200);
     const csv = await response.text();
-    expect(csv).toContain('\"Order ID\",\"Pickup Address\",\"Pickup Phone Number\");
+    expect(csv).toContain('"Order ID","Pickup Address","Pickup Phone Number"');
     expect(csv).toContain(sentOrderId);
     expect(csv).toContain('House 12, Road 5, Mirpur, Dhaka');
     expect(csv).toContain('01812345678');
