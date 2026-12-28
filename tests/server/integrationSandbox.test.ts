@@ -23,7 +23,6 @@ import { authRouter } from '../../routes/authRoutes';
 import { sellerRouter } from '../../routes/sellerRoutes';
 import { MIMSMS_SANDBOX_LOGIN, MimsmsSandbox } from '../sandbox/mimsmsSandbox';
 import {
-  PAPERFLY_SANDBOX_AREAS,
   PAPERFLY_SANDBOX_LOGIN,
   PAPERFLY_SANDBOX_MERCHANT,
   PaperflySandbox,
@@ -209,8 +208,6 @@ describe('Paperfly sandbox (issue #50)', () => {
       warehouse_contact_name: 'AR Market Warehouse',
       warehouse_phone: '01712345678',
       warehouse_address: 'Central warehouse Road 1',
-      warehouse_district: 'Dhaka',
-      warehouse_thana: 'Banani',
       api_base_url: paperfly.url,
       payout_mode: 'beftn',
       payout_account_name: 'AR Market',
@@ -244,12 +241,11 @@ describe('Paperfly sandbox (issue #50)', () => {
 
   beforeEach(async () => {
     await database.exec(
-      'DELETE FROM courier_shipment_events; DELETE FROM courier_shipments; DELETE FROM courier_merchants; DELETE FROM courier_settings; DELETE FROM courier_thana_map; DELETE FROM courier_areas;'
+      'DELETE FROM courier_shipment_events; DELETE FROM courier_shipments; DELETE FROM courier_merchants; DELETE FROM courier_settings;'
     );
     seller = await addUser('seller', { seller_status: 'approved', store_name: 'Sandbox Shop' });
     buyer = await addUser('buyer');
     expect((await settings()).status).toBe(200);
-    await asAdmin('POST', '/courier/thanas/import', { text: PAPERFLY_SANDBOX_AREAS.map((a) => `${a.district},${a.thana}`).join('\n') });
   });
 
   it('tells a good login from a refused one', async () => {
