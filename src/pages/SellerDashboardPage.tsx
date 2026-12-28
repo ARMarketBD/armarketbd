@@ -72,6 +72,7 @@ import { InvoiceView } from '../components/InvoiceView';
 import { SellerReviewsView } from '../components/seller/SellerReviewsView';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { SellerWarehouseView } from '../components/seller/SellerWarehouseView';
+import { PickupInformationView } from '../components/seller/PickupInformationView';
 import {
   SellerPaymentMethodsView,
   SellerPayoutMethod,
@@ -1385,6 +1386,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
   const [permanentAddress, setPermanentAddress] = useState<string>(
     user?.kyc_data?.permanent_address || user?.address || ''
   );
+  const [pickupAddress, setPickupAddress] = useState<string>(user?.kyc_data?.pickup_address || '');
+  const [pickupPhone, setPickupPhone] = useState<string>(user?.kyc_data?.pickup_phone || user?.phone || '');
   const [shopId, setShopId] = useState<string>(
     user?.shop_id ||
     (businessType.toLowerCase().includes('wholesal')
@@ -1494,6 +1497,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               setOwnPhoto(data.kycData.photo_url || '');
               setPresentAddress(data.kycData.present_address || '');
               setPermanentAddress(data.kycData.permanent_address || '');
+              setPickupAddress(data.kycData.pickup_address || '');
+              setPickupPhone(data.kycData.pickup_phone || data.phone || '');
             }
           }
         }
@@ -1552,6 +1557,10 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       onShowToast('Present Address and Permanent Address are required.');
       return;
     }
+    if (!pickupAddress.trim() || !pickupPhone.trim()) {
+      onShowToast('Pickup Address and Pickup Phone Number are required.');
+      return;
+    }
 
     setIsSubmittingKyc(true);
     try {
@@ -1566,6 +1575,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
           photo_url: ownPhoto,
           present_address: presentAddress,
           permanent_address: permanentAddress,
+          pickup_address: pickupAddress,
+          pickup_phone: pickupPhone,
         }),
       });
 
@@ -1668,6 +1679,13 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
       icon: MessageSquare,
       subItems: ['Buyer Chat', 'Customer Inquiries'],
       locked: !isApproved,
+    },
+    {
+      key: 'pickup_information',
+      label: 'Pickup Information',
+      icon: MapPin,
+      subItems: ['Pickup Address', 'Pickup Phone Number'],
+      locked: false,
     },
     {
       key: 'warehouse',
@@ -2689,6 +2707,34 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
                         onChange={(e) => setPermanentAddress(e.target.value)}
                         placeholder="House / Road / Thana / District"
                       />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4 pt-2">
+                  <h3 className="text-sm font-bold text-foreground border-b border-border pb-2 flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-primary" />
+                    <span>Pickup Information</span>
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    These details are stored in your seller profile and used only in the Admin's manual Excel/CSV courier export. They are not sent to any courier API.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="seller-dashboard-pickup-address" className="block text-xs font-bold text-foreground mb-1">
+                        Pickup Address <span className="text-destructive">*</span>
+                      </Label>
+                      <Textarea id="seller-dashboard-pickup-address" required rows={3} maxLength={300}
+                        value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)}
+                        placeholder="Enter the address where the courier should collect the parcel" />
+                    </div>
+                    <div>
+                      <Label htmlFor="seller-dashboard-pickup-phone" className="block text-xs font-bold text-foreground mb-1">
+                        Pickup Phone Number <span className="text-destructive">*</span>
+                      </Label>
+                      <Input id="seller-dashboard-pickup-phone" required type="tel" maxLength={20}
+                        value={pickupPhone} onChange={(e) => setPickupPhone(e.target.value)}
+                        placeholder="01XXXXXXXXX" />
                     </div>
                   </div>
                 </div>
@@ -5073,6 +5119,8 @@ export const SellerDashboardPage: React.FC<SellerDashboardPageProps> = ({
               )}
             </div>
           )}
+
+          {activeTab === 'pickup_information' && <PickupInformationView onShowToast={onShowToast} />}
 
           {activeTab === 'warehouse' && <SellerWarehouseView />}
 
