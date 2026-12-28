@@ -1,4 +1,4 @@
-import { NextFunction, Request, RequestHandler, Response, Router } from 'express';
+import { Request, RequestHandler, Response, Router } from 'express';
 import { db } from '../app/Repositories/db';
 import {
   CourierSettingsError,
@@ -73,6 +73,7 @@ adminCourierRouter.post(
 
 adminCourierRouter.get('/shipments/export', async (req: Request, res: Response): Promise<void> => {
   try {
+    res.setHeader('Cache-Control', 'private, no-store');
     const rows = await getSentShipmentPickupRows();
     const headers = ['Order ID', 'Pickup Address', 'Pickup Phone Number'];
     const format = String(req.query.format || 'csv').toLowerCase();
