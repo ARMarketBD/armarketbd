@@ -656,7 +656,7 @@ describe('courier API permissions', () => {
     expect(saved.status).toBe(200);
     expect(saved.body.pickup).toEqual({
       pickup_address: 'House 12, Road 5, Mirpur, Dhaka',
-      pickup_phone: '01812345678',
+      pickup_phone: '+8801812345678',
     });
     expect((await call('GET', '/api/seller/pickup-information', sellerA)).body.pickup).toEqual(saved.body.pickup);
 
