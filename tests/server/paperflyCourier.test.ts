@@ -7,13 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { initializeDatabase, parseOrderRow, database } from '../../database/drizzle';
 import { db } from '../../app/Repositories/db';
 import { getOrderAmountDue, splitCollectionAmount } from '../../app/Services/courier/collectionAmount';
-import {
-  getCourierMerchant,
-  processSellerRegistrations,
-  retrySellerRegistration,
-  savePickupDetails,
-  setSellerMerchantCode,
-} from '../../app/Services/courier/courierMerchantService';
+import { getCourierMerchant, savePickupDetails } from '../../app/Services/courier/courierMerchantService';
 import {
   getCourierConfig,
   getCourierSettingsMasked,
@@ -32,7 +26,6 @@ import {
   retryShipmentCancellation,
   syncActiveShipments,
 } from '../../app/Services/courier/courierShipmentService';
-import { importCourierAreas, listThanaMatches, saveThanaMatch } from '../../app/Services/courier/thanaMapService';
 import { parsePaperflyTime } from '../../app/Services/courier/paperflyClient';
 import { getIvrSettings } from '../../app/Services/ivrService';
 import { tokenService } from '../../app/Services/tokenService';
@@ -106,7 +99,7 @@ const PICKUP = {
   pickup_thana: '',
   product_nature: 'Clothes',
 };
-let thanas: string[] = [];
+const thanas = ['Mirpur', 'Dhanmondi', 'Gulshan'];
 let buyer: any;
 let sellerA: any;
 let sellerB: any;
@@ -136,10 +129,6 @@ const ready = async (id: string) => await db.updateOrderStatus(id, 'ready_for_sh
 const wait = (minutes: number) => vi.setSystemTime(Date.now() + minutes * MINUTE);
 const callsTo = (path: string) => paperfly.calls.filter((call) => call.path === path);
 const orderStatus = (id: string) => db.findOrderById(id)!.status;
-const register = async () => {
-  for (const seller of [sellerA, sellerB]) await savePickupDetails(seller.id, { ...PICKUP, pickup_thana: thanas[0] });
-  await processSellerRegistrations();
-};
 const central = async () => {}; // The central warehouse is configured in beforeEach; seller registration is not needed for shipments.
 const track = async (orderId: string, ...states: Array<Record<string, string>>) => {
   (await listOrderShipments(orderId)).forEach((shipment, index) => {
@@ -155,7 +144,6 @@ const PARTIAL = { ...DELIVERED, Partial: 'Partly delivered', PartialTime: '2026-
 
 beforeAll(async () => {
   await initializeDatabase();
-  thanas = (await listThanaMatches()).filter((row) => row.district === 'Dhaka').map((row) => row.thana);
   buyer = await addUser('buyer');
   sellerA = await addUser('seller', { seller_status: 'approved', store_name: 'Shop A' });
   sellerB = await addUser('seller', { seller_status: 'approved', store_name: 'Shop B' });
@@ -164,13 +152,12 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T00:00:00Z') });
   await database.exec(
-    'DELETE FROM courier_shipment_events; DELETE FROM courier_shipments; DELETE FROM courier_merchants; DELETE FROM courier_settings; DELETE FROM courier_thana_map; DELETE FROM courier_areas; DELETE FROM notification_jobs;'
+    'DELETE FROM courier_shipment_events; DELETE FROM courier_shipments; DELETE FROM courier_merchants; DELETE FROM courier_settings; DELETE FROM notification_jobs;'
   );
   Object.assign(paperfly, { orders: new Map(), cancelled: [], registrations: [], tracking: {}, fail: {}, calls: [] });
   vi.stubGlobal('fetch', fakePaperfly);
-  await importCourierAreas(`District,Thana\n${thanas.map((thana) => `Dhaka,${thana.toUpperCase()}`).join('\n')}`);
   await saveCourierSettings(
-    { ...SECRETS, merchant_code: 'M-MAIN', warehouse_contact_name: 'AR Warehouse', warehouse_phone: '01712345678', warehouse_address: 'Central warehouse Road 1', warehouse_district: 'Dhaka', warehouse_thana: thanas[0], payout_mode: 'beftn', payout_bank_name: 'Bank', payout_bank_branch: 'Branch', is_enabled: true },
+    { ...SECRETS, merchant_code: 'M-MAIN', warehouse_contact_name: 'AR Warehouse', warehouse_phone: '01712345678', warehouse_address: 'Central warehouse Road 1', payout_mode: 'beftn', payout_bank_name: 'Bank', payout_bank_branch: 'Branch', is_enabled: true },
     'test'
   );
 });
@@ -253,90 +240,6 @@ describe('settings and client', () => {
   it('reads Paperfly times as Bangladesh time', () => {
     expect(parsePaperflyTime('2019-12-04 04:21:25')).toBe('2019-12-03T22:21:25.000Z');
     expect(parsePaperflyTime('')).toBeNull();
-  });
-});
-
-describe('pickup details changed during registration', () => {
-  it('sends the new address with later orders', async () => {
-    await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0] });
-    fakePaperfly.mockImplementationOnce(async () => {
-      await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], pickup_address: 'New road 9' });
-      return ok({ merchantCode: 'M-1-1' });
-    });
-    await processSellerRegistrations();
-    expect(await getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', pickup_address: 'New road 9', pickup_changed: 1 });
-  });
-});
-
-describe('thana matching', () => {
-  it('matches names automatically, lists the rest, and accepts a manual match', async () => {
-    const result = await importCourierAreas(`Dhaka, ${thanas[0].toLowerCase()} \nDhaka,Other Name`);
-    expect(result.imported).toBe(2);
-    const open = (await listThanaMatches()).find((row) => row.thana === thanas[1] && row.district === 'Dhaka')!;
-    expect(open.courier_thana).toBeNull();
-    await expect(async () => await saveThanaMatch(open.thana_id, 'Dhaka', 'Not in list')).rejects.toThrow();
-    await saveThanaMatch(open.thana_id, 'Dhaka', 'Other Name');
-    expect((await listThanaMatches()).find((row) => row.thana_id === open.thana_id)!.courier_thana).toBe('Other Name');
-  });
-
-  it('stops an order with an unmatched thana before any request, and sends it once matched', async () => {
-    await register();
-    await database.prepare("DELETE FROM courier_thana_map WHERE courier_thana = ?").run(thanas[1].toUpperCase());
-    const id = await addOrder();
-    await ready(id);
-    await processPendingShipments();
-    expect((await listOrderShipments(id))[0]).toMatchObject({ status: 'failed', error_code: 'customer_thana_unmatched' });
-    expect(callsTo('/NewOrderUpload')).toHaveLength(0);
-  });
-});
-
-describe('seller registration', () => {
-  it.each([
-    ['contact_phone', '123'],
-    ['pickup_address', ''],
-    ['pickup_thana', 'Nowhere'],
-  ])('refuses a wrong %s with a clear message', async (field, value) => {
-    await expect(async () => await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], [field]: value })).rejects.toThrow();
-    expect(await getCourierMerchant(sellerA.id)).toBeUndefined();
-  });
-
-  it('registers each approved seller once and saves the code', async () => {
-    const waiting = await addUser('seller', { seller_status: 'pending' });
-    await savePickupDetails(waiting.id, { ...PICKUP, pickup_thana: thanas[0] });
-    await register();
-    await register();
-    expect(paperfly.registrations).toHaveLength(2);
-    expect(paperfly.registrations[0]).toMatchObject({ thana: thanas[0].toUpperCase(), contact_number: '01712345678', payment_mode: 'beftn' });
-    expect(await getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', merchant_code: expect.stringMatching(/^M-1-/) });
-    expect((await getCourierMerchant(waiting.id))!.status).toBe('pending');
-  });
-
-  it('asks an admin for the code when Paperfly does not return one', async () => {
-    paperfly.fail['/MerchantRegistration'] = ok({ message: 'succefully registered' });
-    await register();
-    expect((await getCourierMerchant(sellerA.id))!.status).toBe('needs_code');
-    await setSellerMerchantCode(sellerA.id, 'M-1-77');
-    expect(await getCourierMerchant(sellerA.id)).toMatchObject({ status: 'registered', merchant_code: 'M-1-77' });
-    await expect(async () => await setSellerMerchantCode(sellerB.id, 'M-1-77')).rejects.toThrow(/already/);
-  });
-
-  it('retries a connection failure, but never repeats a request that may have worked', async () => {
-    paperfly.fail['/MerchantRegistration'] = connectionError('ECONNREFUSED');
-    await register();
-    expect(await getCourierMerchant(sellerA.id)).toMatchObject({ status: 'pending', attempts: 1 });
-    paperfly.fail['/MerchantRegistration'] = 'lost-answer';
-    wait(2);
-    await processSellerRegistrations();
-    expect((await getCourierMerchant(sellerA.id))!.status).toBe('failed');
-    const calls = callsTo('/MerchantRegistration').length;
-    wait(600);
-    await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[0], contact_name: 'New' });
-    await processSellerRegistrations();
-    expect(callsTo('/MerchantRegistration')).toHaveLength(calls);
-    paperfly.fail = {};
-    await retrySellerRegistration(sellerA.id);
-    await processSellerRegistrations();
-    expect((await getCourierMerchant(sellerA.id))!.status).toBe('registered');
   });
 });
 
@@ -442,51 +345,24 @@ describe('sending shipments', () => {
     expect(callsTo('/MerchantRegistration')).toHaveLength(0);
   });
 
-  it.each([
-    ['with its error code', 'seller_not_registered', 0],
-    ['with only its message, after earlier attempts', null, 5],
-  ])('automatically recovers a legacy seller-registration failure %s', async (_name, code, attempts) => {
-    const id = await addOrder();
+  it('submits without any local customer or warehouse district/thana mapping', async () => {
+    await saveCourierSettings({ warehouse_district: '', warehouse_thana: '' }, 'test');
+    const id = await addOrder({ buyer_address: 'House 12, Road 5, Mirpur-10' });
     await ready(id);
-    await createOrderShipments(id);
-    const [shipment] = await listOrderShipments(id);
-    await database
-      .prepare(
-        `UPDATE courier_shipments SET status = 'failed', error_code = ?, last_error = ?, attempts = ?,
-         merchant_code = 'OLD-SELLER', pickup_type = 'seller', needs_check = 1 WHERE id = ?`
-      )
-      .run(code, 'The seller is not registered with Paperfly yet.', attempts, shipment.id);
-
     await processPendingShipments();
-
-    expect((await listOrderShipments(id))[0]).toMatchObject({
-      status: 'submitted',
-      merchant_code: 'M-MAIN',
-      pickup_type: 'warehouse',
-      attempts: 1,
-      error_code: null,
-      last_error: null,
+    expect((await listOrderShipments(id))[0].status).toBe('submitted');
+    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({
+      customerDistrict: 'Dhaka',
+      customerThana: 'Dhanmondi',
+      custaddress: 'House 12, Road 5, Mirpur-10, Dhanmondi, Dhaka, Bangladesh',
+      pickMerchantName: '',
+      pickMerchantAddress: '',
+      pickMerchantThana: '',
+      pickMerchantDistrict: '',
+      pickupMerchantPhone: '',
     });
-    expect(callsTo('/NewOrderUpload')).toHaveLength(1);
-    expect(callsTo('/NewOrderUpload')[0].body).toMatchObject({ merchantCode: 'M-MAIN', pickMerchantAddress: '' });
-    expect(callsTo('/MerchantRegistration')).toHaveLength(0);
   });
 
-  it('does not send a legacy failure by itself when its order was finished or cancelled another way', async () => {
-    const ids = [await addOrder(), await addOrder(), await addOrder()];
-    for (const id of ids) await ready(id);
-    const fail = "UPDATE courier_shipments SET status = 'failed', error_code = 'seller_not_registered', cancel_state = ? WHERE order_id = ?";
-    await database.prepare(fail).run(null, ids[0]);
-    await database.prepare(fail).run(null, ids[1]);
-    await database.prepare(fail).run('failed', ids[2]);
-    await db.updateOrderStatus(ids[0], 'delivered');
-    await db.updateOrderStatus(ids[1], 'shipped');
-
-    await processPendingShipments();
-
-    expect(callsTo('/NewOrderUpload')).toHaveLength(0);
-    for (const id of ids) expect((await listOrderShipments(id))[0].status).toBe('failed');
-  });
 
   it('retries a connection failure later, up to the limit', async () => {
     await central();
@@ -786,7 +662,7 @@ describe('courier API permissions', () => {
 
   it('does not let an admin mark an order delivered before the review', async () => {
     const admin = await addUser('admin', { admin_type: 'super_admin' });
-    await register();
+    await central();
     const id = await addOrder();
     await ready(id);
     await processPendingShipments();

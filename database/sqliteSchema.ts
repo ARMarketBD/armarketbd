@@ -1002,25 +1002,6 @@ export function initializeSqliteSchema(sqlite: DatabaseSync): void {
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_events_dedup ON courier_shipment_events(shipment_id, event_type, occurred_at);
 
-    CREATE TABLE IF NOT EXISTS courier_areas (
-      provider TEXT NOT NULL,
-      district TEXT NOT NULL,
-      thana TEXT NOT NULL,
-      PRIMARY KEY (provider, district, thana)
-    );
-
-    CREATE TABLE IF NOT EXISTS courier_thana_map (
-      id TEXT PRIMARY KEY,
-      provider TEXT NOT NULL DEFAULT 'paperfly',
-      thana_id TEXT NOT NULL REFERENCES thanas(id) ON DELETE CASCADE,
-      courier_district TEXT NOT NULL,
-      courier_thana TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_courier_thana_map_thana ON courier_thana_map(provider, thana_id);
-
     CREATE TABLE IF NOT EXISTS chat_settings (
       id TEXT PRIMARY KEY,
       assistant_name TEXT NOT NULL DEFAULT 'Sobai AI',
@@ -1770,6 +1751,7 @@ export function initializeSqliteSchema(sqlite: DatabaseSync): void {
     }
   }
 
+  sqlite.exec('DROP TABLE IF EXISTS courier_thana_map; DROP TABLE IF EXISTS courier_areas;');
   addMissingCourierColumns(sqlite);
   initializeHomepageBanners(sqlite);
   initializeSellerDeductions(sqlite);

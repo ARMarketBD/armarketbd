@@ -266,13 +266,6 @@ CREATE TABLE "coupons" (
 	CONSTRAINT "coupons_code_unique" UNIQUE("code")
 );
 --> statement-breakpoint
-CREATE TABLE "courier_areas" (
-	"provider" text COLLATE "C" NOT NULL,
-	"district" text COLLATE "C" NOT NULL,
-	"thana" text COLLATE "C" NOT NULL,
-	CONSTRAINT "courier_areas_provider_district_thana_pk" PRIMARY KEY("provider","district","thana")
-);
---> statement-breakpoint
 CREATE TABLE "courier_merchants" (
 	"id" text COLLATE "C" PRIMARY KEY NOT NULL,
 	"provider" text COLLATE "C" DEFAULT 'paperfly' NOT NULL,
@@ -361,16 +354,6 @@ CREATE TABLE "courier_shipments" (
 	"last_synced_at" text COLLATE "C",
 	"delivered_at" text COLLATE "C",
 	"cancelled_at" text COLLATE "C",
-	"created_at" text COLLATE "C" NOT NULL,
-	"updated_at" text COLLATE "C" NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "courier_thana_map" (
-	"id" text COLLATE "C" PRIMARY KEY NOT NULL,
-	"provider" text COLLATE "C" DEFAULT 'paperfly' NOT NULL,
-	"thana_id" text COLLATE "C" NOT NULL,
-	"courier_district" text COLLATE "C" NOT NULL,
-	"courier_thana" text COLLATE "C" NOT NULL,
 	"created_at" text COLLATE "C" NOT NULL,
 	"updated_at" text COLLATE "C" NOT NULL
 );
@@ -1331,7 +1314,6 @@ ALTER TABLE "blogs" ADD CONSTRAINT "blogs_category_id_blog_categories_id_fk" FOR
 ALTER TABLE "call_events" ADD CONSTRAINT "call_events_call_id_call_logs_id_fk" FOREIGN KEY ("call_id") REFERENCES "public"."call_logs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "chat_messages" ADD CONSTRAINT "chat_messages_session_id_chat_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."chat_sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "courier_shipment_events" ADD CONSTRAINT "courier_shipment_events_shipment_id_courier_shipments_id_fk" FOREIGN KEY ("shipment_id") REFERENCES "public"."courier_shipments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "courier_thana_map" ADD CONSTRAINT "courier_thana_map_thana_id_thanas_id_fk" FOREIGN KEY ("thana_id") REFERENCES "public"."thanas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "districts" ADD CONSTRAINT "districts_country_id_countries_id_fk" FOREIGN KEY ("country_id") REFERENCES "public"."countries"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "thanas" ADD CONSTRAINT "thanas_district_id_districts_id_fk" FOREIGN KEY ("district_id") REFERENCES "public"."districts"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "idx_analytics_events_type_created" ON "analytics_events" USING btree ("event_type","created_at","product_id");--> statement-breakpoint
@@ -1355,7 +1337,6 @@ CREATE UNIQUE INDEX "idx_courier_shipments_active" ON "courier_shipments" USING 
 CREATE INDEX "idx_courier_shipments_poll" ON "courier_shipments" USING btree ("status","next_run_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "idx_courier_shipments_ref" ON "courier_shipments" USING btree ("provider","merchant_order_ref");--> statement-breakpoint
 CREATE INDEX "idx_courier_shipments_tracking" ON "courier_shipments" USING btree ("tracking_number");--> statement-breakpoint
-CREATE UNIQUE INDEX "idx_courier_thana_map_thana" ON "courier_thana_map" USING btree ("provider","thana_id");--> statement-breakpoint
 CREATE INDEX "idx_districts_country_id" ON "districts" USING btree ("country_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "idx_districts_country_name_ci" ON "districts" USING btree ("country_id",LOWER("name"));--> statement-breakpoint
 CREATE INDEX "idx_employee_audit_created" ON "employee_audit_logs" USING btree ("created_at");--> statement-breakpoint

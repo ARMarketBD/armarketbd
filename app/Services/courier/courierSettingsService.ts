@@ -54,7 +54,7 @@ async function getRow(): Promise<any> {
 export interface CourierConfig {
   enabled: boolean;
   merchantCode: string;
-  warehouse: { name: string; phone: string; address: string; district: string; thana: string };
+  warehouse: { name: string; phone: string; address: string };
   payout: { mode: string; accountName: string; accountNumber: string; bankName: string; bankBranch: string; routingNumber: string };
 }
 

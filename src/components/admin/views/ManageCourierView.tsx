@@ -3,21 +3,15 @@ import { RefreshCw, Truck } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import {
   courierApi,
-  CourierSeller,
   CourierSettingsView,
   CourierShipmentView,
-  CourierThana,
-  PickupDetails,
 } from '../../../services/courierApi';
 import { hasModuleActionPermission } from '../../../utils/rbacCatalog';
-import { EMPTY_PICKUP, PickupDetailsForm } from '../../PickupDetailsForm';
 import PaginationControl from '../../PaginationControl';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
-import { Checkbox } from '../../ui/checkbox';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { NativeSelect, NativeSelectOption } from '../../ui/native-select';
-import { Textarea } from '../../ui/textarea';
 
 interface ViewProps {
   canEdit: boolean;
@@ -26,7 +20,6 @@ interface ViewProps {
 
 const TABS = [
   { key: 'shipments', label: 'Shipments' },
-  { key: 'thanas', label: 'Thana matching' },
   { key: 'settings', label: 'Settings' },
 ] as const;
 type TabKey = (typeof TABS)[number]['key'];
@@ -46,8 +39,6 @@ const STATUS_LABELS: Record<string, string> = {
   returned: 'Returned',
   cancelled: 'Cancelled',
   failed: 'Failed',
-  registered: 'Registered',
-  needs_code: 'Needs code',
 };
 
 function Status({ value }: { value: string }) {
@@ -295,270 +286,6 @@ const ShipmentsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
   );
 };
 
-const SellersTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
-  const [status, setStatus] = useState('');
-  const [data, setData] = useState<Awaited<ReturnType<typeof courierApi.getSellers>> | null>(null);
-  const [editing, setEditing] = useState<{ sellerId: string; name: string; details: PickupDetails } | null>(null);
-  const [error, setError] = useState('');
-  const { busy, run } = useAction(onShowToast);
-
-  const load = useCallback(async () => {
-    try {
-      setData(await courierApi.getSellers(status));
-      setError('');
-    } catch (err: any) {
-      setError(err.message);
-    }
-  }, [status]);
-  useEffect(() => void load(), [load]);
-
-  const act = async (action: () => Promise<unknown>, success: string) => {
-    if (await run(action, success)) await load();
-  };
-  const edit = (seller: CourierSeller) =>
-    setEditing({
-      sellerId: seller.seller_id,
-      name: seller.seller_name,
-      details: Object.fromEntries(
-        (Object.keys(EMPTY_PICKUP) as Array<keyof PickupDetails>).map((field) => [field, seller[field] || ''])
-      ) as unknown as PickupDetails,
-    });
-
-  if (editing) {
-    return (
-      <div className={cardClass}>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-bold text-foreground">Pickup details: {editing.name}</h2>
-          <Button variant="outline" size="sm" type="button" onClick={() => setEditing(null)} >
-            Back
-          </Button>
-        </div>
-        <PickupDetailsForm
-          initial={editing.details}
-          onSave={async (details) => {
-            await courierApi.saveSellerPickup(editing.sellerId, details);
-            onShowToast('Pickup details saved.');
-            setEditing(null);
-            await load();
-          }}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className={cardClass}>
-      <NativeSelect aria-label="Registration status" value={status} onChange={(e) => setStatus(e.target.value)} className="w-full sm:max-w-52">
-        <NativeSelectOption value="">All sellers</NativeSelectOption>
-        {['pending', 'registered', 'needs_code', 'failed'].map((value) => (
-          <NativeSelectOption key={value} value={value}>
-            {STATUS_LABELS[value]}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-      {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
-      <div className="overflow-x-auto border border-border rounded-xl">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {['Seller', 'Pickup', 'Merchant code', 'Status', 'Action'].map((title) => (
-                <TableHead key={title}>
-                  {title}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data?.merchants.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center text-muted-foreground whitespace-normal">
-                  No sellers found.
-                </TableCell>
-              </TableRow>
-            )}
-            {data?.merchants.map((seller) => (
-              <TableRow key={seller.seller_id} className="align-top">
-                <TableCell className="font-bold text-foreground whitespace-normal">{seller.seller_name}</TableCell>
-                <TableCell className="text-muted-foreground whitespace-normal">
-                  {seller.pickup_address}, {seller.pickup_thana}, {seller.pickup_district}
-                </TableCell>
-                <TableCell className="font-mono whitespace-normal">{seller.merchant_code || '—'}</TableCell>
-                <TableCell className="max-w-64 whitespace-normal">
-                  <Status value={seller.status} />
-                  {seller.status === 'pending' && seller.seller_status !== 'approved' && (
-                    <div className="text-muted-foreground">Waiting for seller approval</div>
-                  )}
-                  {seller.last_error && <div className="text-destructive">{seller.last_error}</div>}
-                </TableCell>
-                <TableCell className="whitespace-normal">
-                  {canEdit && (
-                    <div className="flex flex-col items-start gap-2">
-                      <Button variant="outline" size="sm" type="button" onClick={() => edit(seller)} >
-                        Edit pickup
-                      </Button>
-                      {seller.status === 'failed' && (
-                        <Button variant="outline" size="sm"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void act(() => courierApi.retrySeller(seller.seller_id), 'The registration will be tried again.')}
-                          
-                        >
-                          Register again
-                        </Button>
-                      )}
-                      {(seller.status === 'failed' || seller.status === 'needs_code') && (
-                        <InlineValue
-                          label="Merchant code"
-                          busy={busy}
-                          onSave={(value) => void act(() => courierApi.setSellerCode(seller.seller_id, value), 'Merchant code saved.')}
-                        />
-                      )}
-                    </div>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      {!status && data && data.missing_details.length > 0 && (
-        <div className="p-4 rounded-xl bg-warning/8 border border-warning/30 text-xs text-warning space-y-2">
-          <p className="font-bold">Approved sellers without pickup details ({data.missing_details.length}):</p>
-          <ul className="flex flex-wrap gap-2">
-            {data.missing_details.map((seller) => (
-              <li key={seller.seller_id}>
-                <Button variant="outline" size="sm"
-                  type="button"
-                  disabled={!canEdit}
-                  onClick={() => setEditing({ sellerId: seller.seller_id, name: seller.seller_name, details: EMPTY_PICKUP })}
-                  
-                >
-                  {seller.seller_name}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-};
-
-const ThanasTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
-  const [thanas, setThanas] = useState<CourierThana[]>([]);
-  const [areas, setAreas] = useState<Array<{ district: string; thana: string }>>([]);
-  const [text, setText] = useState('');
-  const [showAll, setShowAll] = useState(false);
-  const [search, setSearch] = useState('');
-  const { busy, run } = useAction(onShowToast);
-
-  const load = async () => {
-    const data = await courierApi.getThanas();
-    setThanas(data.thanas);
-    setAreas(data.areas);
-  };
-  useEffect(() => {
-    void run(load);
-    // Load once when the tab opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const unmatched = thanas.filter((row) => !row.courier_thana).length;
-  const visible = thanas
-    .filter((row) => showAll || !row.courier_thana)
-    .filter((row) => `${row.district} ${row.thana}`.toLowerCase().includes(search.trim().toLowerCase()))
-    .slice(0, 100);
-
-  return (
-    <div className="space-y-5">
-      {canEdit && (
-        <form
-          className={cardClass}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              const { result } = await courierApi.importThanas(text);
-              setText('');
-              await load();
-              onShowToast(`Imported ${result.imported} thanas. ${result.unmatched} of ours still need a match.`);
-            });
-          }}
-        >
-          <div>
-            <h2 className="text-sm font-bold text-foreground">Import Paperfly&apos;s thana list</h2>
-            <p className="text-xs text-muted-foreground mt-1">
-              Paste one &quot;District, Thana&quot; pair on each line. This replaces the earlier list and keeps matches that are still valid.
-            </p>
-          </div>
-          <Textarea
-            aria-label="Paperfly thana list"
-            rows={5}
-            required
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={'Dhaka, Dhanmondi\nDhaka, Adabor'}
-            className="font-mono"
-          />
-          <Button type="submit" disabled={busy} >
-            {busy ? 'Working...' : 'Import and match'}
-          </Button>
-        </form>
-      )}
-      <div className={cardClass}>
-        <p className="text-xs font-semibold text-foreground">
-          {areas.length === 0
-            ? 'Import the list first. Orders cannot be sent until thanas are matched.'
-            : `${thanas.length - unmatched} of ${thanas.length} thanas are matched.`}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Input aria-label="Search thanas" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search"  />
-          <label className="inline-flex items-center gap-2 text-xs text-foreground">
-            <Checkbox checked={showAll} onCheckedChange={(checked) => setShowAll(checked === true)} />
-            Show matched thanas too
-          </label>
-        </div>
-        <ul className="divide-y divide-border">
-          {visible.map((row) => {
-            const inDistrict = areas.filter((area) => area.district === (row.courier_district || row.district));
-            const options = inDistrict.length > 0 ? inDistrict : areas;
-            const value = row.courier_thana ? JSON.stringify({ district: row.courier_district, thana: row.courier_thana }) : '';
-            return (
-              <li key={row.thana_id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="font-semibold text-foreground">
-                  {row.thana}, {row.district}
-                </span>
-                <NativeSelect
-                  aria-label={`Paperfly name for ${row.thana}, ${row.district}`}
-                  value={value}
-                  disabled={!canEdit || busy || areas.length === 0}
-                  onChange={(e) => {
-                    const area = JSON.parse(e.target.value);
-                    void run(async () => {
-                      await courierApi.matchThana(row.thana_id, area);
-                      await load();
-                    }, 'Match saved.');
-                  }}
-                  className="w-full sm:max-w-64"
-                >
-                  <NativeSelectOption value="" disabled>
-                    No match
-                  </NativeSelectOption>
-                  {options.map((area) => (
-                    <NativeSelectOption key={`${area.district}|${area.thana}`} value={JSON.stringify({ district: area.district, thana: area.thana })}>
-                      {area.thana}, {area.district}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </li>
-            );
-          })}
-        </ul>
-        {visible.length === 100 && <p className="text-xs text-muted-foreground">Showing the first 100. Search to find others.</p>}
-      </div>
-    </div>
-  );
-};
-
 const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
   const [settings, setSettings] = useState<CourierSettingsView | null>(null);
   const [changes, setChanges] = useState<Record<string, string>>({});
@@ -703,14 +430,12 @@ const SettingsTab: React.FC<ViewProps> = ({ canEdit, onShowToast }) => {
           <div className={cardClass}>
             <div>
               <h2 className="text-sm font-bold text-foreground">Central warehouse pickup for all orders</h2>
-              <p className="text-xs text-muted-foreground mt-1">Every Paperfly parcel is collected from this single address. It must match the warehouse registered in your Paperfly Merchant Panel.</p>
+              <p className="text-xs text-muted-foreground mt-1">Paperfly collects every parcel from the Registered Main Merchant Premises. Keep this address as the AR Market BD admin record; Paperfly pickup request fields are sent blank.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {field('warehouse_contact_name', 'Contact name')}
               {field('warehouse_phone', 'Phone number', '01712345678')}
               {field('warehouse_address', 'Central warehouse address')}
-              {field('warehouse_district', 'District', 'Dhaka')}
-              {field('warehouse_thana', 'Thana')}
             </div>
           </div>
           {canEdit && (
@@ -734,7 +459,7 @@ export const ManageCourierView: React.FC<{ onShowToast: (message: string) => voi
     localStorage.removeItem('armarket_courier_settings_v1');
   }, []);
 
-  const Tab = { shipments: ShipmentsTab, thanas: ThanasTab, settings: SettingsTab }[tab];
+  const Tab = { shipments: ShipmentsTab, settings: SettingsTab }[tab];
   return (
     <div className="space-y-5 pb-16">
       <div>

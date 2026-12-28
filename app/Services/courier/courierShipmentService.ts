@@ -177,7 +177,7 @@ async function buildSubmission(shipment: CourierShipment, order: Order) {
   return {
     merchantCode,
     orderRef: shipment.merchant_order_ref,
-    pickup,
+    pickup: null,
     customer,
     productSize: shipment.product_size,
     productBrief: items.map((item) => `${item.title} x${item.quantity}`).join(', ').slice(0, 200),

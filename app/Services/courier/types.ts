@@ -30,13 +30,6 @@ export interface CourierAddress {
   thana: string;
 }
 
-export interface CourierMerchantInput {
-  merchantName: string;
-  productNature: string;
-  pickup: CourierAddress;
-  payout: { mode: string; accountName: string; accountNumber: string; bankName: string; bankBranch: string; routingNumber: string };
-}
-
 export interface CourierOrderInput {
   merchantCode: string;
   orderRef: string;
@@ -70,7 +63,6 @@ export interface CourierEvent {
 
 export interface CourierClient {
   /** The code is null when the courier accepts the merchant but does not return a code. */
-  registerMerchant(input: CourierMerchantInput): Promise<{ merchantCode: string | null }>;
   submitOrder(input: CourierOrderInput): Promise<{ trackingNumber: string }>;
   /** Returns null when the courier does not know the order. */
   trackOrder(orderRef: string, merchantCode: string): Promise<CourierEvent[] | null>;
