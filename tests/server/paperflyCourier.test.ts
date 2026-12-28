@@ -299,7 +299,7 @@ describe('sending shipments', () => {
 
   it('uses the registered main-merchant pickup premises, never seller pickup details', async () => {
     await central();
-    await savePickupDetails(sellerA.id, { ...PICKUP, pickup_thana: thanas[2], pickup_address: 'Seller address must not be sent' });
+    await db.updateUserKycPaths(sellerA.id, { pickup_address: 'Seller address must not be sent', pickup_phone: '01712345678' });
     const id = await addOrder();
     await ready(id);
     await processPendingShipments();
