@@ -1,14 +1,9 @@
-import { filterAsync, mapAsync } from '../../Support/asyncCollections';
 import crypto from 'crypto';
 import { database } from '../../../database/drizzle';
 import { db } from '../../Repositories/db';
 import { isValidBangladeshMobile, normalizeMobileNumber } from '../smsService';
-import { COURIER_PROVIDER, CourierSettingsError, getCourierClient, getCourierConfig } from './courierSettingsService';
-import { findCourierArea } from './thanaMapService';
-import { CourierError } from './types';
+import { COURIER_PROVIDER, CourierSettingsError } from './courierSettingsService';
 
-const MAX_ATTEMPTS = 5;
-const PICKUP_FIELDS = ['contact_name', 'contact_phone', 'pickup_address', 'pickup_district', 'pickup_thana'] as const;
 export const RETRY_DELAYS_MS = [1, 5, 15, 60, 240].map((minutes) => minutes * 60_000);
 
 /**
@@ -96,28 +91,13 @@ export async function savePickupDetails(sellerId: string, input: Record<string, 
         )
         .run(crypto.randomUUID(), COURIER_PROVIDER, sellerId, ...Object.values(details), now, now, now);
     } else {
-      const isRegistered = existing.status === 'registered' || existing.status === 'needs_code';
-      const pickupChanged = PICKUP_FIELDS.some((field) => existing[field] !== details[field]);
-      // Paperfly keeps the address from registration, so later orders must carry the new one.
       await database
         .prepare(
           `UPDATE courier_merchants
-         SET contact_name = ?, contact_phone = ?, pickup_address = ?, pickup_district = ?, pickup_thana = ?, product_nature = ?,
-             pickup_changed = ?, status = ?, attempts = ?, next_run_at = ?, last_error = ?, updated_at = ?
-         WHERE id = ?`
+           SET contact_name = ?, contact_phone = ?, pickup_address = ?, pickup_district = ?, pickup_thana = ?, product_nature = ?, updated_at = ?
+           WHERE id = ?`
         )
-        .run(
-          ...Object.values(details),
-          isRegistered && pickupChanged ? 1 : existing.pickup_changed,
-          // A registration that may already exist at Paperfly needs an admin, not another automatic attempt.
-          isRegistered || existing.registered_at ? existing.status : 'pending',
-          isRegistered ? existing.attempts : 0,
-          isRegistered ? existing.next_run_at : now,
-          isRegistered || existing.registered_at ? existing.last_error : null,
-          now,
-          existing.id
-        );
-      await releaseShipments(sellerId);
+        .run(...Object.values(details), now, existing.id);
     }
     return await getPickupDetails(sellerId);
   });
