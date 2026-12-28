@@ -689,12 +689,12 @@ describe('courier API permissions', () => {
     });
     expect(response.status).toBe(200);
     const csv = await response.text();
-    expect(csv).toContain('Order ID,Pickup Address,Pickup Phone Number');
+    expect(csv).toContain('\"Order ID\",\"Pickup Address\",\"Pickup Phone Number\");
     expect(csv).toContain(sentOrderId);
     expect(csv).toContain('House 12, Road 5, Mirpur, Dhaka');
     expect(csv).toContain('01812345678');
     expect(csv).not.toContain(pendingOrderId);
-    expect(csv.trim().split(/\\r?\\n/)).toHaveLength(2);
+    expect(csv.trim().split(/\r?\n/)).toHaveLength(2);
 
     const excel = await realFetch(`${base}/api/admin/courier/shipments/export?format=xls`, {
       headers: { Authorization: `Bearer ${token(admin)}` },
@@ -705,6 +705,7 @@ describe('courier API permissions', () => {
     expect(workbook).toContain('Pickup Address');
     expect(workbook).toContain('Pickup Phone Number');
     expect(workbook).not.toContain(pendingOrderId);
+    expect((workbook.match(/<Cell>/g) || []).length).toBe(6);
   });
 
   it('does not let an admin mark an order delivered before the review', async () => {
