@@ -8,6 +8,7 @@ import {
   testCourierConnection,
 } from '../app/Services/courier/courierSettingsService';
 import { EncryptionKeyError } from '../app/Services/cryptoService';
+import { getSentShipmentPickupRows } from '../app/Services/sellerPickupExportService';
 import {
   getPickupDetails,
   savePickupDetails,
@@ -73,6 +74,40 @@ adminCourierRouter.post(
   '/settings/test',
   respond(async () => ({ result: await testCourierConnection(), settings: await getCourierSettingsMasked() }))
 );
+
+adminCourierRouter.get('/shipments/export', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const rows = await getSentShipmentPickupRows();
+    const headers = ['Order ID', 'Pickup Address', 'Pickup Phone Number'];
+    const format = String(req.query.format || 'csv').toLowerCase();
+    const safeCell = (value: unknown) => {
+      const text = String(value ?? '');
+      return /^[=+@-]/.test(text) ? `'${text}` : text;
+    };
+    if (format === 'xls') {
+      const xmlEscape = (value: unknown) => safeCell(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+      const rowXml = (values: unknown[]) => `<Row>${values.map((value) => `<Cell><Data ss:Type="String">${xmlEscape(value)}</Data></Cell>`).join('')}</Row>`;
+      const xml = `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Pickup Information"><Table>${rowXml(headers)}${rows.map((row) => rowXml([row.order_id, row.pickup_address, row.pickup_phone])).join('')}</Table></Worksheet></Workbook>`;
+      res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="courier-pickup-information.xls"');
+      res.send(xml);
+      return;
+    }
+    if (format !== 'csv') {
+      res.status(400).json({ success: false, error: 'Unsupported export format.' });
+      return;
+    }
+    const csvCell = (value: unknown) => `"${safeCell(value).replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + [headers, ...rows.map((row) => [row.order_id, row.pickup_address, row.pickup_phone])]
+      .map((values) => values.map(csvCell).join(',')).join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="courier-pickup-information.csv"');
+    res.send(csv);
+  } catch (error: any) {
+    console.error('Courier pickup export failed:', error?.name);
+    res.status(500).json({ success: false, error: 'Could not export seller pickup information.' });
+  }
+});
 
 adminCourierRouter.get(
   '/shipments',
