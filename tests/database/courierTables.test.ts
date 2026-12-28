@@ -6,7 +6,6 @@ import {
   courierSettingsTable,
   courierShipmentEventsTable,
   courierShipmentsTable,
-  courierThanaMapTable,
 } from '../../app/Models/schema';
 
 const TABLES = [
@@ -14,7 +13,6 @@ const TABLES = [
   courierMerchantsTable,
   courierShipmentsTable,
   courierShipmentEventsTable,
-  courierThanaMapTable,
 ];
 const NOW = '2026-12-25T00:00:00.000Z';
 
@@ -38,14 +36,6 @@ const addMerchant = async (id: string, sellerId: string) =>
   await database
     .prepare('INSERT INTO courier_merchants (id, seller_id, created_at, updated_at) VALUES (?, ?, ?, ?)')
     .run(id, sellerId, NOW, NOW);
-
-const addThanaMap = async (id: string, thanaId: string) =>
-  await database
-    .prepare(
-      `INSERT INTO courier_thana_map (id, thana_id, courier_district, courier_thana, created_at, updated_at)
-       VALUES (?, ?, 'Dhaka', 'Dhanmondi', ?, ?)`
-    )
-    .run(id, thanaId, NOW, NOW);
 
 const count = async (table: string) => Number((await database.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as any).n);
 
@@ -112,7 +102,7 @@ describe('courier tables', () => {
     await expect(async () => await addShipment('s2', 'o2', 'seller1', 'REF-1')).rejects.toThrow(/UNIQUE/);
   });
 
-  it('registers each seller once per courier', async () => {
+  it('stores one pickup-details row per seller and courier', async () => {
     await addMerchant('m1', 'seller1');
     await expect(async () => await addMerchant('m2', 'seller1')).rejects.toThrow(/UNIQUE/);
   });
@@ -126,18 +116,10 @@ describe('courier tables', () => {
     expect(await count('courier_shipment_events')).toBe(0);
   });
 
-  it('maps each known thana once per courier', async () => {
-    await database
-      .prepare('INSERT OR IGNORE INTO countries (id, name, code, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-      .run('courier_c', 'Courier Test', 'ZZ', NOW, NOW);
-    await database
-      .prepare('INSERT OR IGNORE INTO districts (id, country_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-      .run('courier_d', 'courier_c', 'Courier District', NOW, NOW);
-    await database
-      .prepare('INSERT OR IGNORE INTO thanas (id, district_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-      .run('courier_t', 'courier_d', 'Courier Thana', NOW, NOW);
-    await addThanaMap('t1', 'courier_t');
-    await expect(async () => await addThanaMap('t2', 'courier_t')).rejects.toThrow(/UNIQUE/);
-    await expect(async () => await addThanaMap('t3', 'missing')).rejects.toThrow(/FOREIGN KEY/);
+  it('does not create or retain Paperfly district/thana mapping tables', async () => {
+    const rows = await database.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('courier_areas', 'courier_thana_map')"
+    ).all() as Array<{ name: string }>;
+    expect(rows).toEqual([]);
   });
 });

@@ -284,13 +284,6 @@ CREATE TABLE `coupons` (
 	CONSTRAINT `coupons_code_unique` UNIQUE(`code`)
 ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
 --> statement-breakpoint
-CREATE TABLE `courier_areas` (
-	`provider` varchar(255) NOT NULL,
-	`district` varchar(255) NOT NULL,
-	`thana` varchar(255) NOT NULL,
-	CONSTRAINT `courier_areas_provider_district_thana_pk` PRIMARY KEY(`provider`,`district`,`thana`)
-) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
---> statement-breakpoint
 CREATE TABLE `courier_merchants` (
 	`id` varchar(255) NOT NULL,
 	`provider` varchar(255) NOT NULL DEFAULT 'paperfly',
@@ -389,18 +382,6 @@ CREATE TABLE `courier_shipments` (
 	CONSTRAINT `courier_shipments_id` PRIMARY KEY(`id`),
 	CONSTRAINT `idx_courier_shipments_active` UNIQUE((CASE WHEN status <> 'cancelled' THEN order_id END),`seller_id`),
 	CONSTRAINT `idx_courier_shipments_ref` UNIQUE(`provider`,`merchant_order_ref`)
-) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
---> statement-breakpoint
-CREATE TABLE `courier_thana_map` (
-	`id` varchar(255) NOT NULL,
-	`provider` varchar(255) NOT NULL DEFAULT 'paperfly',
-	`thana_id` varchar(255) NOT NULL,
-	`courier_district` longtext NOT NULL,
-	`courier_thana` longtext NOT NULL,
-	`created_at` longtext NOT NULL,
-	`updated_at` longtext NOT NULL,
-	CONSTRAINT `courier_thana_map_id` PRIMARY KEY(`id`),
-	CONSTRAINT `idx_courier_thana_map_thana` UNIQUE(`provider`,`thana_id`)
 ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
 --> statement-breakpoint
 CREATE TABLE `districts` (
@@ -1413,7 +1394,6 @@ ALTER TABLE `blogs` ADD CONSTRAINT `blogs_category_id_blog_categories_id_fk` FOR
 ALTER TABLE `call_events` ADD CONSTRAINT `call_events_call_id_call_logs_id_fk` FOREIGN KEY (`call_id`) REFERENCES `call_logs`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `chat_messages` ADD CONSTRAINT `chat_messages_session_id_chat_sessions_id_fk` FOREIGN KEY (`session_id`) REFERENCES `chat_sessions`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `courier_shipment_events` ADD CONSTRAINT `courier_shipment_events_shipment_id_courier_shipments_id_fk` FOREIGN KEY (`shipment_id`) REFERENCES `courier_shipments`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE `courier_thana_map` ADD CONSTRAINT `courier_thana_map_thana_id_thanas_id_fk` FOREIGN KEY (`thana_id`) REFERENCES `thanas`(`id`) ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `districts` ADD CONSTRAINT `districts_country_id_countries_id_fk` FOREIGN KEY (`country_id`) REFERENCES `countries`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE `thanas` ADD CONSTRAINT `thanas_district_id_districts_id_fk` FOREIGN KEY (`district_id`) REFERENCES `districts`(`id`) ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX `idx_analytics_events_type_created` ON `analytics_events` (`event_type`,`created_at`,`product_id`);--> statement-breakpoint

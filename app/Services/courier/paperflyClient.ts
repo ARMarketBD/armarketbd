@@ -3,7 +3,6 @@ import {
   CourierError,
   CourierEvent,
   CourierEventType,
-  CourierMerchantInput,
   CourierOrderInput,
 } from './types';
 
@@ -117,32 +116,6 @@ export function createPaperflyClient(credentials: PaperflyCredentials): CourierC
   };
 
   return {
-    async registerMerchant(input: CourierMerchantInput) {
-      const data = await post('/MerchantRegistration', {
-        merchant_name: input.merchantName,
-        product_nature: input.productNature,
-        address: input.pickup.address,
-        thana: input.pickup.thana,
-        district: input.pickup.district,
-        website: '',
-        facebook: '',
-        company_phone: localPhone(input.pickup.phone),
-        contact_name: input.pickup.name,
-        designation: '',
-        contact_number: localPhone(input.pickup.phone),
-        email: '',
-        account_name: input.payout.accountName,
-        account_number: input.payout.accountNumber,
-        bank_name: input.payout.bankName,
-        bank_branch: input.payout.bankBranch,
-        routing_number: input.payout.routingNumber,
-        payment_mode: input.payout.mode,
-      });
-      // The documentation shows no code in the response, so accept the likely names and allow none.
-      const code = [data.success?.merchantCode, data.success?.merchant_code, data.merchantCode, data.merchant_code].find(Boolean);
-      return { merchantCode: code ? String(code).trim() : null };
-    },
-
     async submitOrder(input: CourierOrderInput) {
       const data = await post('/NewOrderUpload', {
         merchantCode: input.merchantCode,

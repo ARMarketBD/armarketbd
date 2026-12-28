@@ -20,8 +20,6 @@ export interface CourierSettingsView {
   warehouse_contact_name: string;
   warehouse_phone: string;
   warehouse_address: string;
-  warehouse_district: string;
-  warehouse_thana: string;
   connection_status: string;
   last_tested_at: string | null;
   last_error: string | null;
@@ -45,15 +43,6 @@ export interface CentralWarehouse {
   thana: string;
 }
 
-export interface CourierSeller extends PickupDetails {
-  seller_id: string;
-  seller_name: string;
-  seller_status?: string;
-  merchant_code: string | null;
-  status: 'pending' | 'registered' | 'failed' | 'needs_code';
-  last_error: string | null;
-}
-
 export interface CourierShipmentView {
   id: string;
   order_id: string;
@@ -70,14 +59,6 @@ export interface CourierShipmentView {
   review_outcome: string | null;
   review_note: string | null;
   created_at: string;
-}
-
-export interface CourierThana {
-  thana_id: string;
-  thana: string;
-  district: string;
-  courier_thana: string | null;
-  courier_district: string | null;
 }
 
 /** Throws with the server's message, so screens can show the real reason. */
@@ -98,22 +79,8 @@ export const courierApi = {
   testConnection: () =>
     request<{ result: { success: boolean; message: string }; settings: CourierSettingsView }>(`${admin}/settings/test`, 'POST'),
 
-  getThanas: () => request<{ thanas: CourierThana[]; areas: Array<{ district: string; thana: string }> }>(`${admin}/thanas`),
-  importThanas: (text: string) =>
-    request<{ result: { imported: number; matched: number; unmatched: number } }>(`${admin}/thanas/import`, 'POST', { text }),
-  matchThana: (thanaId: string, area: { district: string; thana: string }) =>
-    request<object>(`${admin}/thanas/${id(thanaId)}`, 'PUT', area),
-
-  getSellers: (status = '') =>
-    request<{ merchants: CourierSeller[]; missing_details: Array<{ seller_id: string; seller_name: string }> }>(
-      `${admin}/sellers?status=${id(status)}`
-    ),
   saveSellerPickup: (sellerId: string, details: PickupDetails) =>
     request<object>(`${admin}/sellers/${id(sellerId)}/pickup`, 'PUT', details),
-  setSellerCode: (sellerId: string, code: string) =>
-    request<object>(`${admin}/sellers/${id(sellerId)}/merchant-code`, 'PUT', { merchant_code: code }),
-  retrySeller: (sellerId: string) => request<object>(`${admin}/sellers/${id(sellerId)}/retry`, 'POST'),
-
   getShipments: (filter: { status: string; search: string; page: number; pageSize: number }) =>
     request<{ shipments: CourierShipmentView[]; total: number }>(
       `${admin}/shipments?status=${id(filter.status)}&search=${id(filter.search)}&page=${filter.page}&page_size=${filter.pageSize}`

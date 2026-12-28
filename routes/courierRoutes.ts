@@ -10,29 +10,18 @@ import {
 import { EncryptionKeyError } from '../app/Services/cryptoService';
 import {
   getPickupDetails,
-  listCourierMerchants,
-  retrySellerRegistration,
   savePickupDetails,
-  setSellerMerchantCode,
 } from '../app/Services/courier/courierMerchantService';
 import {
   checkShipmentNow,
   createOrderShipments,
   listShipments,
-  releaseThanaShipments,
   resolveShipmentReview,
   retryShipment,
   retryShipmentCancellation,
   runCourierWork,
   setTrackingNumber,
 } from '../app/Services/courier/courierShipmentService';
-import {
-  importCourierAreas,
-  listCourierAreas,
-  listThanaMatches,
-  saveThanaMatch,
-} from '../app/Services/courier/thanaMapService';
-
 type Handler = (req: Request) => object | Promise<object>;
 
 function respond(handler: Handler): RequestHandler {
@@ -83,59 +72,6 @@ adminCourierRouter.put(
 adminCourierRouter.post(
   '/settings/test',
   respond(async () => ({ result: await testCourierConnection(), settings: await getCourierSettingsMasked() }))
-);
-
-adminCourierRouter.get('/thanas', respond(async () => ({ thanas: await listThanaMatches(), areas: await listCourierAreas() })));
-adminCourierRouter.post(
-  '/thanas/import',
-  logged('Imported courier thana list', async (req) => {
-    const result = await importCourierAreas(req.body?.text);
-    await releaseThanaShipments();
-    startWork();
-    return { result };
-  })
-);
-adminCourierRouter.put(
-  '/thanas/:id',
-  logged('Matched courier thana', async (req) => {
-    await saveThanaMatch(req.params.id, String(req.body?.district || ''), String(req.body?.thana || ''));
-    await releaseThanaShipments();
-    startWork();
-    return {};
-  })
-);
-
-const MERCHANT_STATUSES = ['pending', 'registered', 'failed', 'needs_code'];
-adminCourierRouter.get(
-  '/sellers',
-  respond(async (req) => {
-    const status = String(req.query.status || '');
-    return await listCourierMerchants(MERCHANT_STATUSES.includes(status) ? status : undefined);
-  })
-);
-adminCourierRouter.put(
-  '/sellers/:id/pickup',
-  logged('Updated seller pickup details', async (req) => {
-    const pickup = await savePickupDetails(req.params.id, req.body || {});
-    startWork();
-    return { pickup };
-  })
-);
-adminCourierRouter.put(
-  '/sellers/:id/merchant-code',
-  logged('Set seller courier code', async (req) => {
-    await setSellerMerchantCode(req.params.id, req.body?.merchant_code);
-    startWork();
-    return {};
-  })
-);
-adminCourierRouter.post(
-  '/sellers/:id/retry',
-  logged('Retried seller courier registration', async (req) => {
-    await retrySellerRegistration(req.params.id);
-    startWork();
-    return {};
-  })
 );
 
 adminCourierRouter.get(

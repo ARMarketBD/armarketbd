@@ -22,8 +22,6 @@ const TEXT_FIELDS = {
   warehouse_contact_name: 100,
   warehouse_phone: 20,
   warehouse_address: 300,
-  warehouse_district: 60,
-  warehouse_thana: 60,
   payout_account_name: 100,
   payout_bank_name: 100,
   payout_bank_branch: 100,
@@ -54,7 +52,7 @@ async function getRow(): Promise<any> {
 export interface CourierConfig {
   enabled: boolean;
   merchantCode: string;
-  warehouse: { name: string; phone: string; address: string; district: string; thana: string };
+  warehouse: { name: string; phone: string; address: string };
   payout: { mode: string; accountName: string; accountNumber: string; bankName: string; bankBranch: string; routingNumber: string };
 }
 
@@ -68,8 +66,6 @@ export async function getCourierConfig(): Promise<CourierConfig> {
       name: row.warehouse_contact_name || '',
       phone: row.warehouse_phone || '',
       address: row.warehouse_address || '',
-      district: row.warehouse_district || '',
-      thana: row.warehouse_thana || '',
     },
     payout: {
       mode: row.payout_mode || '',
@@ -85,7 +81,7 @@ export async function getCourierConfig(): Promise<CourierConfig> {
 /** Where sellers send their parcels. Null until every part of the address is saved. */
 export async function getCentralWarehouse(): Promise<CourierConfig['warehouse'] | null> {
   const { warehouse } = await getCourierConfig();
-  return Object.values(warehouse).every((value) => value.trim()) ? warehouse : null;
+  return [warehouse.name, warehouse.phone, warehouse.address].every((value) => value.trim()) ? warehouse : null;
 }
 
 export async function getCourierClient(): Promise<CourierClient> {
@@ -177,8 +173,6 @@ export async function saveCourierSettings(input: Record<string, unknown>, update
       ['warehouse_contact_name', 'central warehouse contact name'],
       ['warehouse_phone', 'central warehouse phone'],
       ['warehouse_address', 'central warehouse address'],
-      ['warehouse_district', 'central warehouse district'],
-      ['warehouse_thana', 'central warehouse thana'],
     ];
     const missing = required.filter(([column]) => !merged[column]).map(([, label]) => label);
     if (!isSafeApiUrl(String(merged.api_base_url || PAPERFLY_DEFAULT_URL))) missing.push('https:// API address');
