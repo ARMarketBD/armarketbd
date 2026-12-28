@@ -8,7 +8,6 @@ import { dispatchOrderStatusNotifications } from '../notificationDispatchService
 import { splitCollectionAmount } from './collectionAmount';
 import { RETRY_DELAYS_MS } from './courierMerchantService';
 import { COURIER_PROVIDER, CourierSettingsError, getCourierClient, getCourierConfig } from './courierSettingsService';
-import { findCourierArea } from './thanaMapService';
 import { CourierError, CourierEvent } from './types';
 
 const MAX_ATTEMPTS = 5;
@@ -59,8 +58,6 @@ export interface CourierShipment {
 }
 
 /** Saved by earlier versions, which refused to send a parcel until its seller had a Paperfly account. */
-const LEGACY_SELLER_CODE = 'seller_not_registered';
-const LEGACY_SELLER_ERROR = 'The seller is not registered with Paperfly yet.';
 
 const READY_STATUSES = ['ready_for_shipment', 'ready_for_bangladesh_delivery'];
 /** With the courier and not finished yet. */
@@ -149,28 +146,26 @@ class BlockedError extends CourierError {
 
 async function buildSubmission(shipment: CourierShipment, order: Order) {
   const config = await getCourierConfig();
-  const requireArea = async (district: string, thana: string, code: string) => {
-    const area = await findCourierArea(district, thana);
-    if (!area) throw new BlockedError(code, `The thana "${thana}" in ${district} has no matching Paperfly thana.`);
-    return area;
-  };
-
   const { merchantCode, warehouse } = config;
   if (!merchantCode) throw new BlockedError('central_merchant_missing', 'Add the AR Market BD Central Merchant Code in Manage Courier settings.');
-  const missingWarehouse = ['name', 'phone', 'address', 'district', 'thana'].filter((field) => !String((warehouse as any)[field] || '').trim());
+  const missingWarehouse = ['name', 'phone', 'address'].filter((field) => !String((warehouse as any)[field] || '').trim());
   if (missingWarehouse.length) throw new BlockedError('central_warehouse_missing', `Complete the Central Warehouse ${missingWarehouse.join(', ')} in Manage Courier settings.`);
-  const pickup = { ...warehouse, ...await requireArea(warehouse.district, warehouse.thana, 'pickup_thana_unmatched') };
+  // Paperfly's registered Main Merchant Premises is the pickup location; no pickup payload is supplied.
 
+  const district = String(order.buyer_district || '').trim();
+  const thana = String(order.buyer_thana || '').trim();
+  const baseAddress = String(order.buyer_address || order.shipping_address || '').trim();
+  const addressParts = [baseAddress, thana, district, 'Bangladesh'].filter(Boolean);
   const customer = {
     name: String(order.buyer_name || '').trim(),
     phone: String(order.buyer_phone || '').trim(),
-    address: String(order.buyer_address || order.shipping_address || '').trim(),
-    district: String(order.buyer_district || '').trim(),
-    thana: String(order.buyer_thana || '').trim(),
+    address: [...new Set(addressParts)].join(', '),
+    district,
+    thana,
   };
   const missing = (['name', 'phone', 'address', 'district', 'thana'] as const).filter((field) => !customer[field]);
   if (missing.length > 0) throw new BlockedError('customer_details', `The customer's ${missing.join(', ')} is missing.`);
-  Object.assign(customer, await requireArea(customer.district, customer.thana, 'customer_thana_unmatched'));
+
 
   const items = groupItemsBySeller(order).get(shipment.seller_id) || [];
   const weight = items.reduce((sum, item) => sum + Number((item as any).weight_kg ?? 0.5) * Number(item.quantity || 1), 0);
@@ -264,19 +259,6 @@ export async function submitShipment(id: string): Promise<void> {
 export async function processPendingShipments(limit = 10): Promise<void> {
   if (!(await getCourierConfig()).enabled) return;
   const now = new Date().toISOString();
-  // The legacy error was raised before the parcel was sent to Paperfly, so sending it now cannot create it twice.
-  // Only orders still waiting for delivery: an admin may have sent an older one in another way.
-  await database
-    .prepare(
-      `UPDATE courier_shipments
-       SET status = 'pending', pickup_type = 'warehouse', merchant_code = NULL, attempts = 0, needs_check = 0,
-           error_code = NULL, last_error = NULL, next_run_at = ?, updated_at = ?
-       WHERE provider = ? AND status = 'failed' AND cancel_state IS NULL
-         AND submitted_at IS NULL AND tracking_number IS NULL
-         AND (error_code = ? OR last_error = ?)
-         AND order_id IN (SELECT id FROM orders WHERE LOWER(status) IN (${quoted(READY_STATUSES)}))`
-    )
-    .run(now, now, COURIER_PROVIDER, LEGACY_SELLER_CODE, LEGACY_SELLER_ERROR);
   // Left over from a server stop. The request may have reached Paperfly, so it is checked first.
   await database
     .prepare(
@@ -298,31 +280,15 @@ export async function retryShipment(id: string): Promise<void> {
     const shipment = await getShipment(id);
     if (!shipment) throw new CourierSettingsError('Shipment not found.');
     if (shipment.status !== 'failed') throw new CourierSettingsError('Only a failed shipment can be sent again.');
-    const legacySellerRegistrationFailure =
-      shipment.submitted_at === null &&
-      shipment.tracking_number === null &&
-      (shipment.error_code === LEGACY_SELLER_CODE || shipment.last_error === LEGACY_SELLER_ERROR);
+
     await update(id, {
       status: 'pending',
       attempts: 0,
       last_error: null,
       error_code: null,
       next_run_at: new Date().toISOString(),
-      ...(legacySellerRegistrationFailure
-        ? { pickup_type: 'warehouse', merchant_code: null, needs_check: 0 }
-        : {}),
     });
   });
-}
-
-/** Lets shipments continue after an admin matches their thana. */
-export async function releaseThanaShipments(): Promise<void> {
-  await database
-    .prepare(
-      `UPDATE courier_shipments SET status = 'pending', next_run_at = ?, last_error = NULL, error_code = NULL
-       WHERE status = 'failed' AND error_code IN ('customer_thana_unmatched', 'pickup_thana_unmatched')`
-    )
-    .run(new Date().toISOString());
 }
 
 export async function setTrackingNumber(id: string, value: unknown): Promise<void> {
