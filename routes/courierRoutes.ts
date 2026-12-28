@@ -75,6 +75,15 @@ adminCourierRouter.get('/shipments/export', async (req: Request, res: Response):
   try {
     res.setHeader('Cache-Control', 'private, no-store');
     const rows = await getSentShipmentPickupRows();
+    const missingPickup = rows.filter((row) => !row.pickup_address.trim() || !row.pickup_phone.trim());
+    if (missingPickup.length) {
+      res.status(409).json({
+        success: false,
+        error: 'Pickup Information is missing for one or more sent orders. Update the seller Pickup Information before exporting.',
+        order_ids: [...new Set(missingPickup.map((row) => row.order_id))],
+      });
+      return;
+    }
     const headers = ['Order ID', 'Pickup Address', 'Pickup Phone Number'];
     const format = String(req.query.format || 'csv').toLowerCase();
     const safeCell = (value: unknown) => {
