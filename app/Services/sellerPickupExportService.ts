@@ -29,7 +29,8 @@ export async function getSentShipmentPickupRows(): Promise<SentShipmentPickupRow
     rows.push({
       order_id: shipment.order_id,
       pickup_address: String(seller?.kyc_data?.pickup_address || ''),
-      pickup_phone: String(seller?.kyc_data?.pickup_phone || ''),
+      // Export Bangladesh numbers in the courier-friendly local format, not +880 international form.
+      pickup_phone: String(seller?.kyc_data?.pickup_phone || '').replace(/^\+880/, '0'),
     });
   }
   return rows;
