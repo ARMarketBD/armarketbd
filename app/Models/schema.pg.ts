@@ -1085,14 +1085,6 @@ export const smsDeliveryChecksTable = pgTable('sms_delivery_checks', {
 ]);
 
 /** The courier's own list of places, imported by an admin. */
-export const courierAreasTable = pgTable('courier_areas', {
-  provider: text('provider').notNull(),
-  district: text('district').notNull(),
-  thana: text('thana').notNull(),
-}, (table) => [
-  primaryKey({ columns: [table.provider, table.district, table.thana] }),
-]);
-
 /** Phone calls. Only a masked number is kept, and call audio is never stored. */
 export const callLogsTable = pgTable('call_logs', {
   id: text('id').primaryKey(),
@@ -1243,18 +1235,6 @@ export const courierShipmentEventsTable = pgTable('courier_shipment_events', {
   created_at: text('created_at').notNull(),
 }, (table) => [
   uniqueIndex('idx_courier_events_dedup').on(table.shipment_id, table.event_type, table.occurred_at),
-]);
-
-export const courierThanaMapTable = pgTable('courier_thana_map', {
-  id: text('id').primaryKey(),
-  provider: text('provider').notNull().default('paperfly'),
-  thana_id: text('thana_id').notNull().references(() => thanasTable.id, { onDelete: 'cascade' }),
-  courier_district: text('courier_district').notNull(),
-  courier_thana: text('courier_thana').notNull(),
-  created_at: text('created_at').notNull(),
-  updated_at: text('updated_at').notNull(),
-}, (table) => [
-  uniqueIndex('idx_courier_thana_map_thana').on(table.provider, table.thana_id),
 ]);
 
 export const imageAssetsTable = pgTable('image_assets', {

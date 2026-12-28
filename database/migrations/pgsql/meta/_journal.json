@@ -15,6 +15,13 @@
       "when": 1798209120043,
       "tag": "0001_homepage_banners",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798469801697,
+      "tag": "0002_remove_paperfly_mapping_tables",
+      "breakpoints": true
     }
   ]
 }
