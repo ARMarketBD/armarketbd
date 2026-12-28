@@ -37,6 +37,8 @@ export interface AuthUser {
     photo_url?: string;
     present_address?: string;
     permanent_address?: string;
+    pickup_address?: string;
+    pickup_phone?: string;
     submitted_at?: string;
   };
   store_name?: string;

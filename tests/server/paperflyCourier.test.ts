@@ -599,8 +599,8 @@ describe('courier API permissions', () => {
       body: body && JSON.stringify(body),
     });
     const contentType = res.headers.get('content-type') || '';
-    const body = contentType.includes('application/json') ? await res.json() : {};
-    return { status: res.status, body: body as any };
+    const parsedBody = contentType.includes('application/json') ? await res.json() : {};
+    return { status: res.status, body: parsedBody as any };
   };
 
   beforeAll(async () => {
