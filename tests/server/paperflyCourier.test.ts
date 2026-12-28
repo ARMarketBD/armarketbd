@@ -663,6 +663,50 @@ describe('courier API permissions', () => {
     expect((await call('PUT', '/api/seller/courier/pickup', sellerA, { ...PICKUP, contact_phone: '1' })).status).toBe(400);
   });
 
+  it('saves seller pickup information and exports only the three fields for sent shipments', async () => {
+    const saved = await call('PUT', '/api/seller/pickup-information', sellerA, {
+      pickup_address: 'House 12, Road 5, Mirpur, Dhaka',
+      pickup_phone: '01812345678',
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.pickup).toEqual({
+      pickup_address: 'House 12, Road 5, Mirpur, Dhaka',
+      pickup_phone: '01812345678',
+    });
+    expect((await call('GET', '/api/seller/pickup-information', sellerA)).body.pickup).toEqual(saved.body.pickup);
+
+    const sentOrderId = await addOrder();
+    const pendingOrderId = await addOrder();
+    await createOrderShipments(sentOrderId);
+    await createOrderShipments(pendingOrderId);
+    const sentShipment = (await listOrderShipments(sentOrderId))[0];
+    await database.prepare('UPDATE courier_shipments SET submitted_at = ? WHERE id = ?')
+      .run('2026-06-01T01:00:00.000Z', sentShipment.id);
+
+    const admin = await addUser('admin', { admin_type: 'super_admin' });
+    const response = await realFetch(`${base}/api/admin/courier/shipments/export?format=csv`, {
+      headers: { Authorization: `Bearer ${token(admin)}` },
+    });
+    expect(response.status).toBe(200);
+    const csv = await response.text();
+    expect(csv).toContain('Order ID,Pickup Address,Pickup Phone Number');
+    expect(csv).toContain(sentOrderId);
+    expect(csv).toContain('House 12, Road 5, Mirpur, Dhaka');
+    expect(csv).toContain('01812345678');
+    expect(csv).not.toContain(pendingOrderId);
+    expect(csv.trim().split(/\\r?\\n/)).toHaveLength(2);
+
+    const excel = await realFetch(`${base}/api/admin/courier/shipments/export?format=xls`, {
+      headers: { Authorization: `Bearer ${token(admin)}` },
+    });
+    expect(excel.status).toBe(200);
+    const workbook = await excel.text();
+    expect(workbook).toContain('Order ID');
+    expect(workbook).toContain('Pickup Address');
+    expect(workbook).toContain('Pickup Phone Number');
+    expect(workbook).not.toContain(pendingOrderId);
+  });
+
   it('does not let an admin mark an order delivered before the review', async () => {
     const admin = await addUser('admin', { admin_type: 'super_admin' });
     await central();
