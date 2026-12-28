@@ -286,7 +286,7 @@ describe('sending shipments', () => {
       pickMerchantDistrict: '',
       pickupMerchantPhone: '',
       custPhone: '01812345678',
-      customerThana: thanas[1].toUpperCase(),
+      customerThana: thanas[1],
     });
     expect(sent(sellerB)).toMatchObject({
       merchantCode: 'M-MAIN',
@@ -619,7 +619,8 @@ describe('courier API permissions', () => {
     const settings = '/api/admin/courier/settings';
     expect((await call('GET', settings, viewer)).status).toBe(200);
     expect((await call('PUT', settings, viewer, {})).status).toBe(403);
-    expect((await call('POST', `/api/admin/courier/sellers/${sellerA.id}/retry`, viewer)).status).toBe(404);
+    expect((await call('POST', `/api/admin/courier/sellers/${sellerA.id}/retry`, viewer)).status).toBe(403);
+    expect((await call('POST', `/api/admin/courier/sellers/${sellerA.id}/retry`, admin)).status).toBe(404);
     expect((await call('GET', settings, other)).status).toBe(403);
     expect((await call('GET', settings, sellerA)).status).toBe(403);
     const saved = await call('PUT', settings, admin, { warehouse_address: 'Road 5' });
